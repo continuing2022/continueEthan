@@ -1,0 +1,278 @@
+{
+  "width": 384,
+  "height": 480,
+  "fps": 15,
+  "columns": 4,
+  "pageSize": 16,
+  "clips": {
+    "idle": {
+      "count": 74,
+      "pages": [
+        "idle-0.webp",
+        "idle-1.webp",
+        "idle-2.webp",
+        "idle-3.webp",
+        "idle-4.webp"
+      ]
+    },
+    "wake": {
+      "count": 72,
+      "pages": [
+        "wake-0.webp",
+        "wake-1.webp",
+        "wake-2.webp",
+        "wake-3.webp",
+        "wake-4.webp"
+      ]
+    },
+    "right": {
+      "count": 41,
+      "peak": 20,
+      "pages": [
+        "right-0.webp",
+        "right-1.webp",
+        "right-2.webp"
+      ]
+    },
+    "down_right": {
+      "count": 41,
+      "peak": 20,
+      "pages": [
+        "down_right-0.webp",
+        "down_right-1.webp",
+        "down_right-2.webp"
+      ]
+    },
+    "down": {
+      "count": 41,
+      "peak": 20,
+      "pages": [
+        "down-0.webp",
+        "down-1.webp",
+        "down-2.webp"
+      ]
+    },
+    "down_left": {
+      "count": 41,
+      "peak": 20,
+      "pages": [
+        "down_left-0.webp",
+        "down_left-1.webp",
+        "down_left-2.webp"
+      ]
+    },
+    "left": {
+      "count": 41,
+      "peak": 20,
+      "pages": [
+        "left-0.webp",
+        "left-1.webp",
+        "left-2.webp"
+      ]
+    },
+    "up_left": {
+      "count": 41,
+      "peak": 20,
+      "pages": [
+        "up_left-0.webp",
+        "up_left-1.webp",
+        "up_left-2.webp"
+      ]
+    },
+    "up": {
+      "count": 41,
+      "peak": 20,
+      "pages": [
+        "up-0.webp",
+        "up-1.webp",
+        "up-2.webp"
+      ]
+    },
+    "up_right": {
+      "count": 41,
+      "peak": 20,
+      "pages": [
+        "up_right-0.webp",
+        "up_right-1.webp",
+        "up_right-2.webp"
+      ]
+    },
+    "observe": {
+      "count": 150,
+      "pages": [
+        "observe-0.webp",
+        "observe-1.webp",
+        "observe-2.webp",
+        "observe-3.webp",
+        "observe-4.webp",
+        "observe-5.webp",
+        "observe-6.webp",
+        "observe-7.webp",
+        "observe-8.webp",
+        "observe-9.webp"
+      ],
+      "marks": {
+        "neutral": 97,
+        "left": 119,
+        "right": 84,
+        "up": 38,
+        "up_left": 112,
+        "up_right": 35,
+        "down_left": 106,
+        "down_right": 77,
+        "down": 94,
+        "blink": 132,
+        "rest": 143
+      },
+      "eyes": {
+        "landmarks": [
+          [
+            0,
+            177,
+            159,
+            224,
+            147
+          ],
+          [
+            12,
+            177,
+            161,
+            224,
+            148
+          ],
+          [
+            22,
+            186,
+            152,
+            230,
+            140
+          ],
+          [
+            35,
+            185,
+            151,
+            232,
+            139
+          ],
+          [
+            56,
+            188,
+            147,
+            233,
+            136
+          ],
+          [
+            62,
+            192,
+            157,
+            236,
+            146
+          ],
+          [
+            67,
+            197,
+            163,
+            238,
+            154
+          ],
+          [
+            75,
+            198,
+            168,
+            240,
+            158
+          ],
+          [
+            85,
+            195,
+            171,
+            243,
+            158
+          ],
+          [
+            94,
+            183,
+            176,
+            231,
+            166
+          ],
+          [
+            97,
+            176,
+            176,
+            226,
+            169
+          ],
+          [
+            103,
+            159,
+            170,
+            207,
+            173
+          ],
+          [
+            106,
+            155,
+            165,
+            197,
+            171
+          ],
+          [
+            110,
+            152,
+            163,
+            193,
+            171
+          ],
+          [
+            119,
+            149,
+            163,
+            192,
+            170
+          ],
+          [
+            128,
+            151,
+            165,
+            193,
+            171
+          ],
+          [
+            132,
+            154,
+            167,
+            197,
+            174
+          ],
+          [
+            138,
+            167,
+            166,
+            215,
+            161
+          ],
+          [
+            143,
+            173,
+            161,
+            222,
+            152
+          ],
+          [
+            149,
+            176,
+            158,
+            224,
+            148
+          ]
+        ],
+        "closedFrames": [
+          12,
+          62,
+          132
+        ]
+      }
+    }
+  }
+}

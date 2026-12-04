@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "lettra": {
+      "commit": "a185fc126834abb371b3b0ef2ee35a57f88c24b2",
+      "computedHash": "2cbab428d5ad9a95c7ab6a642721174a5148abdbdcab2f4423b681a0abfde743",
+      "skillPath": "skills/lettra/SKILL.md",
+      "source": "joyco-studio/lettra",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

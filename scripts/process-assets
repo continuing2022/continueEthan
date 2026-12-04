@@ -1,0 +1,272 @@
+#!/usr/bin/env node
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, renameSync, rmSync } from 'node:fs'
+import { basename, join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+
+const options = process.argv.slice(2)
+const paths = options.filter((argument) => !argument.startsWith('--'))
+const source = resolve(paths[0] ?? 'resource')
+const destination = resolve(paths[1] ?? 'public/character')
+const ffmpeg = process.env.FFMPEG ?? 'ffmpeg'
+const preset = options.includes('--full-frame') ? 'full-frame' : 'bundled'
+const writeVideo = options.includes('--webm')
+const pilotOnly = options.includes('--idle-only')
+const width = 384
+const height = 480
+const cellBytes = width * height * 4
+const fps = 15
+const columns = 4
+const pageSize = 16
+const keySimilarity = process.env.KEY_SIMILARITY ?? '0.21'
+const keyBlend = process.env.KEY_BLEND ?? '0.09'
+const green = process.env.KEY_COLOR ?? '0x00d000'
+const key = `format=yuva444p,chromakey=${green}:${keySimilarity}:${keyBlend},format=rgba,despill=type=green:mix=0.55:expand=0.13`
+const fullFrame = `scale=${width}:${height}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black@0`
+const asleepAlign = preset === 'bundled' ? `crop=536:670:372:44,scale=${width}:${height}:flags=lanczos` : fullFrame
+const awakeAlign = preset === 'bundled' ? `crop=744:720:266:0,scale=${width}:420:flags=lanczos,pad=${width}:${height}:0:0:color=black@0` : fullFrame
+const directions = {
+  right: [4.26, 5.2, 0, 0],
+  down_right: [4.26, 5.55, 2, 7],
+  down: [8.55, 8.05, 0, 7],
+  down_left: [6.58, 7.11, -2, 6],
+  left: [6.55, 7.6, -2, 0],
+  up_left: [6.55, 7.42, -3, -9],
+  up: [0.8, 2.36, -8, -5],
+  up_right: [0.8, 2.08, 2, -1],
+}
+
+if (options.includes('--help')) {
+  console.log('Usage: scripts/process-assets [source-dir] [output-dir] [--full-frame] [--webm] [--idle-only]')
+  process.exit(0)
+}
+
+function run(args, input) {
+  const result = spawnSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-filter_threads', '2', ...args], {
+    input, maxBuffer: 160 * 1024 * 1024,
+  })
+  if (result.error) throw result.error
+  if (result.status !== 0) throw new Error(result.stderr.toString().trim())
+  return result.stdout
+}
+
+function findClip(name, alias) {
+  return [name, alias].filter(Boolean)
+    .flatMap((stem) => ['mp4', 'mov', 'webm'].map((extension) => join(source, `${stem}.${extension}`)))
+    .find((file) => existsSync(file))
+}
+
+function decode(file, alignment, limit, applyKey = true, timeFilter = '') {
+  const duration = limit ? ['-t', String(limit)] : []
+  const filter = `${applyKey ? key : 'format=rgba'}${timeFilter},fps=${fps},${alignment},format=rgba`
+  const bytes = run(['-i', file, ...duration, '-vf', filter, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'])
+  const frames = []
+  for (let offset = 0; offset + cellBytes <= bytes.length; offset += cellBytes) {
+    frames.push(bytes.subarray(offset, offset + cellBytes))
+  }
+  if (!frames.length) throw new Error(`No frames decoded from ${file}`)
+  return frames
+}
+
+function alphaBounds(frame) {
+  let left = width
+  let right = 0
+  let top = height
+  let bottom = 0
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (frame[(y * width + x) * 4 + 3] < 190) continue
+      left = Math.min(left, x)
+      right = Math.max(right, x)
+      top = Math.min(top, y)
+      bottom = Math.max(bottom, y)
+    }
+  }
+  if (right <= left || bottom <= top) throw new Error('The character frame has no visible subject')
+  return { center: (left + right) / 2, bottom, height: bottom - top }
+}
+
+function register(frames, poster) {
+  const subject = alphaBounds(frames[0])
+  const target = alphaBounds(poster)
+  const scale = target.height / subject.height
+  if (Math.abs(1 - scale) < 0.002 && Math.abs(target.center - subject.center) < 1 &&
+    Math.abs(target.bottom - subject.bottom) < 1) return frames
+
+  const scaledWidth = Math.round(width * scale)
+  const scaledHeight = Math.round(height * scale)
+  const left = Math.round(target.center - subject.center * scaledWidth / width)
+  const top = Math.round(target.bottom - subject.bottom * scaledHeight / height)
+  const cropX = Math.max(0, -left)
+  const cropY = Math.max(0, -top)
+  const padX = Math.max(0, left)
+  const padY = Math.max(0, top)
+  const cropWidth = Math.min(scaledWidth - cropX, width - padX)
+  const cropHeight = Math.min(scaledHeight - cropY, height - padY)
+  const layout = `scale=${scaledWidth}:${scaledHeight}:flags=lanczos,crop=${cropWidth}:${cropHeight}:${cropX}:${cropY}:exact=1,pad=${width}:${height}:${padX}:${padY}:color=black@0`
+  const bytes = run(['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`, '-i', '-',
+    '-vf', layout, '-pix_fmt', 'rgba', '-f', 'rawvideo', '-'], Buffer.concat(frames))
+  return frames.map((_, index) => bytes.subarray(index * cellBytes, (index + 1) * cellBytes))
+}
+
+function mixPixel(target, index, before, after, otherIndex, amount) {
+  const alphaBefore = before[index + 3] * (1 - amount)
+  const alphaAfter = after[otherIndex + 3] * amount
+  const alpha = alphaBefore + alphaAfter
+  for (let channel = 0; channel < 3; channel++) {
+    target[index + channel] = alpha
+      ? (before[index + channel] * alphaBefore + after[otherIndex + channel] * alphaAfter) / alpha
+      : 0
+  }
+  target[index + 3] = alpha
+}
+
+function smooth(value) {
+  const unit = Math.min(1, Math.max(0, value))
+  return unit * unit * (3 - 2 * unit)
+}
+
+function joinFeet(frame, idle) {
+  const output = Buffer.from(frame)
+  const start = 367
+  const end = 408
+  for (let y = start; y < height; y++) {
+    const amount = smooth((y - start) / (end - start))
+    const offset = 23 - Math.round(16 * smooth((y - 403) / 62))
+    for (let x = 0; x < width; x++) {
+      const pixel = (y * width + x) * 4
+      mixPixel(output, pixel, frame, idle, ((y - offset) * width + x) * 4, amount)
+    }
+  }
+  return output
+}
+
+function approachPose(neutral, pose, amount, dx, dy) {
+  const output = Buffer.from(pose)
+  for (let y = 0; y < height; y++) {
+    const head = smooth((245 - y) / 125)
+    for (let x = 0; x < width; x++) {
+      const fromX = Math.min(width - 1, Math.max(0, x - Math.round(dx * head * amount)))
+      const fromY = Math.min(height - 1, Math.max(0, y - Math.round(dy * head * amount)))
+      const pixel = (y * width + x) * 4
+      mixPixel(output, pixel, neutral, pose, (fromY * width + fromX) * 4, amount)
+    }
+  }
+  return output
+}
+
+function exportClip(work, name, frames, peak) {
+  const pages = []
+  for (let start = 0; start < frames.length; start += pageSize) {
+    const group = frames.slice(start, start + pageSize)
+    const rows = Math.ceil(group.length / columns)
+    const sheet = Buffer.alloc(width * columns * height * rows * 4)
+    group.forEach((frame, index) => {
+      const column = index % columns
+      const row = Math.floor(index / columns)
+      for (let y = 0; y < height; y++) {
+        const target = ((row * height + y) * width * columns + column * width) * 4
+        frame.copy(sheet, target, y * width * 4, (y + 1) * width * 4)
+      }
+    })
+    const filename = `${name}-${pages.length}.webp`
+    run(['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width * columns}x${height * rows}`,
+      '-i', '-', '-frames:v', '1', '-c:v', 'libwebp', '-quality', '82', join(work, filename)], sheet)
+    pages.push(filename)
+  }
+  if (writeVideo) {
+    run(['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`, '-r', String(fps), '-i', '-',
+      '-an', '-pix_fmt', 'yuva420p', '-c:v', 'libvpx-vp9', '-g', '1', '-auto-alt-ref', '0',
+      '-row-mt', '1', '-deadline', 'good', '-cpu-used', '4', '-b:v', '0', '-crf', '27',
+      join(work, `${name}.webm`)], Buffer.concat(frames))
+  }
+  console.log(`${name}: ${frames.length} frames`)
+  return { count: frames.length, ...(peak === undefined ? {} : { peak }), pages }
+}
+
+const idlePath = findClip('idle_asleep', '闭眼待机')
+const wakePath = findClip('wake', '慵懒苏醒')
+const lookPath = findClip('look_around', '慵懒环顾')
+if (!idlePath || (!pilotOnly && !wakePath)) {
+  throw new Error(`Expected idle_asleep and wake clips in ${source}`)
+}
+const work = mkdtempSync(join(tmpdir(), 'ethan-assets-'))
+try {
+  let idle = decode(idlePath, asleepAlign, 8)
+  const suppliedPoster = join(source, 'poster.png')
+  const poster = existsSync(suppliedPoster) ? decode(suppliedPoster, fullFrame, undefined, false)[0] : idle[0]
+  if (preset === 'full-frame') idle = register(idle, poster)
+  run(['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`, '-i', '-', '-frames:v', '1',
+    '-update', '1', join(work, 'poster.png')], poster)
+  if (preset === 'bundled') {
+    const seam = Math.min(8, Math.floor(idle.length / 4))
+    for (let offset = 0; offset < seam; offset++) {
+      const index = idle.length - seam + offset
+      idle[index] = approachPose(idle[index], idle[0], smooth((offset + 1) / seam), 0, 0)
+    }
+    idle.pop()
+  }
+  const clips = { idle: exportClip(work, 'idle', idle) }
+  if (!pilotOnly) {
+    const awakeFrames = (file, limit, timeFilter) => {
+      const frames = decode(file, awakeAlign, limit, true, timeFilter)
+      return preset === 'bundled' ? frames.map((frame) => joinFeet(frame, idle[0])) : register(frames, poster)
+    }
+    const wakeTiming = preset === 'bundled' ? ',trim=duration=3.35,setpts=1.42*PTS' : ''
+    const wake = awakeFrames(wakePath, 8, wakeTiming)
+    clips.wake = exportClip(work, 'wake', wake)
+    const neutral = wake.at(-1)
+    const ring = lookPath ? awakeFrames(lookPath, 12) : null
+    // Keep the photographed eye leads, blinks and head turns on one seekable track.
+    if (ring && preset === 'bundled') {
+      clips.observe = {
+        ...exportClip(work, 'observe', ring),
+        eyes: JSON.parse(readFileSync(new URL('./observe-eyes.json', import.meta.url), 'utf8')),
+        marks: Object.fromEntries(Object.entries({
+          neutral: 6.45, left: 7.92, right: 5.6, up: 2.55,
+          up_left: 7.45, up_right: 2.35, down_left: 7.08, down_right: 5.12,
+          down: 6.25, blink: 8.78, rest: 9.55,
+        }).map(([name, seconds]) => [name, Math.min(ring.length - 1, Math.round(seconds * fps))])),
+      }
+    }
+    for (const [direction, [start, end, dx, dy]] of Object.entries(directions)) {
+      const supplied = findClip(`look_${direction}`)
+      if (supplied) {
+        const frames = awakeFrames(supplied, 8)
+        const marker = process.env[`PEAK_${direction.toUpperCase()}`]
+        const peak = marker ? Math.round(Number(marker) * fps) : Math.floor((frames.length - 1) / 2)
+        if (!Number.isInteger(peak) || peak <= 0 || peak >= frames.length) {
+          throw new Error(`Invalid peak for ${direction}`)
+        }
+        clips[direction] = exportClip(work, direction, frames, peak)
+      } else if (ring) {
+        const peak = Math.round(1.35 * fps)
+        const outbound = Array.from({ length: peak + 1 }, (_, index) => {
+          const unit = index / peak
+          const sourceFrame = Math.min(ring.length - 1, Math.round((start + (end - start) * unit) * fps))
+          return approachPose(neutral, ring[sourceFrame], smooth(unit * 2.4), dx, dy)
+        })
+        const frames = [...outbound, ...outbound.slice(0, -1).reverse()]
+        clips[direction] = exportClip(work, direction, frames, peak)
+      } else {
+        console.warn(`No footage for look_${direction}; runtime will use a subtle static pose.`)
+      }
+    }
+  }
+  const manifest = { width, height, fps, columns, pageSize, clips }
+  writeFileSync(join(work, 'timeline.json'), JSON.stringify(manifest, null, 2) + '\n')
+  mkdirSync(destination, { recursive: true })
+  const products = ['poster.png', ...Object.entries(clips).flatMap(([name, clip]) =>
+    writeVideo ? [...clip.pages, `${name}.webm`] : clip.pages), 'timeline.json']
+  for (const product of products) {
+    const staging = join(destination, `.${basename(product)}.${process.pid}`)
+    writeFileSync(staging, readProduct(product))
+    renameSync(staging, join(destination, product))
+  }
+} finally {
+  rmSync(work, { recursive: true, force: true })
+}
+
+function readProduct(product) {
+  return readFileSync(join(work, product))
+}

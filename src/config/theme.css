@@ -1,0 +1,50 @@
+:root {
+  color-scheme: light;
+  --sky: #dfe7f2;
+  --haze: #c9d4e8;
+  --sun: #f6dfa6;
+  --ink: #1b2f5e;
+  --gold: #e8a63f;
+  --paper: #fbf9f4;
+  --muted: #5b6b8c;
+  --shadow: rgba(27,47,94,.16);
+  --clear: transparent;
+  --focus-paper: color-mix(in srgb, var(--paper), var(--gold) 22%);
+  --muted-ambient: color-mix(in srgb, var(--muted), var(--ink) 31%);
+  --orbit-ink: color-mix(in srgb, var(--ink), var(--clear) 45%);
+  --sun-origin: 78% -10%;
+  --haze-origin: 0% 100%;
+  --beam-angle: -8deg;
+  --beam-opacity: .5;
+
+  --sans: "Zen Maru Gothic", "Noto Sans SC", system-ui, sans-serif;
+  --serif: "Noto Serif SC", "Songti SC", "Noto Sans SC", serif;
+  --serif-medium: 500;
+  --serif-bold: 700;
+  --brand-size: 18px;
+  --brand-tracking: .08em;
+  --page-gutter: clamp(22px, 4.4vw, 64px);
+
+  --character-size: min(34vmin, 290px);
+  --character-aspect: 4 / 5;
+  --ground-y: calc(var(--character-size) * .57);
+  --ground-width: calc(var(--character-size) * .78);
+  --ground-height: calc(var(--character-size) * .09);
+  --orbit-size: min(66vmin, 520px);
+
+  --dx: min(27vw, 340px);
+  --dy: min(25vh, 210px);
+  --hit-width: clamp(130px, 18vw, 200px);
+  --hit-height: clamp(90px, 12vw, 130px);
+  --card-width: clamp(120px, 17vw, 190px);
+  --card-padding: 18px 20px 16px;
+  --card-title-size: clamp(20px, 2.4vw, 26px);
+  --card-title-tracking: .14em;
+  --card-caption-size: 13px;
+  --card-caption-leading: 1.5;
+  --focus-outline: 3px solid var(--gold);
+  --focus-offset: 3px;
+}
+@media (max-width: 640px) {
+  :root { --dx: min(28vw, calc(50vw - 70px)); --dy: 20vh; }
+}
