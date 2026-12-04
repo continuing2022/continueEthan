@@ -1,9 +1,15 @@
-import { cardList, type CardId } from '../../config/cards'
+import type { CardId } from '../../config/cards'
 import { motion } from '../../config/motion'
+import { sceneConfig } from '../../config/scene'
 import type { Point, StageLayout } from './geometry'
 
-export const lens = 1000
 export interface SpatialPoint extends Point { z: number }
+export interface CameraState {
+  x: number
+  y: number
+  zoom: number
+}
+
 export const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
 
 // Closed-form damped spring. Retargeting preserves position and velocity,
@@ -42,41 +48,51 @@ export class Spring {
   }
 }
 
+// Unified scene camera: camera = { x, y, zoom }, driven by one shared spring frequency.
+// x and y are normalized room pan offsets from (0.5, 0.5); zoom is the optical magnification.
 export class Camera {
-  x = new Spring()
-  y = new Spring()
-  private depth = new Spring()
-  get z() { return this.depth.position }
+  private panX = new Spring(0)
+  private panY = new Spring(0)
+  private zoomSpring = new Spring(1)
 
-  aim(layout: StageLayout, poses: Record<CardId, SpatialPoint>, card: CardId | null, push: boolean, reduced: boolean) {
-    const { focusZoom, compactZoom, pushZoom } = motion.camera
-    const zoom = reduced || !card ? 1 : push ? pushZoom : layout.compact ? compactZoom : focusZoom
-    const targetZ = lens * (1 - 1 / zoom)
-    this.depth.target = targetZ
-    const subject = card && !reduced ? poses[card] : null
-    // Anchor optical zoom at the card's 3D pose so its projected center stays
-    // under the pointer while the surrounding scene shifts in perspective.
-    const anchor = subject ? targetZ / (lens - subject.z) : 0
-    for (const axis of ['x', 'y'] as const) {
-      let target = subject ? subject[axis] * (push ? 0.98 : anchor) : 0
-      if (subject && !push) {
-        // Keep all four entrances reachable by bounding the camera itself.
-        const radius = (axis === 'x' ? layout.cardWidth : layout.cardHeight) / 2
-        let low = -Infinity
-        let high = Infinity
-        for (const { id } of cardList) {
-          const extent = (layout.center[axis] - 6) * (1 / zoom - poses[id].z / lens) - radius
-          low = Math.max(low, poses[id][axis] - extent)
-          high = Math.min(high, poses[id][axis] + extent)
-        }
-        target = low <= high ? clamp(target, low, high) : (low + high) / 2
-      }
-      this[axis].target = target
+  get x() { return this.panX.position }
+  get y() { return this.panY.position }
+  get zoom() { return this.zoomSpring.position }
+
+  get state(): CameraState {
+    return { x: this.panX.position, y: this.panY.position, zoom: this.zoomSpring.position }
+  }
+
+  get speed(): number {
+    return Math.hypot(this.panX.velocity, this.panY.velocity, this.zoomSpring.velocity)
+  }
+
+  aim(layout: StageLayout, card: CardId | null, push: boolean, reduced: boolean) {
+    if (reduced || !card) {
+      this.panX.target = 0
+      this.panY.target = 0
+      this.zoomSpring.target = 1
+      return
     }
+
+    const { focusZoom, compactZoom, pushZoom } = motion.camera
+    const targetZoom = push ? pushZoom : layout.compact ? compactZoom : focusZoom
+    this.zoomSpring.target = targetZoom
+
+    const target = sceneConfig.focusTargets[card]
+    // Clamp normalized pan so the 8% overscan + zoom never exposes any image border even under max parallax.
+    const safeMargin = sceneConfig.maxParallax + 0.005
+    const maxPanX = Math.max(0, 0.5 - safeMargin - layout.viewport.width / (2 * layout.cover.width * targetZoom))
+    const maxPanY = Math.max(0, 0.5 - safeMargin - layout.viewport.height / (2 * layout.cover.height * targetZoom))
+
+    this.panX.target = clamp(target.x - 0.5, -maxPanX, maxPanX)
+    this.panY.target = clamp(target.y - 0.5, -maxPanY, maxPanY)
   }
 
   snap() {
-    for (const spring of [this.x, this.y, this.depth]) spring.snap(spring.target)
+    for (const spring of [this.panX, this.panY, this.zoomSpring]) {
+      spring.snap(spring.target)
+    }
   }
 
   step(dt: number, push: boolean, reduced: boolean) {
@@ -85,16 +101,21 @@ export class Camera {
       return false
     }
     const frequency = push ? motion.camera.pushFrequency : motion.camera.focusFrequency
-    const epsilon = push ? .09 : .35
+    const epsilon = push ? 0.0012 : 0.0022
     let moving = false
-    for (const spring of [this.x, this.y, this.depth]) {
-      if (spring.step(dt, frequency, epsilon)) moving = true
-    }
+    if (this.panX.step(dt, frequency, epsilon)) moving = true
+    if (this.panY.step(dt, frequency, epsilon)) moving = true
+    if (this.zoomSpring.step(dt, frequency, epsilon)) moving = true
     return moving
   }
 
-  project(p: SpatialPoint, center: Point): Point {
-    const scale = lens / (lens - this.z - p.z)
-    return { x: center.x + (p.x - this.x.position) * scale, y: center.y + (p.y - this.y.position) * scale }
+  // Exact screen projection of any normalized room coordinate (matching the WebGL shader 1:1).
+  projectRoomPoint(norm: Point, layout: StageLayout, parallaxUv: Point = { x: 0, y: 0 }, depthDelta = 0): Point {
+    const dx = (norm.x - 0.5 - this.x - parallaxUv.x * depthDelta) * layout.cover.width
+    const dy = (norm.y - 0.5 - this.y - parallaxUv.y * depthDelta) * layout.cover.height
+    return {
+      x: layout.center.x + dx * this.zoom,
+      y: layout.center.y + dy * this.zoom,
+    }
   }
 }

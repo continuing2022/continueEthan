@@ -17,6 +17,12 @@ import { usePointerTracker } from '../hooks/usePointerTracker'
 import { useStageLayout } from '../hooks/useStageLayout'
 import { createHomeState, homeMachine, isOpen, subjectOf, type InputSource, type NavState } from '../state/homeMachine'
 
+function inEllipse(point: Point, center: Point, rx: number, ry: number) {
+  const nx = (point.x - center.x) / Math.max(1, rx)
+  const ny = (point.y - center.y) / Math.max(1, ry)
+  return nx * nx + ny * ny <= 1
+}
+
 export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
   const [entry] = useState(returnFrom)
   const [clock] = useState(() => new FrameClock())
@@ -28,12 +34,11 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
   const actor = useRef<HTMLButtonElement>(null)
   const skipFocus = useRef(false)
   const pointerType = useRef('')
+
   function sourceOf(event: MouseEvent): InputSource {
     const device = (event.nativeEvent as PointerEvent).pointerType
     if (device === 'touch') return 'touch'
     if (event.detail === 0) return 'keyboard'
-    // WebKit may label the compatibility click as a mouse event after a
-    // touch pointerdown. The physical press owns this activation.
     return (pointerType.current || device) === 'touch' ? 'touch' : 'hover'
   }
 
@@ -51,23 +56,29 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
 
   function regionAt(point: Point | null): Region {
     if (!point || !scene.current) return outside
-    const center = scene.current.actorCenter()
+    const fixedCenter = layout.charCenter
+    const projectedCenter = scene.current.actorCenter()
     if (nav.kind === 'collapsing') {
       const hit = visibleCard(point)
       if (hit) return { inside: true, card: hit }
     }
     if (!opened) {
-      const inside = isOnCharacter({ ...layout, center }, point, silhouette.current) ||
-        !silhouette.current && Math.hypot(point.x - center.x, point.y - center.y) < layout.characterWidth * .35
+      const inside = isOnCharacter(layout, point, silhouette.current) ||
+        (!silhouette.current && inEllipse(point, fixedCenter, layout.hitRx, layout.hitRy))
       return { inside, card: null }
     }
     const hit = visibleCard(point)
     if (hit) return { inside: true, card: hit }
-    const inside = Math.hypot(point.x - center.x, point.y - center.y) < layout.characterRadius ||
+    const inside =
+      inEllipse(point, fixedCenter, layout.hitRx * 1.45, layout.hitRy * 1.25) ||
+      inEllipse(point, projectedCenter, layout.hitRx * 1.45, layout.hitRy * 1.25) ||
       cardList.some(({ id }) => {
+        const cardPt = scene.current!.projectCard(id)
         const resting = layout.offsets[id]
-        return distanceToSegment(point, center, scene.current!.projectCard(id)) <= layout.bridge ||
-          distanceToSegment(point, center, { x: layout.center.x + resting.x, y: layout.center.y + resting.y }) <= layout.bridge
+        const restingPt = { x: layout.center.x + resting.x, y: layout.center.y + resting.y }
+        return distanceToSegment(point, fixedCenter, cardPt) <= layout.bridge ||
+          distanceToSegment(point, projectedCenter, cardPt) <= layout.bridge ||
+          distanceToSegment(point, fixedCenter, restingPt) <= layout.bridge
       })
     return { inside, card: null }
   }
@@ -82,17 +93,16 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
     }
   }
 
-  // A resize can deliver a physical pointer sample before React has committed
-  // the new stage metrics. Resolve that same point once in the new coordinate
-  // system. Camera-only movement never generates synthetic hover events.
   useEffect(() => {
     if (pointer.current) sampleRegion(pointer.current, 0)
   }, [layout])
 
   usePointerTracker({
-    clock, center: () => scene.current?.actorCenter() ?? layout.center,
+    clock,
+    center: () => scene.current?.actorCenter() ?? layout.charCenter,
     onInput(point, direction, intensity, speed, travel) {
       pointer.current = point
+      scene.current?.setPointer(point)
       controller.current?.setLookTarget(direction, intensity, speed)
       sampleRegion(point, travel)
     },
@@ -155,7 +165,6 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
       void navigate('/' + finished.card, { state: { fromHome: true } })
     } else {
       dispatch({ type: 'settled', nav: finished })
-      // A user can reach an entrance before its paper has finished unfolding.
       if (finished.kind === 'expanding' && pointer.current && !hold) {
         sampleRegion(pointer.current, 0)
       }
@@ -172,33 +181,70 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
   }
 
   return (
-    <main className="home" data-life={life} data-nav={nav.kind} data-focused={focused ?? undefined}
+    <main
+      className="home"
+      data-life={life}
+      data-nav={nav.kind}
+      data-focused={focused ?? undefined}
       data-hover-card={hover.card ?? undefined}
       onPointerDownCapture={(e) => { pointerType.current = e.pointerType }}
       onTouchStartCapture={() => { pointerType.current = 'touch' }}
       onClick={(e) => {
         if ((e.target as HTMLElement).closest('a,button') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
         if (sourceOf(e) === 'touch') close()
-      }}>
+      }}
+    >
       <header className="masthead"><SiteBrand home /></header>
-      <World layout={layout} nav={nav} reduced={reduced} clock={clock} returnFrom={entry} controls={scene}
-        readiness={() => controller.current?.readiness() ?? (life === 'awake' ? 1 : 0)} settled={settled}>
-        <Orbit />
-        <div className="character-layer">
-          <CharacterRenderer life={life} reduced={reduced} clock={clock} controller={controller}
-            onFinished={onFinished} onPosterLoad={onPosterLoad} />
-          <button ref={actor} type="button" className="character-hit" aria-label="叫醒角色并展开导航"
-            aria-expanded={opened} aria-controls="scene-navigation"
+      <World
+        layout={layout}
+        nav={nav}
+        reduced={reduced}
+        clock={clock}
+        returnFrom={entry}
+        controls={scene}
+        readiness={() => controller.current?.readiness() ?? (life === 'awake' ? 1 : 0)}
+        settled={settled}
+        hitLayer={
+          <button
+            ref={actor}
+            type="button"
+            className="character-hit"
+            aria-label="叫醒角色并展开导航"
+            aria-expanded={opened}
+            aria-controls="scene-navigation"
             onFocus={(e) => {
               if (skipFocus.current) { skipFocus.current = false; return }
               if (e.currentTarget.matches(':focus-visible')) dispatch({ type: 'reveal', source: 'keyboard' })
             }}
             onBlur={(e) => { if (!e.relatedTarget?.closest('.nav-cards')) dispatch({ type: 'release' }) }}
-            onClick={(e) => dispatch({ type: 'reveal', source: sourceOf(e) })} />
-        </div>
-        <NavCards nav={nav} hovered={hover.card} onSelect={select} onFocus={(card) => dispatch({ type: 'focus', card, source: 'keyboard' })}
-          onBlur={() => dispatch({ type: 'release' })} />
-      </World>
+            onClick={(e) => dispatch({ type: 'reveal', source: sourceOf(e) })}
+          />
+        }
+        roomChildren={
+          <>
+            <Orbit />
+            <div className="character-layer">
+              <CharacterRenderer
+                life={life}
+                reduced={reduced}
+                clock={clock}
+                controller={controller}
+                onFinished={onFinished}
+                onPosterLoad={onPosterLoad}
+              />
+            </div>
+          </>
+        }
+        cardChildren={
+          <NavCards
+            nav={nav}
+            hovered={hover.card}
+            onSelect={select}
+            onFocus={(card) => dispatch({ type: 'focus', card, source: 'keyboard' })}
+            onBlur={() => dispatch({ type: 'release' })}
+          />
+        }
+      />
     </main>
   )
 }

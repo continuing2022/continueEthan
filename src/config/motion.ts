@@ -14,12 +14,13 @@ export const motion = {
     cardLookIntensity: 0.92,
   },
   camera: {
-    focusZoom: 1.12,
-    compactZoom: 1.045,
-    pushZoom: 1.32,
-    focusFrequency: 4.5,
-    pushFrequency: 8.8,
+    focusZoom: 1.35,
+    compactZoom: 1.28,
+    pushZoom: 1.52,
+    // Critically damped spring frequency (~5.5 rad/s settles over ~1.2s).
+    focusFrequency: 5.5,
+    pushFrequency: 8.6,
   },
   pointer: { wakeDistance: 24, focusDelayMs: 300, gazeRestMs: 1150, dozeMs: 8000 },
-  layout: { compactAt: 640, bridgeDesktop: 62, bridgeCompact: 38 },
+  layout: { compactAt: 640, bridgeDesktop: 68, bridgeCompact: 42 },
 } as const
