@@ -27,7 +27,7 @@ export const sceneConfig = {
     resume: { x: 0.86, y: 0.62 },     // 右侧铁皮柜和书堆
   } satisfies Record<CardId, NormalizedPoint>,
   layers: {
-    cardsParallaxPx: 18,
+    cardsParallaxPx: 2.8,
     leavesParallaxPx: 34,
     leavesCameraFollow: 0.14,
   },
