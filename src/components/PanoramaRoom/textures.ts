@@ -178,6 +178,23 @@ export function createFluffyRugTexture(anisotropy = 8) {
     ctx.stroke()
   }
 
+  // Two warm borders with a running stitch between them.
+  ctx.save()
+  for (const [r, width, ink] of [[425, 10, '#cebaa2'], [402, 3, '#b48e78'], [384, 5, '#ded1b8']] as const) {
+    ctx.strokeStyle = ink
+    ctx.lineWidth = width
+    ctx.beginPath()
+    ctx.arc(cx, cy, r, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+  ctx.setLineDash([3, 6])
+  ctx.strokeStyle = '#f5e7d3'
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  ctx.arc(cx, cy, 425, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.restore()
+
   // Fluffy fringe tufts around the perimeter
   for (let i = 0; i < 320; i++) {
     const a = (i / 320) * Math.PI * 2 + (rand() - 0.5) * 0.015
@@ -619,5 +636,85 @@ export function createLatteTexture(anisotropy: number) {
     }
   }
   ctx.fillRect(94, 58, 3, 78)
+  return finalizeTexture(canvas, 1, 1, anisotropy)
+}
+
+/** One seamless tile, sampled across cloth upholstery, wickerwork or a knitted throw. */
+export function createFurnitureTextile(kind: 'linen' | 'wicker' | 'knit', anisotropy: number) {
+  const { canvas, ctx } = makeCanvas(256, 256)
+  const random = mulberry32(953)
+  ctx.fillStyle = { linen: '#ece7df', wicker: '#96714b', knit: '#ecd8b6' }[kind]
+  ctx.fillRect(0, 0, 256, 256)
+  if (kind === 'knit') {
+    for (let y = -10; y < 270; y += 10) {
+      for (let x = -4; x < 258; x += 8) {
+        ctx.strokeStyle = Math.floor(y / 10) % 12 < 2 ? '#ac7260' : '#c9ad87'
+        ctx.lineWidth = 1.8
+        ctx.beginPath()
+        ctx.moveTo(x, y)
+        ctx.quadraticCurveTo(x, y + 5, x + 4, y + 8)
+        ctx.quadraticCurveTo(x + 8, y + 3, x + 8, y - 1)
+        ctx.stroke()
+      }
+    }
+  } else {
+    const spacing = kind === 'wicker' ? 8 : 3
+    for (let y = 0; y < 256; y += spacing) {
+      for (let x = 0; x < 256; x += spacing) {
+        ctx.fillStyle = random() < 0.5 ? 'rgba(255,245,214,.35)' : 'rgba(73,47,39,.16)'
+        const horizontal = ((x + y) / spacing) % 2 === 0
+        ctx.fillRect(x, y, horizontal ? spacing : spacing * 0.62, horizontal ? spacing * 0.62 : spacing)
+      }
+    }
+  }
+  return finalizeTexture(canvas, kind === 'wicker' ? 2 : 3, 2, anisotropy)
+}
+
+export function createArtPrint(kind: 'sun' | 'garden' | 'board', anisotropy: number) {
+  const { canvas, ctx } = makeCanvas(384, 512)
+  ctx.fillStyle = kind === 'board' ? '#427571' : '#f2e8d4'
+  ctx.fillRect(0, 0, 384, 512)
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(22, 24, 340, 452)
+  ctx.clip()
+  if (kind === 'sun') {
+    ctx.fillStyle = '#e2ae7f'
+    ctx.fillRect(22, 24, 340, 452)
+    ctx.fillStyle = '#f9e0ad'
+    ctx.beginPath()
+    ctx.arc(250, 168, 73, 0, Math.PI * 2)
+    ctx.fill()
+    for (const [i, hue] of ['#b9684e', '#496e6c', '#344f5a'].entries()) {
+      ctx.fillStyle = hue
+      ctx.beginPath()
+      ctx.moveTo(-40, 240 + 78 * i)
+      ctx.bezierCurveTo(115, 125 + 80 * i, 235, 435 - 33 * i, 420, 244 + 57 * i)
+      ctx.lineTo(420, 500)
+      ctx.lineTo(0, 500)
+      ctx.fill()
+    }
+  } else if (kind === 'garden') {
+    ctx.strokeStyle = '#486457'
+    ctx.lineWidth = 6
+    ctx.beginPath()
+    ctx.moveTo(99, 480)
+    ctx.quadraticCurveTo(165, 288, 267, 74)
+    ctx.stroke()
+    for (let i = 0; i < 8; i++) {
+      const sign = i % 2 ? -1 : 1
+      ctx.fillStyle = ['#809688', '#4d7066', '#b58756'][i % 3]
+      ctx.beginPath()
+      ctx.ellipse(120 + 17 * i + sign * 34, 393 - 41 * i, 57, 19, -sign * 0.83, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  } else {
+    ctx.rotate(-0.34)
+    for (const [i, hue] of ['#eccb95', '#cf7a57', '#e6a766', '#243e49'].entries()) {
+      ctx.fillStyle = hue
+      ctx.fillRect(58 + i * 26, -50, 22, 700)
+    }
+  }
+  ctx.restore()
   return finalizeTexture(canvas, 1, 1, anisotropy)
 }

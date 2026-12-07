@@ -1,17 +1,14 @@
 import {
   BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute,
   Group, InstancedMesh, LatheGeometry, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry,
-  SphereGeometry, SpotLight, TorusGeometry, Vector2, Vector3,
-  type MeshStandardMaterialParameters,
+  SpotLight, TorusGeometry, Vector2,
 } from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { roomModel, type Track, type XYZ } from './roomModel'
 import {
   createDeskDisplayTexture, createDeskPageTexture, createDeskWeaveTexture, createDeskWoodTexture,
   createLatteTexture,
 } from './textures'
 
-type Track = <T extends { dispose(): void }>(resource: T) => T
-type XYZ = [number, number, number]
 type Finish = MeshStandardMaterial
 
 /** A real model face, with its local +Z pointing out of the display or paper. */
@@ -27,8 +24,7 @@ export function createDeskSetup(track: Track, anisotropy: number) {
   root.position.set(3.15, 0, 0.04)
   root.rotation.y = -Math.PI / 2
 
-  const finish = (color: string, roughness: number, metalness = 0, extra: MeshStandardMaterialParameters = {}) =>
-    track(new MeshStandardMaterial({ color, roughness, metalness, ...extra }))
+  const { finish, group, mesh, rounded, box, cylinder, rod, oval } = roomModel(track)
   const grain = track(createDeskWoodTexture(anisotropy))
   const oak = finish('#fff2df', 0.68, 0.04, { map: grain })
   const walnut = finish('#a97654', 0.65, 0.04, { map: grain })
@@ -39,50 +35,6 @@ export function createDeskSetup(track: Track, anisotropy: number) {
   const rubber = finish('#302f31', 0.91)
   const ivory = finish('#f4e6cc', 0.78)
   const leather = finish('#9b503d', 0.72)
-  const unitSphere = track(new SphereGeometry(1, 16, 12))
-
-  function group(parent: Object3D, position: XYZ, yaw = 0) {
-    const assembly = new Group()
-    assembly.position.set(...position)
-    assembly.rotation.y = yaw
-    parent.add(assembly)
-    return assembly
-  }
-  function mesh<G extends BufferGeometry>(parent: Object3D, geometry: G, material: Finish, position: XYZ) {
-    const part = new Mesh(geometry, material)
-    part.position.set(...position)
-    parent.add(part)
-    return part
-  }
-  const boxes = new Map<string, RoundedBoxGeometry>()
-  function rounded(dimensions: XYZ, radius: number) {
-    const key = [...dimensions, radius].join('/')
-    let geo = boxes.get(key)
-    if (!geo) {
-      geo = track(new RoundedBoxGeometry(...dimensions, 2, radius))
-      boxes.set(key, geo)
-    }
-    return geo
-  }
-  function box(parent: Object3D, dimensions: XYZ, position: XYZ, material: Finish, radius = 0.008) {
-    return mesh(parent, rounded(dimensions, radius), material, position)
-  }
-  function cylinder(parent: Object3D, top: number, bottom: number, height: number, position: XYZ, material: Finish) {
-    return mesh(parent, track(new CylinderGeometry(top, bottom, height, 24)), material, position)
-  }
-  function rod(parent: Object3D, start: XYZ, end: XYZ, radius: number, material: Finish) {
-    const a = new Vector3(...start)
-    const b = new Vector3(...end)
-    const part = cylinder(parent, radius, radius, a.distanceTo(b), [0, 0, 0], material)
-    part.position.addVectors(a, b).multiplyScalar(0.5)
-    part.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), b.sub(a).normalize())
-    return part
-  }
-  function oval(parent: Object3D, radii: XYZ, position: XYZ, material: Finish) {
-    const part = mesh(parent, unitSphere, material, position)
-    part.scale.set(...radii)
-    return part
-  }
   function face(parent: Object3D, width: number, height: number, position: XYZ, material: Finish): DeskSurfaceAnchor {
     return { face: mesh(parent, track(new PlaneGeometry(width, height)), material, position), width, height }
   }

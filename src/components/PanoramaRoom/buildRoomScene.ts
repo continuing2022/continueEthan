@@ -23,8 +23,8 @@ import {
   SphereGeometry,
   SRGBColorSpace,
   Texture,
-  TorusGeometry,
 } from 'three'
+import { createFurniture } from './createFurniture'
 import { createDeskSetup, type DeskSurfaceAnchor } from './createDeskSetup'
 import { lightingThemes, type TimePeriod } from '../../config/roomZones'
 import type { CompanionMood } from '../../services/companionApi'
@@ -115,14 +115,6 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
   const creamWoodMat = track(new MeshStandardMaterial({ color: '#f3ede2', roughness: 0.84, metalness: 0.02 }))
   const slateIronMat = track(new MeshStandardMaterial({ color: '#455066', roughness: 0.58, metalness: 0.32 }))
   const brassMat = track(new MeshStandardMaterial({ color: '#deb05b', roughness: 0.38, metalness: 0.62 }))
-  const sofaBlueMat = track(new MeshStandardMaterial({ color: '#6f89b3', roughness: 0.88, metalness: 0.02 }))
-  const sofaDarkBlueMat = track(new MeshStandardMaterial({ color: '#5d77a1', roughness: 0.9, metalness: 0.02 }))
-  const creamFabricMat = track(new MeshStandardMaterial({ color: '#f8eedc', roughness: 0.92, metalness: 0.01 }))
-  const plaidMat = track(new MeshStandardMaterial({ map: plaidTex, roughness: 0.9, metalness: 0.01 }))
-  const leafMat = track(new MeshStandardMaterial({ color: '#6ea85b', roughness: 0.74, metalness: 0.02, side: DoubleSide }))
-  const leafDarkMat = track(new MeshStandardMaterial({ color: '#4f8946', roughness: 0.76, metalness: 0.02, side: DoubleSide }))
-  const powderBlueMat = track(new MeshStandardMaterial({ color: '#8ba4c7', roughness: 0.62, metalness: 0.18 }))
-
   const { width: W, height: H, depth: D } = ROOM_SIZE
   const halfW = W / 2
   const halfD = D / 2
@@ -207,7 +199,7 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
   }
   scene.add(windowGroup)
 
-  // Fluffy Cream Circular Rug + Soft Floor Contact Shadows
+  // Woven pile above a low bound edge, with the fringe extending onto the floor.
   const rug = new Mesh(
     track(new PlaneGeometry(3.85, 3.85)),
     track(
@@ -221,7 +213,13 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
     ),
   )
   rug.rotation.x = -Math.PI / 2
-  rug.position.set(-0.15, 0.012, -0.85)
+  const rugBinding = new Mesh(
+    track(new CylinderGeometry(1.735, 1.742, 0.026, 96)),
+    track(new MeshStandardMaterial({ color: '#bbac92', roughness: 0.97 })),
+  )
+  rugBinding.position.set(-0.15, 0.014, -0.85)
+  scene.add(rugBinding)
+  rug.position.set(-0.15, 0.028, -0.85)
   scene.add(rug)
 
   // Diagonal Venetian-blind sunbeam light patches (North wall + oak floor)
@@ -255,66 +253,13 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
   floorSunPatch.position.set(1.55, 0.016, -0.55)
   scene.add(floorSunPatch)
 
-  // ── 2. North Zone (Yaw 0°): Cozy Blue Sofa + Picture Frame Backings + Floating Shelf & Pothos ──
-  const sofaGroup = new Group()
-  sofaGroup.position.set(0, 0, -3.12)
-
-  // Wooden sofa feet
-  for (const [fx, fz] of [
-    [-1.08, -0.34],
-    [1.08, -0.34],
-    [-1.08, 0.34],
-    [1.08, 0.34],
-  ]) {
-    const leg = new Mesh(track(new CylinderGeometry(0.036, 0.026, 0.12, 12)), warmWoodMat)
-    leg.position.set(fx, 0.06, fz)
-    sofaGroup.add(leg)
-  }
-  const sofaBase = new Mesh(track(new BoxGeometry(2.38, 0.24, 0.86)), sofaDarkBlueMat)
-  sofaBase.position.set(0, 0.22, 0)
-  sofaGroup.add(sofaBase)
-
-  for (const sx of [-0.54, 0.54]) {
-    const seat = new Mesh(track(new BoxGeometry(1.05, 0.18, 0.76)), sofaBlueMat)
-    seat.position.set(sx, 0.42, 0.03)
-    sofaGroup.add(seat)
-
-    const back = new Mesh(track(new BoxGeometry(1.05, 0.52, 0.22)), sofaBlueMat)
-    back.position.set(sx, 0.74, -0.29)
-    back.rotation.x = 0.08
-    sofaGroup.add(back)
-  }
-  for (const ax of [-1.14, 1.14]) {
-    const arm = new Mesh(track(new BoxGeometry(0.18, 0.54, 0.84)), sofaDarkBlueMat)
-    arm.position.set(ax, 0.48, 0)
-    sofaGroup.add(arm)
-  }
-  // Cream throw blanket on left armrest & two cozy pillows
-  const blanket = new Mesh(track(new BoxGeometry(0.32, 0.46, 0.88)), creamFabricMat)
-  blanket.position.set(-1.08, 0.52, 0.02)
-  blanket.rotation.z = 0.08
-  sofaGroup.add(blanket)
-
-  const creamPillow = new Mesh(track(new BoxGeometry(0.38, 0.34, 0.14)), creamFabricMat)
-  creamPillow.position.set(-0.78, 0.65, -0.06)
-  creamPillow.rotation.set(-0.22, 0.28, 0.18)
-  sofaGroup.add(creamPillow)
-
-  const plaidPillow = new Mesh(track(new BoxGeometry(0.38, 0.34, 0.14)), plaidMat)
-  plaidPillow.position.set(0.78, 0.65, -0.06)
-  plaidPillow.rotation.set(-0.2, -0.3, -0.16)
-  sofaGroup.add(plaidPillow)
-  scene.add(sofaGroup)
-
-  // Two stacked hardcover books on the edge of the rug (just like room.webp!)
-  const rugBook1 = new Mesh(track(new BoxGeometry(0.34, 0.045, 0.24)), powderBlueMat)
-  rugBook1.position.set(0.98, 0.035, -1.62)
-  rugBook1.rotation.y = 0.28
-  scene.add(rugBook1)
-  const rugBook2 = new Mesh(track(new BoxGeometry(0.31, 0.04, 0.22)), creamFabricMat)
-  rugBook2.position.set(0.98, 0.078, -1.62)
-  rugBook2.rotation.y = 0.14
-  scene.add(rugBook2)
+  const furniture = createFurniture(track, maxAnisotropy, globeTex, plaidTex)
+  scene.add(furniture.root)
+  const { floorLamp, globeSphere, globeSphereMat, guitar: guitarGroup, catMat } = furniture
+  tagInteractive(floorLamp.lamp, 'lamp', '落地灯 · 切换房间早/午/夜光影', interactiveMeshes)
+  tagInteractive(furniture.globe, 'globe', '转动发光地球仪', interactiveMeshes)
+  tagInteractive(guitarGroup, 'guitar', '轻拨木电吉他和弦', interactiveMeshes)
+  tagInteractive(furniture.cat, 'cat-lamp', '猫咪小夜灯 · 切换光影氛围', interactiveMeshes)
 
   // 3 Wooden Gallery Frame Backings + Overhead Brass Lamps on North Wall (aligned with CSS3D frames!)
   exportFrameBackings()
@@ -371,72 +316,12 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
   astroGroup.add(astroBody, astroHead, astroVisor)
   scene.add(astroGroup)
 
-  // Trailing pothos plant on right end of North shelf (cascading down sunlit wall clear of frames)
-  addPottedVines(2.16, 2.81, -halfD + 0.14, 5)
-
-  function addPottedVines(px: number, py: number, pz: number, vineCount: number) {
-    const pot = new Mesh(track(new CylinderGeometry(0.09, 0.068, 0.15, 14)), creamWoodMat)
-    pot.position.set(px, py + 0.075, pz)
-    scene.add(pot)
-
-    for (let v = 0; v < vineCount; v++) {
-      const spread = (v - (vineCount - 1) / 2) * 0.055
-      const lengthSteps = 4 + (v % 3) * 2
-      for (let s = 0; s < lengthSteps; s++) {
-        const leaf = new Mesh(
-          track(new SphereGeometry(0.045, 8, 8)),
-          (v + s) % 2 === 0 ? leafMat : leafDarkMat,
-        )
-        leaf.scale.set(1.25, 0.35, 0.85)
-        leaf.position.set(
-          px + spread + Math.sin(s * 1.3 + v) * 0.025,
-          py + 0.12 - s * 0.085,
-          pz + 0.06 + (s > 1 ? 0.04 : 0),
-        )
-        leaf.rotation.set(0.35, v * 0.5, s * 0.25)
-        scene.add(leaf)
-      }
-    }
-  }
-
   // East window study
   const desk = createDeskSetup(track, maxAnisotropy)
   const { radio, radioGrilleMat, lampShadeMat, deskLampLight } = desk
   scene.add(desk.root)
   tagInteractive(radio, 'radio', '复古收音机 · 轻音乐开关', interactiveMeshes)
   tagInteractive(desk.lamp, 'lamp', '切换房间早/午/夜光影', interactiveMeshes)
-
-  // Desk chair tucked slightly to +Z side so view of Resume on desk stays unobstructed
-  const chairGroup = new Group()
-  chairGroup.position.set(2.42, 0, 0.78)
-  chairGroup.rotation.y = 0.55
-  const chairSeat = new Mesh(track(new CylinderGeometry(0.25, 0.24, 0.06, 18)), sofaBlueMat)
-  chairSeat.position.y = 0.46
-  const chairBack = new Mesh(track(new BoxGeometry(0.06, 0.34, 0.42)), sofaBlueMat)
-  chairBack.position.set(-0.21, 0.68, 0)
-  chairBack.rotation.z = 0.15
-  const chairStem = new Mesh(track(new CylinderGeometry(0.03, 0.03, 0.44, 10)), warmWoodMat)
-  chairStem.position.y = 0.22
-  const chairBase = new Mesh(track(new CylinderGeometry(0.24, 0.26, 0.03, 16)), warmWoodMat)
-  chairBase.position.y = 0.02
-  chairGroup.add(chairSeat, chairBack, chairStem, chairBase)
-  scene.add(chairGroup)
-
-  // Powder-blue vintage metal cabinet + sky skateboard at North-East corner (from room.webp!)
-  const blueCabinet = new Mesh(track(new BoxGeometry(0.56, 0.86, 0.68)), powderBlueMat)
-  blueCabinet.position.set(3.38, 0.45, -1.92)
-  scene.add(blueCabinet)
-
-  const skateDeck = new Mesh(
-    track(new BoxGeometry(0.03, 0.78, 0.21)),
-    track(new MeshStandardMaterial({ color: '#589ad6', roughness: 0.55 })),
-  )
-  skateDeck.position.set(3.42, 0.41, -1.42)
-  skateDeck.rotation.z = 0.22
-  scene.add(skateDeck)
-
-  // Potted leafy plant on window sill
-  addPottedVines(halfW - 0.11, winYMin + 0.01, -0.95, 4)
 
   // ── 4. South Zone (Yaw 180°): Experience Corkboard Gallery Wall + Mid-Century Credenza + Monstera ──
   const corkFrame = new Mesh(track(new BoxGeometry(4.06, 1.54, 0.05)), oakMat)
@@ -462,133 +347,6 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
     scene.add(spot)
   }
 
-  // Credenza sideboard under Experience Wall
-  const credenza = new Group()
-  credenza.position.set(0, 0, 3.34)
-  const credBody = new Mesh(track(new BoxGeometry(2.45, 0.54, 0.52)), oakMat)
-  credBody.position.y = 0.42
-  credenza.add(credBody)
-  for (const cx of [-1.05, 1.05]) {
-    for (const cz of [-0.2, 0.2]) {
-      const leg = new Mesh(track(new CylinderGeometry(0.026, 0.018, 0.16, 10)), warmWoodMat)
-      leg.position.set(cx, 0.08, cz)
-      credenza.add(leg)
-    }
-  }
-  // Retro camera & stacked exhibition albums on credenza
-  const camBody = new Mesh(track(new BoxGeometry(0.16, 0.1, 0.08)), slateIronMat)
-  camBody.position.set(-0.62, 0.74, 0.02)
-  camBody.rotation.y = 0.3
-  const camLens = new Mesh(track(new CylinderGeometry(0.036, 0.036, 0.06, 14)), brassMat)
-  camLens.rotation.x = Math.PI / 2
-  camLens.position.set(-0.6, 0.74, -0.03)
-  credenza.add(camBody, camLens)
-  scene.add(credenza)
-
-  // Lush Potted Monstera beside Credenza
-  const monsteraPot = new Mesh(track(new CylinderGeometry(0.2, 0.15, 0.36, 16)), creamWoodMat)
-  monsteraPot.position.set(-1.72, 0.18, 3.24)
-  scene.add(monsteraPot)
-  for (let i = 0; i < 8; i++) {
-    const ang = (i / 8) * Math.PI * 2
-    const stemH = 0.42 + (i % 3) * 0.14
-    const leaf = new Mesh(track(new SphereGeometry(0.16, 10, 10)), i % 2 === 0 ? leafMat : leafDarkMat)
-    leaf.scale.set(1.2, 0.16, 0.85)
-    leaf.position.set(-1.72 + Math.cos(ang) * 0.22, 0.36 + stemH * 0.65, 3.24 + Math.sin(ang) * 0.22)
-    leaf.rotation.set(Math.sin(ang) * 0.4, ang, Math.cos(ang) * 0.4)
-    scene.add(leaf)
-  }
-
-  // ── 5. West Zone (Yaw -90°): Tall Bookshelf, Spinning Globe, Guitar & Amp, Notes Board, Cat Lamp & Companion ──
-  const shelfGroup = new Group()
-  shelfGroup.position.set(-3.42, 0, -1.58)
-
-  // Vertical iron uprights
-  for (const ux of [-0.22, 0.22]) {
-    for (const uz of [-0.58, 0.58]) {
-      const post = new Mesh(track(new BoxGeometry(0.035, 2.38, 0.035)), slateIronMat)
-      post.position.set(ux, 1.19, uz)
-      shelfGroup.add(post)
-    }
-  }
-  // 5 Wooden Shelf Planks + Colorful Books & Storage Boxes
-  for (let s = 0; s < 5; s++) {
-    const sy = 0.26 + s * 0.48
-    const plank = new Mesh(track(new BoxGeometry(0.46, 0.035, 1.22)), oakMat)
-    plank.position.set(0, sy, 0)
-    shelfGroup.add(plank)
-
-    if (s !== 2) {
-      for (let b = 0; b < 6; b++) {
-        const bMat = track(
-          new MeshStandardMaterial({ color: bookColors[(s * 3 + b) % bookColors.length], roughness: 0.82 }),
-        )
-        const bh = 0.22 + ((s + b) % 3) * 0.04
-        const book = new Mesh(track(new BoxGeometry(0.22, bh, 0.044)), bMat)
-        book.position.set(0.02, sy + 0.02 + bh / 2, -0.44 + b * 0.058)
-        shelfGroup.add(book)
-      }
-      const box = new Mesh(track(new BoxGeometry(0.28, 0.18, 0.32)), creamWoodMat)
-      box.position.set(0.02, sy + 0.11, 0.28)
-      shelfGroup.add(box)
-    }
-  }
-  scene.add(shelfGroup)
-  addPottedVines(-3.36, 2.2, -2.02, 5)
-
-  // Clickable Illuminated World Globe on Shelf Tier 2 (from room.webp!)
-  const globeStandGroup = new Group()
-  globeStandGroup.position.set(-3.38, 1.24, -1.35)
-  const globeBase = new Mesh(track(new CylinderGeometry(0.08, 0.1, 0.03, 16)), brassMat)
-  globeBase.position.y = 0.015
-  const globeArc = new Mesh(track(new TorusGeometry(0.155, 0.012, 10, 24, Math.PI)), brassMat)
-  globeArc.rotation.z = -Math.PI / 2
-  globeArc.position.y = 0.19
-  const globeSphereMat = track(
-    new MeshStandardMaterial({
-      map: globeTex,
-      emissive: '#ffd98e',
-      emissiveIntensity: 0.18,
-      roughness: 0.55,
-    }),
-  )
-  const globeSphere = new Mesh(track(new SphereGeometry(0.135, 24, 18)), globeSphereMat)
-  globeSphere.position.y = 0.19
-  globeSphere.rotation.z = 0.38
-  globeStandGroup.add(globeBase, globeArc, globeSphere)
-  tagInteractive(globeStandGroup, 'globe', '转动发光地球仪', interactiveMeshes)
-  scene.add(globeStandGroup)
-
-  // Clickable Sunburst Electric Guitar & Vintage Amp beside Bookshelf (from room.webp!)
-  const ampBox = new Mesh(track(new BoxGeometry(0.36, 0.44, 0.48)), slateIronMat)
-  ampBox.position.set(-3.36, 0.22, -2.55)
-  scene.add(ampBox)
-  const ampGrille = new Mesh(
-    track(new PlaneGeometry(0.38, 0.3)),
-    track(new MeshStandardMaterial({ color: '#8f877b', roughness: 0.9 })),
-  )
-  ampGrille.rotation.y = Math.PI / 2
-  ampGrille.position.set(-3.175, 0.2, -2.55)
-  scene.add(ampGrille)
-
-  const guitarGroup = new Group()
-  guitarGroup.position.set(-3.32, 0.02, -3.08)
-  guitarGroup.rotation.set(0.08, 0.42, -0.18)
-  const guitarBody = new Mesh(
-    track(new CylinderGeometry(0.19, 0.22, 0.06, 20)),
-    track(new MeshStandardMaterial({ color: '#c87333', roughness: 0.38, metalness: 0.12 })),
-  )
-  guitarBody.rotation.z = Math.PI / 2
-  guitarBody.position.y = 0.32
-  const guitarPickguard = new Mesh(track(new CylinderGeometry(0.12, 0.14, 0.066, 16)), creamWoodMat)
-  guitarPickguard.rotation.z = Math.PI / 2
-  guitarPickguard.position.set(0.005, 0.34, 0.02)
-  const guitarNeck = new Mesh(track(new BoxGeometry(0.035, 0.68, 0.055)), warmWoodMat)
-  guitarNeck.position.y = 0.78
-  guitarGroup.add(guitarBody, guitarPickguard, guitarNeck)
-  tagInteractive(guitarGroup, 'guitar', '轻拨木电吉他和弦', interactiveMeshes)
-  scene.add(guitarGroup)
-
   // Notes Wall Wooden Backing Frame on West Wall (aligned with CSS3D Notes Board at z = +0.52)
   const notesBacking = new Mesh(track(new BoxGeometry(0.05, 1.34, 2.76)), oakMat)
   notesBacking.position.set(-halfW + 0.026, 1.82, 0.55)
@@ -599,35 +357,6 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
   )
   notesLinen.position.set(-halfW + 0.028, 1.82, 0.55)
   scene.add(notesLinen)
-
-  // Reading Nook Cushion + Glowing Cat Nightlight + Curly-Haired Boy Companion (West-South cozy corner!)
-  const cushion = new Mesh(track(new CylinderGeometry(0.56, 0.6, 0.14, 24)), creamFabricMat)
-  cushion.position.set(-2.65, 0.07, 2.25)
-  scene.add(cushion)
-
-  // Cute Glowing Cat Nightlight (from room.webp!)
-  const catLampGroup = new Group()
-  catLampGroup.position.set(-3.12, 0, 1.52)
-  const catMat = track(
-    new MeshStandardMaterial({
-      color: '#ffefc2',
-      emissive: '#ffc459',
-      emissiveIntensity: 0.92,
-      roughness: 0.42,
-    }),
-  )
-  const catBody = new Mesh(track(new SphereGeometry(0.14, 18, 16)), catMat)
-  catBody.scale.set(1.08, 0.88, 1.02)
-  catBody.position.y = 0.12
-  const earL = new Mesh(track(new ConeGeometry(0.045, 0.085, 10)), catMat)
-  earL.position.set(-0.06, 0.24, -0.05)
-  earL.rotation.x = -0.2
-  const earR = new Mesh(track(new ConeGeometry(0.045, 0.085, 10)), catMat)
-  earR.position.set(-0.06, 0.24, 0.05)
-  earR.rotation.x = 0.2
-  catLampGroup.add(catBody, earL, earR)
-  tagInteractive(catLampGroup, 'cat-lamp', '猫咪小夜灯 · 切换光影氛围', interactiveMeshes)
-  scene.add(catLampGroup)
 
   // Curly-Haired Boy Companion Billboard sitting cozily on the reading cushion!
   const companionGroup = new Group()
@@ -790,6 +519,8 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
     hemiLight.groundColor.copy(currentFillColor)
     hemiLight.intensity = theme.fillIntensity
 
+    floorLamp.light.intensity = theme.lampIntensity * 0.60
+    floorLamp.shadeMat.emissiveIntensity = theme.lampGlowOpacity * 0.56
     deskLampLight.intensity = theme.lampIntensity * 0.22
     galleryLight.intensity = theme.lampIntensity * 0.72 + 0.25
     expWallLight.intensity = theme.lampIntensity * 0.68 + 0.22
@@ -870,6 +601,9 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
         hemiLight.groundColor.lerp(targetColorTmp.set(targetTheme.fillColor), step)
         hemiLight.intensity += (targetTheme.fillIntensity - hemiLight.intensity) * step
 
+        floorLamp.light.intensity += (targetTheme.lampIntensity * 0.60 - floorLamp.light.intensity) * step
+        floorLamp.shadeMat.emissiveIntensity += (targetTheme.lampGlowOpacity * 0.56 - floorLamp.shadeMat.emissiveIntensity) * step
+        globeSphereMat.emissiveIntensity += (0.12 + targetTheme.lampGlowOpacity * 0.45 - globeSphereMat.emissiveIntensity) * step
         deskLampLight.intensity += (targetTheme.lampIntensity * 0.22 - deskLampLight.intensity) * step
         galleryLight.intensity += (targetTheme.lampIntensity * 0.72 + 0.25 - galleryLight.intensity) * step
         expWallLight.intensity += (targetTheme.lampIntensity * 0.68 + 0.22 - expWallLight.intensity) * step
