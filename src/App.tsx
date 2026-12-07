@@ -6,7 +6,7 @@ import { Home } from './pages/Home'
 import { SectionPage } from './pages/SectionPage'
 
 export function App() {
-  const { pathname } = useLocation()
+  const pathname = useLocation().pathname.replace(/\/+$/, '') || '/'
   const previousPath = useRef(pathname)
   const current = cardList.find(({ id }) => pathname === `/${id}`)
   const returnFrom = pathname === '/' ? cardList.find(({ id }) => previousPath.current === `/${id}`)?.id : null

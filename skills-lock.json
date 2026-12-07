@@ -6,6 +6,14 @@
       "skillPath": "skills/lettra/SKILL.md",
       "source": "joyco-studio/lettra",
       "sourceType": "github"
+    },
+    "panoramic-room": {
+      "commit": "f723af14334cd5753e6a65869a43108b8b5067a1",
+      "computedHash": "ae0ac84949a1b39326c1dcea5bb773d94e6d323a59a59fcfcae207c1b07b1d9a",
+      "ref": "main",
+      "skillPath": "skills/panoramic-room/SKILL.md",
+      "source": "continuing2022/skills",
+      "sourceType": "github"
     }
   },
   "version": 2
