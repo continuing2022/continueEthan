@@ -29,7 +29,7 @@ export const roomZones: readonly RoomZone[] = [
     shortLabel: '书桌简历',
     bearing: 'E',
     yaw: 90,
-    pitch: -1.5,
+    pitch: -5.5,
     hint: '窗畔书桌 · 个人简历与工作台小物件',
   },
   {

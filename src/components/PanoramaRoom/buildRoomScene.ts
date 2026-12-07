@@ -25,6 +25,7 @@ import {
   Texture,
   TorusGeometry,
 } from 'three'
+import { createDeskSetup, type DeskSurfaceAnchor } from './createDeskSetup'
 import { lightingThemes, type TimePeriod } from '../../config/roomZones'
 import type { CompanionMood } from '../../services/companionApi'
 import {
@@ -49,6 +50,8 @@ export interface PropHit {
 export interface BuiltRoomScene {
   scene: Scene
   interactiveMeshes: Mesh[]
+  monitorScreenAnchor: DeskSurfaceAnchor
+  resumeEaselAnchor: DeskSurfaceAnchor
   setTimePeriod: (period: TimePeriod) => void
   setCompanionMood: (mood: CompanionMood) => void
   spinGlobe: () => void
@@ -396,65 +399,12 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
     }
   }
 
-  // ── 3. East Zone (Yaw +90°): Sunlit Window Study Desk, Laptop, Cube Lamp, Vintage Radio & Blue Cabinet ──
-  const deskGroup = new Group()
-  deskGroup.position.set(3.16, 0, 0.18)
-
-  const deskTop = new Mesh(track(new BoxGeometry(0.88, 0.055, 2.08)), oakMat)
-  deskTop.position.set(0, 0.76, 0)
-  deskGroup.add(deskTop)
-
-  for (const [lx, lz] of [
-    [-0.36, -0.94],
-    [0.36, -0.94],
-    [-0.36, 0.94],
-    [0.36, 0.94],
-  ]) {
-    const leg = new Mesh(track(new CylinderGeometry(0.032, 0.022, 0.74, 10)), warmWoodMat)
-    leg.position.set(lx, 0.37, lz)
-    deskGroup.add(leg)
-  }
-
-  // Desk mat
-  const deskMatMesh = new Mesh(
-    track(new BoxGeometry(0.56, 0.008, 1.18)),
-    track(new MeshStandardMaterial({ color: '#566985', roughness: 0.92 })),
-  )
-  deskMatMesh.position.set(-0.06, 0.792, -0.02)
-  deskGroup.add(deskMatMesh)
-
-  // Sleek open laptop toward left side of desk
-  const laptopBase = new Mesh(track(new BoxGeometry(0.28, 0.014, 0.38)), creamWoodMat)
-  laptopBase.position.set(0.06, 0.802, -0.52)
-  laptopBase.rotation.y = -0.24
-  deskGroup.add(laptopBase)
-
-  const laptopScreenMat = track(
-    new MeshStandardMaterial({
-      color: '#e8f1ff',
-      emissive: '#78a5e3',
-      emissiveIntensity: 0.45,
-      roughness: 0.3,
-    }),
-  )
-  const laptopLid = new Mesh(track(new BoxGeometry(0.014, 0.24, 0.38)), laptopScreenMat)
-  laptopLid.position.set(0.18, 0.915, -0.55)
-  laptopLid.rotation.y = -0.24
-  laptopLid.rotation.z = -0.22
-  deskGroup.add(laptopLid)
-
-  // Angled wooden stand on desk where CSS3D Resume Portfolio sits
-  const resumeEasel = new Mesh(track(new BoxGeometry(0.42, 0.03, 0.56)), warmWoodMat)
-  resumeEasel.position.set(-0.04, 0.815, 0.16)
-  resumeEasel.rotation.z = 0.16
-  deskGroup.add(resumeEasel)
-
-  // Ceramic coffee mug on desk
-  const mug = new Mesh(track(new CylinderGeometry(0.045, 0.04, 0.095, 14)), creamWoodMat)
-  mug.position.set(-0.18, 0.835, -0.32)
-  deskGroup.add(mug)
-
-  scene.add(deskGroup)
+  // East window study
+  const desk = createDeskSetup(track, maxAnisotropy)
+  const { radio, radioGrilleMat, lampShadeMat, deskLampLight } = desk
+  scene.add(desk.root)
+  tagInteractive(radio, 'radio', '复古收音机 · 轻音乐开关', interactiveMeshes)
+  tagInteractive(desk.lamp, 'lamp', '切换房间早/午/夜光影', interactiveMeshes)
 
   // Desk chair tucked slightly to +Z side so view of Resume on desk stays unobstructed
   const chairGroup = new Group()
@@ -471,48 +421,6 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
   chairBase.position.y = 0.02
   chairGroup.add(chairSeat, chairBack, chairStem, chairBase)
   scene.add(chairGroup)
-
-  // Clickable Warm Cube Lamp on right end of desk (echoing room.webp!)
-  const cubeLampGroup = new Group()
-  cubeLampGroup.position.set(3.32, 0.79, 0.88)
-  const lampBase = new Mesh(track(new BoxGeometry(0.22, 0.04, 0.22)), warmWoodMat)
-  lampBase.position.y = 0.02
-  const lampShadeMat = track(
-    new MeshStandardMaterial({
-      color: '#fff2cf',
-      emissive: '#ffbe5c',
-      emissiveIntensity: 0.85,
-      roughness: 0.4,
-    }),
-  )
-  const lampCube = new Mesh(track(new BoxGeometry(0.21, 0.22, 0.21)), lampShadeMat)
-  lampCube.position.y = 0.15
-  cubeLampGroup.add(lampBase, lampCube)
-  tagInteractive(cubeLampGroup, 'lamp', '切换房间早/午/夜光影', interactiveMeshes)
-  scene.add(cubeLampGroup)
-
-  // Clickable Vintage Wooden Radio beside lamp
-  const radioGroup = new Group()
-  radioGroup.position.set(3.34, 0.79, -0.84)
-  radioGroup.rotation.y = -0.22
-  const radioBody = new Mesh(track(new BoxGeometry(0.16, 0.17, 0.28)), warmWoodMat)
-  radioBody.position.y = 0.085
-  const radioGrilleMat = track(
-    new MeshStandardMaterial({
-      color: '#e8dcc4',
-      emissive: '#ffbe6b',
-      emissiveIntensity: 0.05,
-      roughness: 0.82,
-    }),
-  )
-  const radioGrille = new Mesh(track(new BoxGeometry(0.015, 0.12, 0.15)), radioGrilleMat)
-  radioGrille.position.set(-0.08, 0.085, -0.04)
-  const radioDial = new Mesh(track(new CylinderGeometry(0.026, 0.026, 0.02, 14)), brassMat)
-  radioDial.rotation.z = Math.PI / 2
-  radioDial.position.set(-0.085, 0.09, 0.08)
-  radioGroup.add(radioBody, radioGrille, radioDial)
-  tagInteractive(radioGroup, 'radio', '复古收音机 · 轻音乐开关', interactiveMeshes)
-  scene.add(radioGroup)
 
   // Powder-blue vintage metal cabinet + sky skateboard at North-East corner (from room.webp!)
   const blueCabinet = new Mesh(track(new BoxGeometry(0.56, 0.86, 0.68)), powderBlueMat)
@@ -835,10 +743,6 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
   const sunLight = new DirectionalLight('#ffca7a', 2.35)
   sunLight.position.set(5.2, 2.9, 0.6)
 
-  // Indoor warm point lights (desk cube lamp, gallery wall wash, experience rail, cat nightlight)
-  const deskLampLight = new PointLight('#ffb757', 0.45, 4.6, 1.6)
-  deskLampLight.position.set(3.15, 1.18, 0.85)
-
   const galleryLight = new PointLight('#ffd394', 0.42, 5.2, 1.5)
   galleryLight.position.set(0, 2.48, -2.85)
 
@@ -848,7 +752,7 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
   const catLight = new PointLight('#ffc266', 0.35, 3.4, 1.7)
   catLight.position.set(-2.95, 0.42, 1.55)
 
-  scene.add(ambientLight, hemiLight, sunLight, deskLampLight, galleryLight, expWallLight, catLight)
+  scene.add(ambientLight, hemiLight, sunLight, galleryLight, expWallLight, catLight)
 
   // Smooth interpolation targets for time-of-day transitions
   let targetTheme = lightingThemes.afternoon
@@ -886,7 +790,7 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
     hemiLight.groundColor.copy(currentFillColor)
     hemiLight.intensity = theme.fillIntensity
 
-    deskLampLight.intensity = theme.lampIntensity
+    deskLampLight.intensity = theme.lampIntensity * 0.22
     galleryLight.intensity = theme.lampIntensity * 0.72 + 0.25
     expWallLight.intensity = theme.lampIntensity * 0.68 + 0.22
     catLight.intensity = theme.lampIntensity * 0.62 + 0.18
@@ -924,6 +828,8 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
   return {
     scene,
     interactiveMeshes,
+    monitorScreenAnchor: desk.monitorScreenAnchor,
+    resumeEaselAnchor: desk.resumeEaselAnchor,
     setTimePeriod,
     setCompanionMood(mood: CompanionMood) {
       companionMood = mood
@@ -964,7 +870,7 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
         hemiLight.groundColor.lerp(targetColorTmp.set(targetTheme.fillColor), step)
         hemiLight.intensity += (targetTheme.fillIntensity - hemiLight.intensity) * step
 
-        deskLampLight.intensity += (targetTheme.lampIntensity - deskLampLight.intensity) * step
+        deskLampLight.intensity += (targetTheme.lampIntensity * 0.22 - deskLampLight.intensity) * step
         galleryLight.intensity += (targetTheme.lampIntensity * 0.72 + 0.25 - galleryLight.intensity) * step
         expWallLight.intensity += (targetTheme.lampIntensity * 0.68 + 0.22 - expWallLight.intensity) * step
         catLight.intensity += (targetTheme.lampIntensity * 0.62 + 0.18 - catLight.intensity) * step
@@ -1028,9 +934,9 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
       if (radioPlaying) {
         active = true
         const s = 1 + Math.sin(elapsed * 9) * 0.025
-        radioBody.scale.set(1, s, s)
+        radio.scale.set(s, s, 1)
       } else {
-        radioBody.scale.set(1, 1, 1)
+        radio.scale.set(1, 1, 1)
       }
 
       // Gentle dust drift when scene is rendering

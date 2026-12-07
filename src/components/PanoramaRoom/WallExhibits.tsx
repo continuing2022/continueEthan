@@ -239,28 +239,11 @@ export function DeskResumeSheet({
         onClick={() => onOpen({ section: 'resume', entryId: 'resume-overview' })}
         aria-label="展开桌面个人简历夹"
       >
-        <div className="desk-resume__clip" aria-hidden="true" />
-        <div className="desk-resume__top">
-          <div>
-            <span className="desk-resume__tag">CURRICULUM VITAE</span>
-            <h2>{resumeProfile.name}</h2>
-            <p className="desk-resume__role">{resumeProfile.role}</p>
-          </div>
-          <span className="desk-resume__status">OPEN · 2026</span>
-        </div>
-
-        <p className="desk-resume__summary">{resumeProfile.summary}</p>
-
-        <div className="desk-resume__skills">
-          {resumeProfile.skillGroups[0].items.concat(resumeProfile.skillGroups[1].items.slice(0, 2)).map((skill) => (
-            <span key={skill}>{skill}</span>
-          ))}
-        </div>
-
-        <div className="desk-resume__footer">
-          <span>{resumeProfile.education.school}</span>
-          <strong>点击翻阅完整简历 ↗</strong>
-        </div>
+        <span className="desk-resume__tag">CURRICULUM VITAE <small>OPEN · 2026</small></span>
+        <strong className="desk-resume__name">{resumeProfile.name}</strong>
+        <span className="desk-resume__role">{resumeProfile.role}</span>
+        <span className="desk-resume__summary">{resumeProfile.summary}</span>
+        <strong className="desk-resume__read">点击翻阅完整简历 ↗</strong>
       </button>
 
       <button
@@ -282,19 +265,13 @@ export function DeskMonitorWidget({ onOpen }: { onOpen: (sel: ExhibitSelection) 
       onClick={() => onOpen({ section: 'resume', entryId: 'resume-skills' })}
       aria-label="查看技能栈与工程方向"
     >
-      <div className="desk-monitor__bar">
-        <span className="desk-monitor__dot" />
-        <span>ethan@studio:~/skills</span>
-      </div>
-      <div className="desk-monitor__grid">
-        {resumeProfile.skillGroups.map((g) => (
-          <div key={g.label} className="desk-monitor__row">
-            <small>{g.label}</small>
-            <p>{g.items.join(' · ')}</p>
-          </div>
+      <span className="desk-monitor__bar">ethan@studio:~/skills</span>
+      <span className="desk-monitor__grid">
+        {resumeProfile.skillGroups.map(group => (
+          <span key={group.label} title={group.items.join(' · ')}>{group.label}</span>
         ))}
-      </div>
-      <span className="desk-monitor__hint">点击查看技术栈详情 →</span>
+      </span>
+      <strong className="desk-monitor__hint">点击查看技术栈详情 →</strong>
     </button>
   )
 }

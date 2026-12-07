@@ -480,3 +480,144 @@ export function createWindowBackdropTexture(period: TimePeriod, anisotropy = 8) 
 
   return finalizeTexture(canvas, 1, 1, anisotropy)
 }
+
+export function createDeskWoodTexture(anisotropy: number) {
+  const { canvas, ctx } = makeCanvas(1024, 512)
+  const random = mulberry32(2402)
+  ctx.fillStyle = '#c89770'
+  ctx.fillRect(0, 0, 1024, 512)
+  for (let i = 0; i < 850; i++) {
+    const y = random() * 530 - 9
+    const x = random() * 1220 - 220
+    const bend = 3 * Math.sin(y / 30) + 3 * random()
+    ctx.strokeStyle = i % 3 ? 'rgba(89,51,35,.12)' : 'rgba(255,225,176,.34)'
+    ctx.lineWidth = 0.45 + random() * 1.6
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.bezierCurveTo(x + 120, y - bend, x + 260, y + bend * 2, x + 350 + random() * 400, y)
+    ctx.stroke()
+  }
+  return finalizeTexture(canvas, 1, 1, anisotropy)
+}
+
+export function createDeskWeaveTexture(kind: 'mat' | 'grille', anisotropy: number) {
+  const { canvas, ctx } = makeCanvas(512, 256)
+  const isMat = kind === 'mat'
+  ctx.fillStyle = isMat ? '#303e4c' : '#644937'
+  ctx.fillRect(0, 0, 512, 256)
+  ctx.strokeStyle = isMat ? '#42505e' : '#c9ac83'
+  ctx.lineWidth = isMat ? 1 : 2.5
+  ctx.beginPath()
+  for (let x = -256; x < 520; x += isMat ? 4 : 7) {
+    ctx.moveTo(x, 0)
+    ctx.lineTo(x + 256, 256)
+    ctx.moveTo(x + 256, 0)
+    ctx.lineTo(x, 256)
+  }
+  ctx.stroke()
+  if (isMat) {
+    ctx.strokeStyle = '#9c9885'
+    ctx.setLineDash([3, 3])
+    ctx.beginPath()
+    ctx.roundRect(5, 5, 502, 246, 12)
+    ctx.stroke()
+  }
+  return finalizeTexture(canvas, 1, 1, anisotropy)
+}
+
+export function createDeskDisplayTexture(kind: 'editor' | 'laptop', anisotropy: number) {
+  const { canvas, ctx } = makeCanvas(768, 432)
+  const bg = ctx.createLinearGradient(0, 0, 768, 432)
+  bg.addColorStop(0, '#182d3d')
+  bg.addColorStop(1, '#253b4d')
+  ctx.fillStyle = bg
+  ctx.fillRect(0, 0, 768, 432)
+  if (kind === 'editor') {
+    ctx.fillStyle = '#12242e'
+    ctx.fillRect(0, 0, 112, 432)
+    ctx.font = '16px monospace'
+    const files = ['studio', '  src', '  room', '  ui', '  index']
+    files.forEach((line, i) => {
+      ctx.fillStyle = i === 2 ? '#edbd7c' : '#86a7ae'
+      ctx.fillText(line, 12, 76 + i * 31)
+    })
+    const code = ['export const room = {', '  light: "amber",', '  view: "east",', '  objects: [', '    desk,', '    notebook,', '  ],', '}']
+    code.forEach((line, i) => {
+      ctx.fillStyle = '#637d89'
+      ctx.fillText(String(i + 1), 126, 78 + i * 30)
+      ctx.fillStyle = ['#d89c91', '#c0d6b2', '#edc999', '#a1cbd3'][i % 4]
+      ctx.fillText(line, 158, 78 + i * 30)
+    })
+  } else {
+    ctx.fillStyle = '#284854'
+    ctx.fillRect(0, 0, 768, 46)
+    for (const [i, color] of ['#d29576', '#deba83', '#91b6a1'].entries()) {
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.arc(23 + 22 * i, 23, 6, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.font = '24px monospace'
+    for (const [i, line] of ['$ npm run dev', '  studio / workspace', '  ready in 204 ms', '  > localhost', '$ ▍'].entries()) {
+      ctx.fillStyle = i % 2 ? '#a8b9bd' : '#a0dabf'
+      ctx.fillText(line, 44, 108 + i * 54)
+    }
+  }
+  return finalizeTexture(canvas, 1, 1, anisotropy)
+}
+
+export function createDeskPageTexture(side: 'left' | 'right', anisotropy: number) {
+  const { canvas, ctx } = makeCanvas(256, 352)
+  ctx.fillStyle = '#f6e8ca'
+  ctx.fillRect(0, 0, 256, 352)
+  ctx.fillStyle = '#694e3e'
+  ctx.font = 'italic 26px Georgia, serif'
+  ctx.fillText(side === 'left' ? 'Field notes' : 'Botanical study', 19, 47)
+  ctx.font = '15px Georgia, serif'
+  const lines = ['At the window, a small', 'garden follows the sun.', 'Each leaf holds a trace', 'of the morning light.']
+  for (let i = 0; i < (side === 'left' ? 12 : 3); i++) {
+    ctx.fillText(lines[i % 4], 20, 80 + 16 * i + Math.floor(i / 4) * 10)
+  }
+  if (side === 'right') {
+    ctx.strokeStyle = '#596954'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(86, 290)
+    ctx.quadraticCurveTo(130, 228, 151, 137)
+    ctx.stroke()
+    for (let i = 0; i < 6; i++) {
+      const x = 98 + 9 * i
+      const y = 265 - 21 * i
+      const dir = i % 2 ? -1 : 1
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.quadraticCurveTo(x + 9 * dir, y - 38, x + 41 * dir, y - 43)
+      ctx.quadraticCurveTo(x + 34 * dir, y - 10, x, y)
+      ctx.stroke()
+    }
+  }
+  ctx.fillText(side === 'left' ? '24' : '25', 116, 333)
+  return finalizeTexture(canvas, 1, 1, anisotropy)
+}
+
+export function createLatteTexture(anisotropy: number) {
+  const { canvas, ctx } = makeCanvas(192, 192)
+  const crema = ctx.createRadialGradient(90, 86, 16, 96, 96, 96)
+  crema.addColorStop(0, '#ac693c')
+  crema.addColorStop(0.83, '#995731')
+  crema.addColorStop(1, '#dfab75')
+  ctx.fillStyle = crema
+  ctx.fillRect(0, 0, 192, 192)
+  ctx.fillStyle = '#f7dfb9'
+  for (let i = 0; i < 6; i++) {
+    const y = 62 + i * 11
+    const width = 32 - i * 3.7
+    for (const sign of [-1, 1]) {
+      ctx.beginPath()
+      ctx.ellipse(96 + sign * width / 2, y, width * 0.72, 5, sign * -0.45, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+  ctx.fillRect(94, 58, 3, 78)
+  return finalizeTexture(canvas, 1, 1, anisotropy)
+}

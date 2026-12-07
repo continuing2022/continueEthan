@@ -68,8 +68,6 @@ const SLOT_DEFS: readonly SlotDef[] = [
   { key: 'project-0', pos: [-1.36, 1.84, -3.725], rot: [0, 0, 0], scale: 0.0025 },
   { key: 'project-1', pos: [0, 1.9, -3.725], rot: [0, 0, 0], scale: 0.0025 },
   { key: 'project-2', pos: [1.36, 1.84, -3.725], rot: [0, 0, 0], scale: 0.0025 },
-  { key: 'desk-resume', pos: [2.96, 1.17, 0.3], rot: [-0.2, -Math.PI / 2, 0], scale: 0.0022 },
-  { key: 'desk-monitor', pos: [3.02, 1.25, -0.82], rot: [-0.12, -Math.PI / 2 + 0.18, 0], scale: 0.0021 },
   { key: 'exp-board', pos: [0, 1.84, 3.72], rot: [0, Math.PI, 0], scale: 0.0033 },
   { key: 'notes-board', pos: [-3.72, 1.82, 0.55], rot: [0, Math.PI / 2, 0], scale: 0.00308 },
   { key: 'companion-bubble', pos: [-2.42, 1.24, 2.08], rot: [0, 2.32, 0], scale: 0.00235 },
@@ -118,15 +116,19 @@ export function PanoramaStage({
   // Persistent DOM portals mounted inside CSS3DObjects
   const slots = useMemo(() => {
     if (typeof document === 'undefined') return []
-    return SLOT_DEFS.map((def) => {
+    const keys = [...SLOT_DEFS.map(def => def.key), 'desk-monitor', 'desk-resume']
+    return keys.map(key => {
       const el = document.createElement('div')
-      el.className = `css3d-slot css3d-slot--${def.key}`
+      el.className = `css3d-slot css3d-slot--${key}`
       const obj = new CSS3DObject(el)
-      obj.rotation.order = 'YXZ'
-      obj.position.set(def.pos[0], def.pos[1], def.pos[2])
-      obj.rotation.set(def.rot[0], def.rot[1], def.rot[2])
-      obj.scale.setScalar(def.scale)
-      return { ...def, el, obj }
+      const def = SLOT_DEFS.find(slot => slot.key === key)
+      if (def) {
+        obj.rotation.order = 'YXZ'
+        obj.position.set(...def.pos)
+        obj.rotation.set(...def.rot)
+        obj.scale.setScalar(def.scale)
+      }
+      return { key, el, obj }
     })
   }, [])
 
@@ -259,7 +261,22 @@ export function PanoramaStage({
     builtRef.current = built
 
     const cssScene = new Scene()
-    for (const s of slots) cssScene.add(s.obj)
+    const deskFaces = new Map([
+      ['desk-monitor', built.monitorScreenAnchor],
+      ['desk-resume', built.resumeEaselAnchor],
+    ])
+    for (const slot of slots) {
+      const surface = deskFaces.get(slot.key)
+      if (surface) {
+        // Both renderers use the same physical plane. Lay out the portal in millimetres.
+        surface.face.updateWorldMatrix(true, false)
+        surface.face.matrixWorld.decompose(slot.obj.position, slot.obj.quaternion, slot.obj.scale)
+        slot.obj.scale.multiplyScalar(0.001)
+        slot.el.style.width = `${surface.width * 1000}px`
+        slot.el.style.height = `${surface.height * 1000}px`
+      }
+      cssScene.add(slot.obj)
+    }
 
     const camera = new PerspectiveCamera(58, 16 / 9, 0.1, 30)
     camera.rotation.order = 'YXZ'
@@ -282,6 +299,18 @@ export function PanoramaStage({
       const yawRad = (effYaw * Math.PI) / 180
       const pitchRad = (effPitch * Math.PI) / 180
 
+      // Keep both ends of the 2.32 m desk inside portrait frames near the east preset.
+      // Blend the lens as the user turns so the other three walls retain their framing.
+      const baseFov = roomVerticalFovDeg(camera.aspect, roomPanoramaLayout)
+      const deskFov = 2 * Math.atan(0.49 / camera.aspect) * 180 / Math.PI
+      const eastWeight = Math.max(0, 1 - Math.abs(turnDistance(effYaw, 90)) / 65)
+      const blend = eastWeight * eastWeight * (3 - 2 * eastWeight)
+      const fov = baseFov + Math.max(0, deskFov - baseFov) * blend
+      if (camera.fov !== fov) {
+        camera.fov = fov
+        camera.updateProjectionMatrix()
+      }
+
       camera.rotation.y = -yawRad
       camera.rotation.x = pitchRad
       camera.position.set(
@@ -298,11 +327,7 @@ export function PanoramaStage({
         -Math.cos(yawRad) * Math.cos(pitchRad),
       )
       for (const s of slots) {
-        toSlot.set(
-          s.pos[0] - camera.position.x,
-          s.pos[1] - camera.position.y,
-          s.pos[2] - camera.position.z,
-        ).normalize()
+        toSlot.subVectors(s.obj.position, camera.position).normalize()
         const inFront = toSlot.dot(camForward) > 0.14
         s.obj.visible = inFront
         s.el.style.visibility = inFront ? 'visible' : 'hidden'

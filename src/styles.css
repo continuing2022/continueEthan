@@ -642,175 +642,132 @@ button { -webkit-tap-highlight-color: var(--clear); }
 }
 
 /* ── East Desk: Resume Portfolio Sheet & Monitor Widget (CSS3D) ── */
+.desk-monitor,
 .desk-resume {
-  width: 440px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
   pointer-events: auto;
-}
-.desk-resume__sheet {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-  padding: 20px 22px 18px;
-  border-radius: 10px;
-  border: 2px solid var(--ink);
-  background: linear-gradient(175deg, #fffefb 0%, #f7f1e4 100%);
-  text-align: left;
-  cursor: pointer;
-  box-shadow:
-    5px 6px 0 rgba(232, 166, 63, 0.55),
-    0 14px 28px rgba(42, 32, 20, 0.22);
-  transition: transform 0.26s cubic-bezier(0.22, 0.8, 0.2, 1), box-shadow 0.26s;
-}
-.desk-resume__sheet:hover {
-  transform: translate3d(0, -6px, 16px) rotate(-0.8deg);
-  box-shadow:
-    7px 8px 0 #d99538,
-    0 22px 36px rgba(27, 47, 94, 0.28);
-}
-.desk-resume__clip {
-  position: absolute;
-  top: -8px;
-  left: 50%;
-  width: 72px;
-  height: 14px;
-  margin-left: -36px;
-  border-radius: 4px;
-  background: linear-gradient(180deg, #e7c06d, #be8e38);
-  border: 1.5px solid #6e4e19;
-}
-.desk-resume__top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-.desk-resume__tag {
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  color: #9e6b27;
-  font-weight: 700;
-}
-.desk-resume__top h2 {
-  margin: 3px 0 2px;
-  font: var(--serif-bold) 24px/1.15 var(--serif);
-  color: var(--ink);
-}
-.desk-resume__role {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-.desk-resume__status {
-  padding: 4px 9px;
-  border-radius: 999px;
-  background: rgba(93, 155, 126, 0.18);
-  color: #2a6a4c;
-  font-size: 10.5px;
-  font-weight: 700;
-}
-.desk-resume__summary {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: #263a63;
-}
-.desk-resume__skills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.desk-resume__skills span {
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: rgba(27, 47, 94, 0.08);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ink);
-}
-.desk-resume__footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 8px;
-  border-top: 1px dashed rgba(27, 47, 94, 0.2);
-  font-size: 11.5px;
-  color: var(--muted);
-}
-.desk-resume__footer strong {
-  color: #c57c22;
-}
-.desk-resume__sublink {
-  align-self: flex-end;
-  padding: 5px 12px;
-  border-radius: 999px;
-  border: 1.5px solid var(--ink);
-  background: rgba(252, 249, 243, 0.94);
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 .desk-monitor {
-  width: 316px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 2px solid #33486e;
-  background: linear-gradient(165deg, #1f3154 0%, #2b426d 100%);
-  color: #f4f7fc;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #d8e6de;
+  font: 19px/1.2 ui-monospace, monospace;
   text-align: left;
   cursor: pointer;
-  pointer-events: auto;
-  box-shadow: 0 12px 28px rgba(20, 32, 58, 0.34);
-  transition: transform 0.24s ease, border-color 0.24s;
-}
-.desk-monitor:hover {
-  transform: translate3d(0, -4px, 12px) scale(1.03);
-  border-color: #f0b354;
 }
 .desk-monitor__bar {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10.5px;
-  color: #a9c2eb;
+  padding: 7px 14px;
+  background: #213640;
+  color: #b8d8c8;
 }
-.desk-monitor__dot {
-  width: 8px;
-  height: 8px;
+.desk-monitor__bar::before {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 12px;
   border-radius: 50%;
-  background: #6bd39c;
+  background: #98d5a9;
+  content: '';
 }
 .desk-monitor__grid {
+  align-self: center;
+  justify-self: end;
   display: grid;
-  gap: 6px;
-}
-.desk-monitor__row {
-  padding: 5px 8px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.08);
-}
-.desk-monitor__row small {
-  display: block;
-  font-size: 10px;
-  color: #ffd38a;
-}
-.desk-monitor__row p {
-  margin: 2px 0 0;
-  font-size: 11px;
-  color: #eef3fb;
+  gap: 11px;
+  margin-right: 20px;
+  padding-left: 18px;
+  border-left: 2px solid #68828b;
+  color: #afc4c7;
 }
 .desk-monitor__hint {
-  font-size: 10.5px;
-  color: #ffd38a;
+  padding: 6px 16px;
+  background: #284748;
+  color: #f5d495;
   text-align: right;
+  font-size: 23px;
+}
+.desk-monitor:hover,
+.desk-monitor:focus-visible {
+  box-shadow: inset 0 0 20px #8ad4c15c;
+}
+.desk-monitor:is(:hover, :focus-visible) .desk-monitor__hint {
+  background: #385b59;
+  color: #fff1bc;
+}
+
+.desk-resume {
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(110deg, #f9eedb, #eee0c5);
+  color: #433b32;
+}
+.desk-resume button {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.desk-resume__sheet {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 15px 16px 7px;
+}
+.desk-resume__tag {
+  padding-bottom: 6px;
+  border-bottom: 2px solid #966e46;
+  font: 600 11px/1.2 ui-monospace, monospace;
+  letter-spacing: 0.12em;
+}
+.desk-resume__tag small {
+  float: right;
+  color: #526953;
+  font-size: 9px;
+  letter-spacing: 0;
+}
+.desk-resume__name {
+  margin: 9px 0 3px;
+  font: 600 43px/1 var(--serif);
+}
+.desk-resume__role {
+  font-size: 15px;
+  line-height: 1.35;
+}
+.desk-resume__summary {
+  margin: 11px 0;
+  font: 13px/1.45 var(--serif);
+}
+.desk-resume__read {
+  margin-top: auto;
+  color: #845b37;
+  font-size: 16px;
+}
+.desk-resume .desk-resume__sublink {
+  flex: 0 0 20%;
+  padding: 8px 16px;
+  background: #e3d1b0;
+  font-size: 15px;
+}
+.desk-resume button:is(:hover, :focus-visible) {
+  background-color: #fff4df;
+  color: #754b27;
+}
+.desk-resume button:focus-visible,
+.desk-monitor:focus-visible {
+  outline: 3px solid #c79750;
+  outline-offset: -3px;
 }
 
 /* ── West Wall: Reading & Notes Sketchbook Board (CSS3D) ── */
