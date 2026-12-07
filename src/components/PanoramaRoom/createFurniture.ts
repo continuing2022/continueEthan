@@ -595,9 +595,14 @@ export function createFurniture(track: Track, anisotropy: number, globeMap: Text
       const a = i * Math.PI / 6
       box(clock, [0.006, i % 3 ? 0.011 : 0.020, 0.003], [0.155 * Math.sin(a), 0.155 * Math.cos(a), 0.03], walnut).rotation.z = -a
     }
-    rod(clock, [0,0,0.035], [-0.068,0.047,0.035], 0.006, iron)
-    rod(clock, [0,0,0.039], [0.092,0.062,0.039], 0.004, iron)
-    oval(clock, [0.012,0.012,0.006], [0,0,0.042], brass)
+    const hands = group(clock, [0, 0, 0.034])
+    const hourHand = group(hands, [0, 0, 0])
+    box(hourHand, [0.016, 0.074, 0.008], [0, 0.028, 0], iron, 0.003)
+    const minuteHand = group(hands, [0, 0, 0.006])
+    box(minuteHand, [0.01, 0.108, 0.006], [0, 0.042, 0], iron, 0.002)
+    const secondHand = group(hands, [0, 0, 0.012])
+    box(secondHand, [0.0045, 0.128, 0.004], [0, 0.042, 0], brass, 0.0015)
+    oval(clock, [0.014, 0.014, 0.008], [0, 0, 0.052], brass)
     for (const x of [1.17, 2.17]) {
       rod(root, [x, 2.508, -3.78], [x, 2.748, -3.57], 0.011, brass)
       box(root, [0.034, 0.245, 0.019], [x, 2.632, -3.782], brass)
@@ -605,16 +610,17 @@ export function createFurniture(track: Track, anisotropy: number, globeMap: Text
     }
     vines(root, [2.23, 2.808, -3.667], 0)
     vines(root, [3.72, 1.190, -0.98], -Math.PI / 2, 0.90)
+    return { hourHand, minuteHand, secondHand }
   }
 
   makeChair()
   makeLocker()
   makeSofa()
   makeCredenza()
-  addWallDetails()
+  const clockHands = addWallDetails()
   const floorLamp = makeFloorLamp()
   const { globe, globeSphere, globeSphereMat } = makeBookcase()
   const guitar = makeMusicCorner()
   const { cat, catMat } = makeReadingNook()
-  return { root, floorLamp, globe, globeSphere, globeSphereMat, guitar, cat, catMat }
+  return { root, floorLamp, globe, globeSphere, globeSphereMat, guitar, cat, catMat, clockHands }
 }

@@ -55,6 +55,9 @@ export interface PanoramaStageHandle {
   pulseRadio: (playing: boolean) => void
   nudgeCompanion: () => void
   setCompanionMood: (mood: CompanionMood) => void
+  toggleDoor: () => boolean
+  shootBasketball: () => boolean
+  rollSkate: () => boolean
   getAngles: () => { yaw: number; pitch: number }
 }
 
@@ -211,6 +214,21 @@ export function PanoramaStage({
     setCompanionMood: (mood: CompanionMood) => {
       builtRef.current?.setCompanionMood(mood)
       wakeLoopRef.current()
+    },
+    toggleDoor: () => {
+      const opening = builtRef.current?.toggleDoor() ?? false
+      wakeLoopRef.current()
+      return opening
+    },
+    shootBasketball: () => {
+      const started = builtRef.current?.shootBasketball() ?? false
+      wakeLoopRef.current()
+      return started
+    },
+    rollSkate: () => {
+      const started = builtRef.current?.rollSkate() ?? false
+      wakeLoopRef.current()
+      return started
     },
     getAngles: () => ({
       yaw: signedAngle(motionState.current.yaw),
@@ -445,6 +463,7 @@ export function PanoramaStage({
       }
 
       const sceneAnimating = built.tick(dt, elapsed)
+      if (built.consumingMotion()) moving = true
       ambientOnly = !moving && !reducedMotion
       renderCurrentFrame()
 
@@ -532,6 +551,7 @@ export function PanoramaStage({
         st.velYaw = reducedMotion ? 0 : dYaw * 42
         st.velPitch = reducedMotion ? 0 : dPitch * 28
         setHoveredProp(null)
+        built.setLifeHover(null)
         wakeLoop()
         return
       }
@@ -540,8 +560,10 @@ export function PanoramaStage({
       const overDomInteractive = (e.target as HTMLElement | null)?.closest?.('button, a')
       if (overDomInteractive) {
         setHoveredProp(null)
+        built.setLifeHover(null)
       } else {
         const hit = raycastProp(e.clientX, e.clientY)
+        built.setLifeHover(hit?.id ?? null)
         if (hit) {
           setHoveredProp({ label: hit.label, x: e.clientX, y: e.clientY })
         } else {

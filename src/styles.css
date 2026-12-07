@@ -201,6 +201,46 @@ button { -webkit-tap-highlight-color: var(--clear); }
   -webkit-backface-visibility: hidden;
 }
 
+.life-keys {
+  position: absolute;
+  z-index: 13;
+  left: max(14px, env(safe-area-inset-left));
+  bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: max-content;
+}
+.life-keys button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(27, 47, 94, 0.22);
+  background: rgba(252, 249, 243, 0.9);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 6px 16px rgba(24, 34, 58, 0.14);
+}
+.life-keys button:hover:not(:disabled) {
+  background: #fff7e8;
+}
+.life-keys button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.life-keys kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(27, 47, 94, 0.08);
+}
 .prop-tooltip {
   position: fixed;
   z-index: 15;
@@ -1763,6 +1803,16 @@ button { -webkit-tap-highlight-color: var(--clear); }
   .compass-zone-btn { padding: 6px 9px; font-size: 12px; }
   .compass-zone-btn__bearing { display: none; }
   .compass-chat-btn { padding: 6px 10px; font-size: 12px; }
+  .life-keys {
+    top: 68px;
+    bottom: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    left: 10px;
+    right: 10px;
+    width: auto;
+  }
+  .life-keys button { padding: 5px 8px; font-size: 11.5px; }
   .ambient-lighting__current strong { display: none; }
   .pano-fg-leaves[data-ready] { opacity: 0.36; }
   .companion-chat {

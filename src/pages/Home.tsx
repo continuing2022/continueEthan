@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CompanionChat } from '../components/PanoramaRoom/CompanionChat'
 import { CompassDock, TimeLightingControls } from '../components/PanoramaRoom/CompassDock'
+import { LifePropKeys } from '../components/PanoramaRoom/life/LifePropKeys'
+import { lifeKeys, lifeTuning, type LifePropId } from '../components/PanoramaRoom/life/params'
 import { ExhibitModal } from '../components/PanoramaRoom/ExhibitModal'
 import type { InteractivePropId } from '../components/PanoramaRoom/buildRoomScene'
 import {
@@ -88,6 +90,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
 
   const companionTimer = useRef<number | undefined>(undefined)
   const toastTimer = useRef<number | undefined>(undefined)
+  const doorTimer = useRef<number | undefined>(undefined)
   const streamAbortRef = useRef<AbortController | null>(null)
   const radioRef = useRef<ReturnType<typeof createAmbientRadio> | null>(null)
 
@@ -106,6 +109,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
       radioRef.current?.stop()
       window.clearTimeout(companionTimer.current)
       window.clearTimeout(toastTimer.current)
+      window.clearTimeout(doorTimer.current)
     }
   }, [])
 
@@ -310,10 +314,45 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
       }
       if (id === 'companion') {
         openCompanionChat(true)
+        return
+      }
+      if (id === 'door') {
+        const opening = stageRef.current?.toggleDoor() ?? false
+        window.clearTimeout(doorTimer.current)
+        if (!opening) {
+          showToast('门轻轻合上了')
+          return
+        }
+        doorTimer.current = window.setTimeout(() => {
+          if (lifeTuning.doorAction === 'home') {
+            const angles = stageRef.current?.getAngles()
+            if (angles) saveRoomView(angles.yaw, angles.pitch)
+            void navigate('/')
+            return
+          }
+          setSelection({ section: 'resume', entryId: 'resume-overview' })
+          showToast('门开了，联系方式和简历在这里')
+        }, lifeTuning.door.actionDelayMs)
+        return
+      }
+      if (id === 'basketball') {
+        if (stageRef.current?.shootBasketball()) showToast('🏀 球出手了')
+        return
+      }
+      if (id === 'skate') {
+        if (stageRef.current?.rollSkate()) showToast('🛹 滑出去，又自己滚回来')
       }
     },
-    [cycleLampMood, handleToggleRadio, openCompanionChat, showToast],
+    [cycleLampMood, handleToggleRadio, navigate, openCompanionChat, showToast],
   )
+
+  const triggerLife = useCallback((id: LifePropId, turn: boolean) => {
+    if (turn) {
+      const view = lifeTuning.views[id]
+      stageRef.current?.turnTo(view.yaw, view.pitch)
+    }
+    handlePropTrigger(id)
+  }, [handlePropTrigger])
 
   const handleViewChange = useCallback((nextYaw: number) => {
     setYaw(nextYaw)
@@ -358,11 +397,16 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
       } else if (['1', '2', '3', '4'].includes(e.key)) {
         const zone = roomZones[Number(e.key) - 1]
         if (zone) stageRef.current?.turnTo(zone.yaw, zone.pitch)
+      } else {
+        const lifeKey = lifeKeys.find(item => item.key === e.key.toLowerCase())
+        if (!lifeKey || e.repeat) return
+        e.preventDefault()
+        triggerLife(lifeKey.id, true)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [selection, chatOpen])
+  }, [selection, chatOpen, triggerLife])
 
   return (
     <main className="home-pano" data-period={effectivePeriod}>
@@ -472,6 +516,13 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
         }}
         onClose={() => setChatOpen(false)}
       />
+
+      {webglAvailable && (
+        <LifePropKeys
+          disabled={Boolean(selection)}
+          onTrigger={id => triggerLife(id, true)}
+        />
+      )}
 
       {webglAvailable && (
         <CompassDock

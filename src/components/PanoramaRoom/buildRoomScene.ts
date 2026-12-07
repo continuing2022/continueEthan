@@ -28,6 +28,8 @@ import { contactShadows, configureShadow, shadowFurniture } from './roomShadows'
 import { createCupSteam } from './roomMotion'
 import { createFurniture } from './createFurniture'
 import { createDeskSetup, type DeskSurfaceAnchor } from './createDeskSetup'
+import { mountLifeProps } from './life/mountLife'
+import type { LifePropId } from './life/params'
 import { lightingThemes, type TimePeriod } from '../../config/roomZones'
 import type { CompanionMood } from '../../services/companionApi'
 import {
@@ -42,7 +44,7 @@ import {
   createWindowBackdropTexture,
 } from './textures'
 
-export type InteractivePropId = 'lamp' | 'cat-lamp' | 'radio' | 'globe' | 'guitar' | 'companion'
+export type InteractivePropId = 'lamp' | 'cat-lamp' | 'radio' | 'globe' | 'guitar' | 'companion' | LifePropId
 
 export interface PropHit {
   id: InteractivePropId
@@ -60,6 +62,11 @@ export interface BuiltRoomScene {
   pluckGuitar: () => void
   pulseRadio: (playing: boolean) => void
   nudgeCompanion: () => void
+  setLifeHover: (id: InteractivePropId | null) => void
+  toggleDoor: () => boolean
+  shootBasketball: () => boolean
+  rollSkate: () => boolean
+  consumingMotion: () => boolean
   tick: (dt: number, elapsed: number) => boolean
   dispose: () => void
 }
@@ -330,6 +337,14 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 512 | 1024, re
   const updateSteam = reducedMotion ? undefined : createCupSteam(desk.cup, track)
   const { radio, radioGrilleMat, lampShadeMat, deskLampLight } = desk
   scene.add(desk.root)
+  const life = mountLifeProps({
+    track,
+    placeContact: contacts.place,
+    anisotropy: maxAnisotropy,
+    reducedMotion,
+  })
+  scene.add(life.root)
+  for (const item of life.interactives) tagInteractive(item.object, item.id, item.label, interactiveMeshes)
   scene.add(contacts.build())
   tagInteractive(radio, 'radio', '复古收音机 · 轻音乐开关', interactiveMeshes)
   tagInteractive(desk.lamp, 'lamp', '切换房间早/午/夜光影', interactiveMeshes)
@@ -547,6 +562,18 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 512 | 1024, re
     floorSunPatchMat.opacity = wallSunPatchMat.opacity * 0.82
     dustMat.color.lerp(tint.set(theme.dustColor), step)
     dustMat.opacity = blend(dustMat.opacity, theme.dustOpacity, step)
+    life.setAmbience(lampGlow)
+  }
+
+  function syncClock() {
+    const now = new Date()
+    const seconds = now.getSeconds() + now.getMilliseconds() / 1000
+    const minutes = now.getMinutes() + seconds / 60
+    const hours = (now.getHours() % 12) + minutes / 60
+    const hands = furniture.clockHands
+    hands.secondHand.rotation.z = -seconds * (Math.PI / 30)
+    hands.minuteHand.rotation.z = -minutes * (Math.PI / 30)
+    hands.hourHand.rotation.z = -hours * (Math.PI / 6)
   }
 
   function lampLevels(elapsed: number) {
@@ -608,7 +635,14 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 512 | 1024, re
     nudgeCompanion() {
       companionBounce = 1
     },
+    setLifeHover: life.setHover,
+    toggleDoor: life.toggleDoor,
+    shootBasketball: life.shootBasketball,
+    rollSkate: life.rollSkate,
+    consumingMotion: life.consumingMotion,
     tick(dt: number, elapsed: number) {
+      syncClock()
+      life.tick(dt, elapsed)
       let active = !reducedMotion
       if (transitionRemaining > 0) {
         const step = Math.min(dt / transitionRemaining, 1)
