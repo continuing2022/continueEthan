@@ -558,13 +558,6 @@ export function createDeskDisplayTexture(kind: 'editor' | 'laptop', anisotropy: 
       ctx.fillStyle = i === 2 ? '#edbd7c' : '#86a7ae'
       ctx.fillText(line, 12, 76 + i * 31)
     })
-    const code = ['export const room = {', '  light: "amber",', '  view: "east",', '  objects: [', '    desk,', '    notebook,', '  ],', '}']
-    code.forEach((line, i) => {
-      ctx.fillStyle = '#637d89'
-      ctx.fillText(String(i + 1), 126, 78 + i * 30)
-      ctx.fillStyle = ['#d89c91', '#c0d6b2', '#edc999', '#a1cbd3'][i % 4]
-      ctx.fillText(line, 158, 78 + i * 30)
-    })
   } else {
     ctx.fillStyle = '#284854'
     ctx.fillRect(0, 0, 768, 46)
@@ -581,6 +574,25 @@ export function createDeskDisplayTexture(kind: 'editor' | 'laptop', anisotropy: 
     }
   }
   return finalizeTexture(canvas, 1, 1, anisotropy)
+}
+
+// A seamless column of lines. GPU UV scrolling leaves the file tree and the DOM controls still.
+export function createEditorCodeTexture(anisotropy: number) {
+  const { canvas, ctx } = makeCanvas(416, 448)
+  const lines = ['export const room = {', '  view: "east",', '  objects: [', '    desk, notebook,', '    lamp,', '  ],', '}', '',
+    'function evening() {', '  lamp.warm()', '  window.moonrise()', '  return room', '}', '']
+  ctx.font = '16px monospace'
+  lines.forEach((line, i) => {
+    ctx.fillStyle = '#788d94'
+    ctx.fillText(String(i + 1), 8, 23 + i * 32)
+    ctx.fillStyle = ['#d89c91', '#c0d6b2', '#edc999', '#a1cbd3'][i % 4]
+    ctx.fillText(line, 45, 23 + i * 32)
+  })
+  const texture = finalizeTexture(canvas, 1, 1, anisotropy)
+  texture.wrapT = RepeatWrapping
+  texture.repeat.y = 0.7
+  texture.offset.y = 0.3
+  return texture
 }
 
 export function createDeskPageTexture(side: 'left' | 'right', anisotropy: number) {
@@ -717,4 +729,16 @@ export function createArtPrint(kind: 'sun' | 'garden' | 'board', anisotropy: num
   }
   ctx.restore()
   return finalizeTexture(canvas, 1, 1, anisotropy)
+}
+
+export function createContactShadowTexture() {
+  const { canvas, ctx } = makeCanvas(128, 128)
+  const shadow = ctx.createRadialGradient(64, 64, 0, 64, 64, 63)
+  shadow.addColorStop(0, 'rgba(255,255,255,1)')
+  shadow.addColorStop(0.38, 'rgba(255,255,255,0.83)')
+  shadow.addColorStop(0.72, 'rgba(255,255,255,0.29)')
+  shadow.addColorStop(1, 'rgba(255,255,255,0)')
+  ctx.fillStyle = shadow
+  ctx.fillRect(0, 0, 128, 128)
+  return finalizeTexture(canvas, 1, 1, 1)
 }

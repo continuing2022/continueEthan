@@ -1,3 +1,4 @@
+import type { PlaceContact } from './roomShadows'
 import {
   CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group,
   InstancedMesh, LatheGeometry, MeshStandardMaterial, Object3D, Path, PlaneGeometry,
@@ -15,7 +16,7 @@ interface BookPlacement {
   color: string
 }
 
-export function createFurniture(track: Track, anisotropy: number, globeMap: Texture, plaidMap: Texture) {
+export function createFurniture(track: Track, anisotropy: number, globeMap: Texture, plaidMap: Texture, placeContact: PlaceContact) {
   const root = new Group()
   const { group, mesh, box, rounded, rod, oval, cylinder, finish } = roomModel(track)
   const grain = track(createDeskWoodTexture(anisotropy))
@@ -92,6 +93,7 @@ export function createFurniture(track: Track, anisotropy: number, globeMap: Text
 
   function makeChair() {
     const chair = group(root, [2.26, 0, 1.0], 2.35)
+    placeContact(chair, 0.91, 0.91)
     cylinder(chair, 0.039, 0.04, 0.245, [0, 0.2025, 0], iron)
     cylinder(chair, 0.027, 0.027, 0.16, [0, 0.353, 0], silver)
     for (let i = 0; i < 5; i++) {
@@ -127,6 +129,7 @@ export function createFurniture(track: Track, anisotropy: number, globeMap: Text
 
   function makeLocker() {
     const cabinet = group(root, [3.39, 0, -1.99], -1.47)
+    placeContact(cabinet, 1.12, 0.76)
     const blue = finish('#7292a0', 0.53, 0.34)
     const edge = finish('#496778', 0.49, 0.3)
     for (const x of [-0.314, 0.314]) for (const z of [-0.17, 0.17]) {
@@ -190,6 +193,7 @@ export function createFurniture(track: Track, anisotropy: number, globeMap: Text
 
   function makeSofa() {
     const sofa = group(root, [0, 0, -3.13])
+    placeContact(sofa, 3.35, 1.5)
     for (const x of [-1.04, 1.04]) for (const z of [-0.31, 0.31]) {
       foot(sofa, [x * 1.02, 0, z * 1.04], [x, 0.155, z], 0.031, 0.044, walnut)
     }
@@ -246,6 +250,7 @@ export function createFurniture(track: Track, anisotropy: number, globeMap: Text
     }
 
     const sideTable = group(root, [1.64, 0, -2.98])
+    placeContact(sideTable, 0.64, 0.64)
     for (let i = 0; i < 3; i++) {
       const angle = 2 * Math.PI * i / 3
       foot(sideTable, [0.19 * Math.cos(angle), 0, 0.19 * Math.sin(angle)],
@@ -262,6 +267,7 @@ export function createFurniture(track: Track, anisotropy: number, globeMap: Text
 
   function makeFloorLamp() {
     const lamp = group(root, [-2.08, 0, -2.97])
+    placeContact(lamp, 0.57, 0.57)
     cylinder(lamp, 0.195, 0.213, 0.045, [0, 0.023, 0], walnut)
     cylinder(lamp, 0.12, 0.138, 0.021, [0, 0.055, 0], brass)
     cylinder(lamp, 0.019, 0.028, 1.39, [0, 0.765, 0], wood)
@@ -285,6 +291,7 @@ export function createFurniture(track: Track, anisotropy: number, globeMap: Text
   }
 
   function makeMonstera(parent: Object3D) {
+    placeContact(parent, 0.51, 0.51)
     pot(parent, 0.182, 0.335, oat)
     for (const y of [0.06, 0.09, 0.12, 0.28]) {
       ring(parent, 0.1365 + y / 0.335 * 0.0455, 0.003, [0, y, 0], pottery).rotation.x = Math.PI / 2
@@ -333,6 +340,7 @@ export function createFurniture(track: Track, anisotropy: number, globeMap: Text
 
   function makeCredenza() {
     const cabinet = group(root, [0, 0, 3.32], Math.PI)
+    placeContact(cabinet, 3.35, 1.0)
     for (const x of [-1.01, 1.01]) for (const z of [-0.174, 0.174]) {
       foot(cabinet, [x * 1.065, 0, z * 1.24], [x, 0.244, z], 0.021, 0.038, walnut)
     }
@@ -392,6 +400,7 @@ export function createFurniture(track: Track, anisotropy: number, globeMap: Text
 
   function makeBookcase() {
     const shelf = group(root, [-3.40, 0, -1.57], Math.PI / 2)
+    placeContact(shelf, 1.85, 0.84)
     for (const x of [-0.612, 0.612]) for (const z of [-0.195, 0.195]) {
       box(shelf, [0.033, 2.37, 0.033], [x, 1.185, z], enamel)
     }
@@ -537,6 +546,7 @@ export function createFurniture(track: Track, anisotropy: number, globeMap: Text
     for (const y of [0.145, 0.187]) cylinder(guitar, 0.012, 0.015, 0.011, [0.103, y, 0.04], brass).rotation.x = Math.PI / 2
 
     const amp = group(root, [-3.13, 0, -2.99], 0.88)
+    placeContact(amp, 0.7, 0.45)
     for (const x of [-0.17, 0.17]) for (const z of [-0.083, 0.083]) cylinder(amp, 0.023, 0.022, 0.031, [x, 0.016, z], rubber)
     box(amp, [0.475, 0.393, 0.246], [0, 0.222, 0], enamel, 0.025)
     box(amp, [0.426, 0.285, 0.012], [0, 0.194, 0.126], brass, 0.006)

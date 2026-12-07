@@ -1,5 +1,6 @@
 import {
   ACESFilmicToneMapping,
+  PCFShadowMap,
   PerspectiveCamera,
   Raycaster,
   Scene,
@@ -109,6 +110,7 @@ export function PanoramaStage({
   const rootRef = useRef<HTMLDivElement>(null)
   const webglHostRef = useRef<HTMLDivElement>(null)
   const cssHostRef = useRef<HTMLDivElement>(null)
+  const radioPlayingRef = useRef(false)
   const builtRef = useRef<BuiltRoomScene | null>(null)
   const [hoveredProp, setHoveredProp] = useState<{ label: string; x: number; y: number } | null>(null)
   const [isDragging, setIsDragging] = useState(false)
@@ -198,6 +200,7 @@ export function PanoramaStage({
       wakeLoopRef.current()
     },
     pulseRadio: (playing: boolean) => {
+      radioPlayingRef.current = playing
       builtRef.current?.pulseRadio(playing)
       wakeLoopRef.current()
     },
@@ -246,6 +249,9 @@ export function PanoramaStage({
 
     const renderer = new WebGLRenderer({ canvas, context: gl as WebGLRenderingContext, antialias: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    renderer.shadowMap.enabled = true
+    // In Three r187 PCFShadowMap implements soft hardware filtering; PCFSoftShadowMap was removed.
+    renderer.shadowMap.type = PCFShadowMap
     renderer.outputColorSpace = SRGBColorSpace
     renderer.toneMapping = ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.04
@@ -256,8 +262,12 @@ export function PanoramaStage({
     const innerView = cssRenderer.domElement.firstElementChild as HTMLElement | null
     if (innerView) innerView.style.pointerEvents = 'none'
 
-    const built = buildRoomScene(Math.min(8, renderer.capabilities.getMaxAnisotropy()))
-    built.setTimePeriod(period)
+    const compactDisplay = window.matchMedia('(any-pointer: coarse)').matches ||
+      (window.devicePixelRatio > 1 && Math.min(window.screen.width, window.screen.height) <= 820)
+    const built = buildRoomScene(Math.min(8, renderer.capabilities.getMaxAnisotropy()),
+      compactDisplay ? 512 : 1024, reducedMotion, period, wakeLoop)
+    built.pulseRadio(radioPlayingRef.current)
+    built.setCompanionMood(companionMood)
     builtRef.current = built
 
     const cssScene = new Scene()
@@ -292,10 +302,25 @@ export function PanoramaStage({
     let lastNotifiedPitch = Number.NaN
     let saveTimer: number | undefined
 
-    function renderCurrentFrame() {
+    let lastCameraYaw = NaN
+    let lastCameraPitch = NaN
+    let lastCameraX = NaN
+    let lastCameraY = NaN
+    function renderCurrentFrame(forceProjection = false) {
       const st = motionState.current
       const effYaw = st.yaw + (reducedMotion ? 0 : st.parallaxX * 1.35)
       const effPitch = clampPitch(st.pitch + (reducedMotion ? 0 : st.parallaxY * 0.85))
+      const cameraX = reducedMotion ? 0 : st.parallaxX * 0.045
+      const cameraY = ROOM_SIZE.eyeY + (reducedMotion ? 0 : st.parallaxY * 0.03)
+      if (!forceProjection && effYaw === lastCameraYaw && effPitch === lastCameraPitch &&
+        cameraX === lastCameraX && cameraY === lastCameraY) {
+        renderer.render(built.scene, camera)
+        return
+      }
+      lastCameraYaw = effYaw
+      lastCameraPitch = effPitch
+      lastCameraX = cameraX
+      lastCameraY = cameraY
       const yawRad = (effYaw * Math.PI) / 180
       const pitchRad = (effPitch * Math.PI) / 180
 
@@ -313,11 +338,7 @@ export function PanoramaStage({
 
       camera.rotation.y = -yawRad
       camera.rotation.x = pitchRad
-      camera.position.set(
-        reducedMotion ? 0 : st.parallaxX * 0.045,
-        ROOM_SIZE.eyeY + (reducedMotion ? 0 : st.parallaxY * 0.03),
-        0,
-      )
+      camera.position.set(cameraX, cameraY, 0)
       camera.updateMatrixWorld()
 
       // Cull CSS3D slots behind the camera so backface artifacts never appear
@@ -362,16 +383,24 @@ export function PanoramaStage({
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
       renderer.setSize(width, height, false)
       cssRenderer.setSize(width, height)
-      renderCurrentFrame()
+      renderCurrentFrame(true)
     }
 
     let rafId = 0
     let lastTime = performance.now()
-    const startTime = lastTime
+    let elapsed = 0
+    let ambientOnly = false
 
     function stepFrame(now: number) {
       rafId = 0
+      if (document.hidden) return
+      // Render slow ambient changes at 24 Hz. Pointer and keyboard input wake full-rate frames.
+      if (ambientOnly && now - lastTime < 1000 / 24 - 0.5) {
+        rafId = window.requestAnimationFrame(stepFrame)
+        return
+      }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000))
+      elapsed += dt
       lastTime = now
       const st = motionState.current
       let moving = st.dragging
@@ -406,16 +435,17 @@ export function PanoramaStage({
 
       // Gentle cursor micro-parallax
       const pStep = 1 - Math.exp(-6.5 * dt)
-      if (
+      if (!reducedMotion && (
         Math.abs(st.targetParallaxX - st.parallaxX) > 0.002 ||
         Math.abs(st.targetParallaxY - st.parallaxY) > 0.002
-      ) {
+      )) {
         st.parallaxX += (st.targetParallaxX - st.parallaxX) * pStep
         st.parallaxY += (st.targetParallaxY - st.parallaxY) * pStep
         moving = true
       }
 
-      const sceneAnimating = built.tick(dt, (now - startTime) / 1000)
+      const sceneAnimating = built.tick(dt, elapsed)
+      ambientOnly = !moving && !reducedMotion
       renderCurrentFrame()
 
       if (moving || sceneAnimating) {
@@ -424,11 +454,21 @@ export function PanoramaStage({
     }
 
     function wakeLoop() {
-      if (!rafId) {
+      ambientOnly = false
+      if (!rafId && !document.hidden) {
         lastTime = performance.now()
         rafId = window.requestAnimationFrame(stepFrame)
       }
     }
+    function onVisibilityChange() {
+      if (document.hidden) {
+        window.cancelAnimationFrame(rafId)
+        rafId = 0
+      } else {
+        wakeLoop()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
     wakeLoopRef.current = wakeLoop
 
     // 3D Prop Raycasting
@@ -569,6 +609,9 @@ export function PanoramaStage({
       window.cancelAnimationFrame(rafId)
       window.clearTimeout(saveTimer)
       observer.disconnect()
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      wakeLoopRef.current = () => {}
+      builtRef.current = null
       root.removeEventListener('pointerdown', onPointerDown)
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerup', finishPointer)

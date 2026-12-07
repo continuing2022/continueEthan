@@ -24,6 +24,8 @@ import {
   SRGBColorSpace,
   Texture,
 } from 'three'
+import { contactShadows, configureShadow, shadowFurniture } from './roomShadows'
+import { createCupSteam } from './roomMotion'
 import { createFurniture } from './createFurniture'
 import { createDeskSetup, type DeskSurfaceAnchor } from './createDeskSetup'
 import { lightingThemes, type TimePeriod } from '../../config/roomZones'
@@ -79,7 +81,7 @@ function tagInteractive(root: Object3D, id: InteractivePropId, label: string, bu
   })
 }
 
-export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
+export function buildRoomScene(maxAnisotropy: number, shadowSize: 512 | 1024, reducedMotion: boolean, initialPeriod: TimePeriod, wake: () => void): BuiltRoomScene {
   const scene = new Scene()
   scene.background = new Color('#dce4f2')
 
@@ -156,6 +158,7 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
 
   const addEastWallPiece = (pieceW: number, pieceH: number, zCenter: number, yCenter: number) => {
     const piece = new Mesh(track(new PlaneGeometry(pieceW, pieceH)), wallMat)
+    piece.receiveShadow = true
     piece.rotation.y = -Math.PI / 2
     piece.position.set(halfW, yCenter, zCenter)
     scene.add(piece)
@@ -190,11 +193,13 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
     windowGroup.add(mullion)
   }
   // Venetian blinds on top 44% of window
+  const slats: Mesh[] = []
   const blindSlats = 12
   for (let i = 0; i < blindSlats; i++) {
     const slat = new Mesh(track(new BoxGeometry(0.035, 0.012, winW - 0.04)), creamWoodMat)
     slat.position.set(halfW - 0.04, winYMax - 0.08 - i * 0.052, winZCenter)
     slat.rotation.z = 0.35
+    slats.push(slat)
     windowGroup.add(slat)
   }
   scene.add(windowGroup)
@@ -253,7 +258,10 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
   floorSunPatch.position.set(1.55, 0.016, -0.55)
   scene.add(floorSunPatch)
 
-  const furniture = createFurniture(track, maxAnisotropy, globeTex, plaidTex)
+  for (const surface of [floor, ceiling, northWall, southWall, westWall, rug, rugBinding, sill]) surface.receiveShadow = true
+  const contacts = contactShadows(track)
+  const furniture = createFurniture(track, maxAnisotropy, globeTex, plaidTex, contacts.place)
+  shadowFurniture(furniture.root)
   scene.add(furniture.root)
   const { floorLamp, globeSphere, globeSphereMat, guitar: guitarGroup, catMat } = furniture
   tagInteractive(floorLamp.lamp, 'lamp', '落地灯 · 切换房间早/午/夜光影', interactiveMeshes)
@@ -317,9 +325,12 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
   scene.add(astroGroup)
 
   // East window study
-  const desk = createDeskSetup(track, maxAnisotropy)
+  const desk = createDeskSetup(track, maxAnisotropy, contacts.place)
+  shadowFurniture(desk.root)
+  const updateSteam = reducedMotion ? undefined : createCupSteam(desk.cup, track)
   const { radio, radioGrilleMat, lampShadeMat, deskLampLight } = desk
   scene.add(desk.root)
+  scene.add(contacts.build())
   tagInteractive(radio, 'radio', '复古收音机 · 轻音乐开关', interactiveMeshes)
   tagInteractive(desk.lamp, 'lamp', '切换房间早/午/夜光影', interactiveMeshes)
 
@@ -415,10 +426,15 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
     charTex.needsUpdate = true
   }
 
+  let disposed = false
   function loadImg(relPath: string, onDone: (img: HTMLImageElement) => void) {
     const img = new Image()
     img.decoding = 'async'
-    img.onload = () => onDone(img)
+    img.onload = () => {
+      if (disposed) return
+      onDone(img)
+      wake()
+    }
     img.src = `${import.meta.env.BASE_URL}character/${relPath}`
   }
   loadImg('poster.png', (img) => {
@@ -469,83 +485,90 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
   // ── 7. Three-Period Dynamic Lighting Rig (Morning / Afternoon / Night) ──
   const ambientLight = new AmbientLight('#ebd9c8', 1.38)
   const hemiLight = new HemisphereLight('#fff8eb', '#9eb6dc', 0.68)
-  const sunLight = new DirectionalLight('#ffca7a', 2.35)
+  const sunLight = track(new DirectionalLight('#ffca7a', 2.35))
+  configureShadow(sunLight, shadowSize, -0.00018, 0.013, 2.3)
+  sunLight.shadow.intensity = 0.78
+  Object.assign(sunLight.shadow.camera, { left: -5, right: 5, top: 4.3, bottom: -4.3, near: 0.1, far: 14 })
+  sunLight.shadow.camera.updateProjectionMatrix()
+  configureShadow(deskLampLight, shadowSize, -0.00012, 0.0016, 1.8)
+  deskLampLight.shadow.intensity = 0.83
+  deskLampLight.shadow.camera.near = 0.025
+  deskLampLight.shadow.camera.updateProjectionMatrix()
+  if (shadowSize === 1024) {
+    configureShadow(floorLamp.light, shadowSize, -0.00035, 0.009, 1.6)
+    floorLamp.light.shadow.intensity = 0.62
+    // Start outside the 0.27 m shade so its binding cannot project giant rings on the wall.
+    floorLamp.light.shadow.camera.near = 0.34
+    floorLamp.light.shadow.camera.far = floorLamp.light.distance
+    floorLamp.light.shadow.camera.updateProjectionMatrix()
+  }
   sunLight.position.set(5.2, 2.9, 0.6)
 
-  const galleryLight = new PointLight('#ffd394', 0.42, 5.2, 1.5)
+  const galleryLight = track(new PointLight('#ffd394', 0.42, 5.2, 1.5))
   galleryLight.position.set(0, 2.48, -2.85)
 
-  const expWallLight = new PointLight('#ffd394', 0.38, 5.2, 1.5)
+  const expWallLight = track(new PointLight('#ffd394', 0.38, 5.2, 1.5))
   expWallLight.position.set(0, 2.52, 2.85)
 
-  const catLight = new PointLight('#ffc266', 0.35, 3.4, 1.7)
+  const catLight = track(new PointLight('#ffbf79', 0.35, 3.4, 1.7))
   catLight.position.set(-2.95, 0.42, 1.55)
 
   scene.add(ambientLight, hemiLight, sunLight, galleryLight, expWallLight, catLight)
 
-  // Smooth interpolation targets for time-of-day transitions
-  let targetTheme = lightingThemes.afternoon
-  const currentWallColor = new Color(targetTheme.wallTint)
-  const currentFloorColor = new Color(targetTheme.floorTint)
-  const currentCeilColor = new Color(targetTheme.ceilingTint)
-  const currentAmbColor = new Color(targetTheme.ambientColor)
-  const currentSunColor = new Color(targetTheme.sunColor)
-  const currentFillColor = new Color(targetTheme.fillColor)
-  const currentStripeColor = new Color(targetTheme.blindStripeColor)
-  const targetColorTmp = new Color()
+  let theme = lightingThemes[initialPeriod]
+  let transitionRemaining = 0
+  let lampPower = theme.lampIntensity
+  let lampGlow = theme.lampGlowOpacity
+  const tint = new Color()
+  const blend = (from: number, to: number, fraction: number) => from + (to - from) * fraction
 
-  function applyThemeImmediate(period: TimePeriod) {
-    const theme = lightingThemes[period]
-    targetTheme = theme
-    skyPlaneMat.map = skyTextures[period]
-    skyPlaneMat.needsUpdate = true
-
-    currentWallColor.set(theme.wallTint)
-    currentFloorColor.set(theme.floorTint)
-    currentCeilColor.set(theme.ceilingTint)
-    currentAmbColor.set(theme.ambientColor)
-    currentSunColor.set(theme.sunColor)
-    currentFillColor.set(theme.fillColor)
-    currentStripeColor.set(theme.blindStripeColor)
-
-    wallMat.color.copy(currentWallColor)
-    floorMat.color.copy(currentFloorColor)
-    ceilingMat.color.copy(currentCeilColor)
-    ambientLight.color.copy(currentAmbColor)
-    ambientLight.intensity = theme.ambientIntensity
-    sunLight.color.copy(currentSunColor)
-    sunLight.intensity = theme.sunIntensity
-    sunLight.position.set(...theme.sunPosition)
-    hemiLight.groundColor.copy(currentFillColor)
-    hemiLight.intensity = theme.fillIntensity
-
-    floorLamp.light.intensity = theme.lampIntensity * 0.60
-    floorLamp.shadeMat.emissiveIntensity = theme.lampGlowOpacity * 0.56
-    deskLampLight.intensity = theme.lampIntensity * 0.22
-    galleryLight.intensity = theme.lampIntensity * 0.72 + 0.25
-    expWallLight.intensity = theme.lampIntensity * 0.68 + 0.22
-    catLight.intensity = theme.lampIntensity * 0.62 + 0.18
-
-    lampShadeMat.emissiveIntensity = 0.35 + theme.lampGlowOpacity * 1.15
-    catMat.emissiveIntensity = 0.42 + theme.lampGlowOpacity * 1.05
-    globeSphereMat.emissiveIntensity = 0.12 + theme.lampGlowOpacity * 0.45
-    companionMat.color.set(period === 'night' ? '#d8c8ba' : '#ffffff')
-
-    wallSunPatchMat.color.copy(currentStripeColor)
-    floorSunPatchMat.color.copy(currentStripeColor)
-    wallSunPatchMat.opacity = theme.blindStripeOpacity
-    floorSunPatchMat.opacity = theme.blindStripeOpacity * 0.82
-    dustMat.color.set(theme.dustColor)
-    dustMat.opacity = theme.dustOpacity
+  function applyTheme(step: number) {
+    wallMat.color.lerp(tint.set(theme.wallTint), step)
+    floorMat.color.lerp(tint.set(theme.floorTint), step)
+    ceilingMat.color.lerp(tint.set(theme.ceilingTint), step)
+    ambientLight.color.lerp(tint.set(theme.ambientColor), step)
+    sunLight.color.lerp(tint.set(theme.sunColor), step)
+    hemiLight.groundColor.lerp(tint.set(theme.fillColor), step)
+    hemiLight.color.lerp(tint.set(theme.id === 'night' ? '#b0c6f2' : '#fff8eb'), step)
+    ambientLight.intensity = blend(ambientLight.intensity, theme.ambientIntensity, step)
+    sunLight.intensity = blend(sunLight.intensity, theme.sunIntensity, step)
+    hemiLight.intensity = blend(hemiLight.intensity, theme.fillIntensity, step)
+    lampPower = blend(lampPower, theme.lampIntensity, step)
+    lampGlow = blend(lampGlow, theme.lampGlowOpacity, step)
+    galleryLight.intensity = 0.23 + lampPower * 0.47
+    expWallLight.intensity = 0.22 + lampPower * 0.43
+    catLight.intensity = 0.04 + lampPower * 0.35
+    catMat.emissiveIntensity = 0.07 + lampGlow * 0.68
+    globeSphereMat.emissiveIntensity = 0.12 + lampGlow * 0.45
+    companionMat.color.lerp(tint.set(theme.id === 'night' ? '#dfd0c2' : '#ffffff'), step)
+    wallSunPatchMat.color.lerp(tint.set(theme.blindStripeColor), step)
+    floorSunPatchMat.color.copy(wallSunPatchMat.color)
+    wallSunPatchMat.opacity = blend(wallSunPatchMat.opacity, theme.blindStripeOpacity, step)
+    floorSunPatchMat.opacity = wallSunPatchMat.opacity * 0.82
+    dustMat.color.lerp(tint.set(theme.dustColor), step)
+    dustMat.opacity = blend(dustMat.opacity, theme.dustOpacity, step)
   }
 
-  let transitionProgress = 1
+  function lampLevels(elapsed: number) {
+    const deskPulse = reducedMotion ? 1 : 1 + 0.018 * Math.sin(elapsed * 0.84)
+    const floorPulse = reducedMotion ? 1 : 1 + 0.014 * Math.sin(elapsed * 0.65 + 1.3)
+    deskLampLight.intensity = lampPower * 0.24 * deskPulse
+    floorLamp.light.intensity = lampPower * 0.52 * floorPulse
+    lampShadeMat.emissiveIntensity = (0.07 + lampGlow * 0.86) * deskPulse
+    floorLamp.shadeMat.emissiveIntensity = (0.025 + lampGlow * 0.44) * floorPulse
+  }
+
   function setTimePeriod(period: TimePeriod) {
-    targetTheme = lightingThemes[period]
+    theme = lightingThemes[period]
     skyPlaneMat.map = skyTextures[period]
-    skyPlaneMat.needsUpdate = true
-    companionMat.color.set(period === 'night' ? '#dfd0c2' : '#ffffff')
-    transitionProgress = 0
+    // Only the sun moves between presets. The two stationary lamps reuse their baked depth maps.
+    sunLight.position.set(...theme.sunPosition)
+    sunLight.shadow.needsUpdate = true
+    transitionRemaining = reducedMotion ? 0 : 0.85
+    if (reducedMotion) {
+      applyTheme(1)
+      lampLevels(0)
+    }
   }
 
   // Interactive prop micro-animations
@@ -554,7 +577,10 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
   let companionBounce = 0
   let radioPlaying = false
 
-  applyThemeImmediate('afternoon')
+  setTimePeriod(initialPeriod)
+  applyTheme(1)
+  lampLevels(0)
+  transitionRemaining = 0
 
   return {
     scene,
@@ -583,41 +609,20 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
       companionBounce = 1
     },
     tick(dt: number, elapsed: number) {
-      let active = false
-
-      // Smoothly blend lighting when period changes
-      if (transitionProgress < 1) {
+      let active = !reducedMotion
+      if (transitionRemaining > 0) {
+        const step = Math.min(dt / transitionRemaining, 1)
+        transitionRemaining = Math.max(0, transitionRemaining - dt)
+        applyTheme(step)
         active = true
-        const step = Math.min(1, dt * 3.2)
-        transitionProgress = Math.min(1, transitionProgress + dt * 0.9)
-
-        wallMat.color.lerp(targetColorTmp.set(targetTheme.wallTint), step)
-        floorMat.color.lerp(targetColorTmp.set(targetTheme.floorTint), step)
-        ceilingMat.color.lerp(targetColorTmp.set(targetTheme.ceilingTint), step)
-        ambientLight.color.lerp(targetColorTmp.set(targetTheme.ambientColor), step)
-        ambientLight.intensity += (targetTheme.ambientIntensity - ambientLight.intensity) * step
-        sunLight.color.lerp(targetColorTmp.set(targetTheme.sunColor), step)
-        sunLight.intensity += (targetTheme.sunIntensity - sunLight.intensity) * step
-        hemiLight.groundColor.lerp(targetColorTmp.set(targetTheme.fillColor), step)
-        hemiLight.intensity += (targetTheme.fillIntensity - hemiLight.intensity) * step
-
-        floorLamp.light.intensity += (targetTheme.lampIntensity * 0.60 - floorLamp.light.intensity) * step
-        floorLamp.shadeMat.emissiveIntensity += (targetTheme.lampGlowOpacity * 0.56 - floorLamp.shadeMat.emissiveIntensity) * step
-        globeSphereMat.emissiveIntensity += (0.12 + targetTheme.lampGlowOpacity * 0.45 - globeSphereMat.emissiveIntensity) * step
-        deskLampLight.intensity += (targetTheme.lampIntensity * 0.22 - deskLampLight.intensity) * step
-        galleryLight.intensity += (targetTheme.lampIntensity * 0.72 + 0.25 - galleryLight.intensity) * step
-        expWallLight.intensity += (targetTheme.lampIntensity * 0.68 + 0.22 - expWallLight.intensity) * step
-        catLight.intensity += (targetTheme.lampIntensity * 0.62 + 0.18 - catLight.intensity) * step
-
-        const targetEmissive = 0.35 + targetTheme.lampGlowOpacity * 1.15
-        lampShadeMat.emissiveIntensity += (targetEmissive - lampShadeMat.emissiveIntensity) * step
-        catMat.emissiveIntensity += (0.42 + targetTheme.lampGlowOpacity * 1.05 - catMat.emissiveIntensity) * step
-
-        wallSunPatchMat.color.lerp(targetColorTmp.set(targetTheme.blindStripeColor), step)
-        floorSunPatchMat.color.copy(wallSunPatchMat.color)
-        wallSunPatchMat.opacity += (targetTheme.blindStripeOpacity - wallSunPatchMat.opacity) * step
-        floorSunPatchMat.opacity = wallSunPatchMat.opacity * 0.82
-        dustMat.opacity += (targetTheme.dustOpacity - dustMat.opacity) * step
+      }
+      lampLevels(elapsed)
+      if (!reducedMotion) {
+        desk.codeTexture.offset.y = (1.3 - (elapsed * 0.012) % 1) % 1
+        updateSteam?.(elapsed)
+        for (let i = 0; i < slats.length; i++) {
+          slats[i].rotation.z = 0.35 + 0.023 * Math.sin(elapsed * 0.68 + i * 0.09)
+        }
       }
 
       if (globeSpinVel > 0.02) {
@@ -639,7 +644,7 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
         const lift = Math.sin(companionBounce * Math.PI) * 0.055
         companionMesh.position.y = lift
         companionBounce = Math.max(0, companionBounce - dt * 2.2)
-      } else if (companionMood === 'talking') {
+      } else if (!reducedMotion && companionMood === 'talking') {
         active = true
         companionMesh.position.y = Math.abs(Math.sin(elapsed * 7.5)) * 0.022
       } else {
@@ -650,14 +655,13 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
       if (companionMood === 'sleeping') {
         drawCharacterPose('sleep')
       } else if (companionMood === 'thinking') {
-        active = true
         drawCharacterPose('think')
       } else if (companionMood === 'talking') {
-        const talkBeat = Math.floor(elapsed * 5.2) % 2 === 0
+        const talkBeat = reducedMotion || Math.floor(elapsed * 5.2) % 2 === 0
         drawCharacterPose(talkBeat ? 'talk' : 'neutral')
       } else {
         const blinkCycle = elapsed % 3.6
-        if (blinkCycle > 3.44) {
+        if (!reducedMotion && blinkCycle > 3.44) {
           active = true
           drawCharacterPose('blink')
         } else {
@@ -665,13 +669,15 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
         }
       }
 
-      if (radioPlaying) {
+      if (radioPlaying && !reducedMotion) {
         active = true
         const s = 1 + Math.sin(elapsed * 9) * 0.025
         radio.scale.set(s, s, 1)
       } else {
         radio.scale.set(1, 1, 1)
       }
+
+      if (reducedMotion) return active
 
       // Gentle dust drift when scene is rendering
       const posAttr = dustGeo.getAttribute('position') as BufferAttribute
@@ -687,6 +693,7 @@ export function buildRoomScene(maxAnisotropy = 8): BuiltRoomScene {
       return active
     },
     dispose() {
+      disposed = true
       for (const item of disposables) item.dispose()
     },
   }

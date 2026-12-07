@@ -1,12 +1,13 @@
+import type { PlaceContact } from './roomShadows'
 import {
   BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute,
-  Group, InstancedMesh, LatheGeometry, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry,
+  Group, InstancedMesh, LatheGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry,
   SpotLight, TorusGeometry, Vector2,
 } from 'three'
 import { roomModel, type Track, type XYZ } from './roomModel'
 import {
   createDeskDisplayTexture, createDeskPageTexture, createDeskWeaveTexture, createDeskWoodTexture,
-  createLatteTexture,
+  createLatteTexture, createEditorCodeTexture,
 } from './textures'
 
 type Finish = MeshStandardMaterial
@@ -18,11 +19,12 @@ export interface DeskSurfaceAnchor {
   height: number
 }
 
-export function createDeskSetup(track: Track, anisotropy: number) {
+export function createDeskSetup(track: Track, anisotropy: number, placeContact: PlaceContact) {
   // In desk space X runs left to right and +Z points out from the window.
   const root = new Group()
   root.position.set(3.15, 0, 0.04)
   root.rotation.y = -Math.PI / 2
+  placeContact(root, 3.04, 1.49)
 
   const { finish, group, mesh, rounded, box, cylinder, rod, oval } = roomModel(track)
   const grain = track(createDeskWoodTexture(anisotropy))
@@ -117,6 +119,7 @@ export function createDeskSetup(track: Track, anisotropy: number) {
   }
 
   const laptop = group(top, [-0.80, 0, 0.105], Math.PI / 9)
+  placeContact(laptop, 0.55, 0.38)
   box(laptop, [0.39, 0.017, 0.267], [0, 0.009, 0], alloy)
   box(laptop, [0.346, 0.004, 0.13], [0, 0.018, -0.039], graphite)
   keyboard(group(laptop, [0, 0.02, -0.039]), 0.023, 0.0045, false)
@@ -127,12 +130,20 @@ export function createDeskSetup(track: Track, anisotropy: number) {
   face(lid, 0.37, 0.217, [0, 0.124, 0.006], displayMaterial('laptop'))
 
   const monitor = group(top, [-0.29, 0, -0.265], 0.055)
+  placeContact(monitor, 0.36, 0.23, 0, 0.008)
   box(monitor, [0.24, 0.018, 0.156], [0, 0.009, 0.008], alloy)
   box(monitor, [0.046, 0.22, 0.031], [0, 0.12, -0.011], alloy)
   const bezel = group(monitor, [0, 0.31, 0.014])
   bezel.rotation.x = -0.065
   box(bezel, [0.62, 0.367, 0.026], [0, 0, 0], graphite, 0.012)
   const monitorScreenAnchor = face(bezel, 0.598, 0.336375, [0, 0.004, 0.0135], displayMaterial('editor'))
+  const codeTexture = track(createEditorCodeTexture(anisotropy))
+  const codeLayer = new Mesh(track(new PlaneGeometry(0.316, 0.239)), track(new MeshBasicMaterial({
+    map: codeTexture, transparent: true, depthWrite: false, toneMapped: false,
+  })))
+  codeLayer.position.set(-0.051, 0, 0.00025)
+  monitorScreenAnchor.face.add(codeLayer)
+
   box(bezel, [0.008, 0.002, 0.002], [0.279, -0.174, 0.014], finish('#b4f4de', 0.45, 0, { emissive: '#72deb9' }))
   for (const [i, tint] of ['#f0bf6c', '#a2c6af'].entries()) {
     const paper = group(bezel, [-0.249 + i * 0.057, -0.173, 0.017])
@@ -159,6 +170,7 @@ export function createDeskSetup(track: Track, anisotropy: number) {
   oval(mouse, [0.005, 0.007, 0.012], [0, 0.038, -0.019], graphite)
 
   const cup = group(top, [-0.49, 0.009, 0.30], -0.3)
+  placeContact(cup, 0.207, 0.207)
   cylinder(cup, 0.076, 0.077, 0.008, [0, 0.004, 0], finish('#af8457', 0.96))
   const ceramic = finish('#f3d6aa', 0.23, 0.05)
   const cupProfile = [[0, 0], [0.043, 0], [0.05, 0.012], [0.056, 0.098], [0.056, 0.106],
@@ -171,6 +183,7 @@ export function createDeskSetup(track: Track, anisotropy: number) {
   }), [0, 0.107, 0]).rotation.x = -Math.PI / 2
 
   const book = group(top, [0.515, 0, 0.302], -0.12)
+  placeContact(book, 0.475, 0.338)
   box(book, [0.367, 0.011, 0.263], [0, 0.0055, 0], enamel)
   for (const sign of [-1, 1]) {
     const width = 0.174
@@ -243,6 +256,7 @@ export function createDeskSetup(track: Track, anisotropy: number) {
   deskLampLight.target.position.set(0.56, 0, 0.251)
 
   const plant = group(top, [1.015, 0, 0.139])
+  placeContact(plant, 0.15, 0.15)
   const terra = finish('#b97654', 0.88)
   cylinder(plant, 0.057, 0.041, 0.081, [0, 0.041, 0], terra)
   cylinder(plant, 0.061, 0.061, 0.014, [0, 0.08, 0], terra)
@@ -256,5 +270,5 @@ export function createDeskSetup(track: Track, anisotropy: number) {
     leaf.rotation.x = inner ? 0.42 : 1.02
   }
 
-  return { root, radio, radioGrilleMat, lamp, lampShadeMat, deskLampLight, monitorScreenAnchor, resumeEaselAnchor }
+  return { root, cup, codeTexture, radio, radioGrilleMat, lamp, lampShadeMat, deskLampLight, monitorScreenAnchor, resumeEaselAnchor }
 }
