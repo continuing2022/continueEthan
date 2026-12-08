@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CompanionChat } from '../components/PanoramaRoom/CompanionChat'
 import { CompassDock, TimeLightingControls } from '../components/PanoramaRoom/CompassDock'
@@ -12,6 +12,7 @@ import {
   turnDistance,
 } from '../components/PanoramaRoom/panoramaMath'
 import type { PanoramaStageHandle } from '../components/PanoramaRoom/PanoramaStage'
+import { isFirstRoomVisit, RoomEntrance } from '../components/PanoramaRoom/RoomEntrance'
 import {
   createAmbientRadio,
   playLampSwitch,
@@ -39,6 +40,14 @@ import { content } from './content'
 const PanoramaStage = lazy(() =>
   import('../components/PanoramaRoom/PanoramaStage').then((m) => ({ default: m.PanoramaStage })),
 )
+
+// A failed scene chunk or renderer can still hand off to the static room guide.
+class RoomStageBoundary extends Component<{ onUnavailable: () => void; children: ReactNode }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  componentDidCatch() { this.props.onUnavailable() }
+  render() { return this.state.failed ? null : this.props.children }
+}
 
 const CYCLE_ORDER: readonly TimePeriod[] = ['morning', 'afternoon', 'night']
 const BOY_VIEW = { yaw: -114, pitch: -12 } as const
@@ -97,7 +106,21 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
   const [lightingMode, setLightingModeState] = useState<LightingMode>(loadSavedLightingMode)
   const [clockPeriod, setClockPeriod] = useState<TimePeriod>(() => detectTimePeriod())
   const [selection, setSelection] = useState<ExhibitSelection | null>(null)
-  const [webglAvailable, setWebglAvailable] = useState<boolean>(detectWebGL2)
+  const [stageStatus, setStageStatus] = useState<'loading' | 'ready' | 'unavailable'>(() =>
+    detectWebGL2() ? 'loading' : 'unavailable',
+  )
+  const webglAvailable = stageStatus !== 'unavailable'
+  const [showEntrance, setShowEntrance] = useState(isFirstRoomVisit)
+  const replayRef = useRef<HTMLButtonElement>(null)
+  const restoreReplayFocus = useRef(false)
+  const finishEntrance = useCallback(() => setShowEntrance(false), [])
+  useEffect(() => {
+    if (!showEntrance && restoreReplayFocus.current) {
+      restoreReplayFocus.current = false
+      replayRef.current?.focus({ preventScroll: true })
+    }
+  }, [showEntrance])
+  const handleStageStatus = useCallback((available: boolean) => setStageStatus(available ? 'ready' : 'unavailable'), [])
   const [companionLine, setCompanionLine] = useState<string | null>(null)
   const [companionMood, setCompanionMood] = useState<CompanionMood>('sleeping')
   const [chatOpen, setChatOpen] = useState(false)
@@ -426,7 +449,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
   // Keyboard arrow rotation, Escape chat close, C curtain toggle & 1-4 zone shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (selection) return
+      if (selection || showEntrance) return
       if (e.metaKey || e.ctrlKey || e.altKey) return
 
       // Allow Escape to close chat even while typing in the chat input
@@ -469,14 +492,35 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [selection, chatOpen, webglAvailable, handleToggleCurtains, triggerLife])
+  }, [selection, showEntrance, chatOpen, webglAvailable, handleToggleCurtains, triggerLife])
 
   return (
     <main className="home-pano" data-period={webglAvailable ? effectivePeriod : 'afternoon'}>
-      <div className="home-pano__shell" inert={Boolean(selection)}>
+      {showEntrance && (
+        <RoomEntrance
+          period={effectivePeriod}
+          ready={stageStatus !== 'loading'}
+          animate={!reduced && webglAvailable}
+          onDone={finishEntrance}
+        />
+      )}
+      <div className="home-pano__shell" inert={Boolean(selection) || showEntrance}>
         <header className="pano-topbar">
           <div className="pano-topbar__brand">
             <SiteBrand home />
+            {webglAvailable && !reduced && (
+              <button
+                ref={replayRef}
+                type="button"
+                className="room-entry-replay"
+                title="重播入场动画"
+                aria-label="重播入场动画"
+                onClick={() => {
+                  restoreReplayFocus.current = true
+                  setShowEntrance(true)
+                }}
+              >↻</button>
+            )}
             <span className="pano-topbar__hint">
               {webglAvailable
                 ? '拖拽 360° 环视房间 · 点击纸卡或和小男孩对话'
@@ -498,39 +542,41 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
         </header>
 
         {webglAvailable ? (
-          <Suspense
-            fallback={
-              <div className="pano-stage-loading" role="status" aria-live="polite">
-                <span>正在点亮 3D 小房间…</span>
-              </div>
-            }
-          >
-            <PanoramaStage
-              stageRef={stageRef}
-              initialYaw={initialAngles.yaw}
-              initialPitch={initialAngles.pitch}
-              period={effectivePeriod}
-              reducedMotion={reduced}
-              companionLine={companionLine}
-              companionMood={companionMood}
-              chatOpen={chatOpen}
-              modalOpen={Boolean(selection)}
-              onViewChange={handleViewChange}
-              onSelectExhibit={handleOpenExhibit}
-              onNavigateSection={handleNavigateSection}
-              onPropTrigger={handlePropTrigger}
-              onToggleCurtains={handleToggleCurtains}
-              onOpenChat={() => openCompanionChat(true)}
-              onWebGLStatus={setWebglAvailable}
-            />
-          </Suspense>
+          <RoomStageBoundary onUnavailable={() => handleStageStatus(false)}>
+            <Suspense
+              fallback={
+                <div className="pano-stage-loading" role="status" aria-live="polite">
+                  <span>正在点亮 3D 小房间…</span>
+                </div>
+              }
+            >
+              <PanoramaStage
+                stageRef={stageRef}
+                initialYaw={initialAngles.yaw}
+                initialPitch={initialAngles.pitch}
+                period={effectivePeriod}
+                reducedMotion={reduced}
+                companionLine={companionLine}
+                companionMood={companionMood}
+                chatOpen={chatOpen}
+                modalOpen={Boolean(selection)}
+                onViewChange={handleViewChange}
+                onSelectExhibit={handleOpenExhibit}
+                onNavigateSection={handleNavigateSection}
+                onPropTrigger={handlePropTrigger}
+                onToggleCurtains={handleToggleCurtains}
+                onOpenChat={() => openCompanionChat(true)}
+                onWebGLStatus={handleStageStatus}
+              />
+            </Suspense>
+          </RoomStageBoundary>
         ) : (
           <section className="pano-fallback" aria-label="房间内容导览（静态兼容视图）">
             <div className="pano-fallback__backdrop" aria-hidden="true" />
             <div className="pano-fallback__banner" role="note">
               <div>
                 <strong>静态兼容模式</strong>
-                <p>当前环境未启用 WebGL2，已为你切换为与房间同色系的轻量卡片导览。</p>
+                <p>3D 房间暂时无法显示，你可以在这里浏览内容或与小男孩对话。</p>
               </div>
               <button
                 type="button"

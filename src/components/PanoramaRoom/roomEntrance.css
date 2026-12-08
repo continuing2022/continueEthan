@@ -1,0 +1,85 @@
+.room-entry {
+  --light-origin: 20% 24%;
+  --entry-haze: color-mix(in srgb, var(--entry-sky) 28%, #152333);
+  --entry-shadow: #101925;
+  --veil-center: var(--entry-ray);
+  --veil-edge: color-mix(in srgb, var(--entry-sky) 38%, var(--entry-dust));
+  position: absolute;
+  inset: 0;
+  z-index: 24;
+  overflow: hidden;
+  isolation: isolate;
+  background: radial-gradient(ellipse at var(--light-origin), var(--entry-haze), var(--entry-shadow) 82%);
+  color: var(--entry-dust);
+  font-family: Georgia, "Songti SC", "Noto Serif SC", serif;
+}
+.room-entry[data-period="afternoon"] {
+  --light-origin: 78% 58%;
+  --entry-haze: color-mix(in srgb, var(--entry-sun) 18%, #211511);
+  --entry-shadow: #17120f;
+  --veil-center: color-mix(in srgb, var(--entry-ray) 35%, #fff4dc);
+  --veil-edge: #e5c5a8;
+}
+.room-entry[data-period="night"] {
+  --light-origin: 76% 23%;
+  --entry-haze: color-mix(in srgb, var(--entry-sky) 48%, #101725);
+  --entry-shadow: #080d19;
+  --veil-center: color-mix(in srgb, var(--entry-ray) 30%, var(--entry-sky));
+  --veil-edge: #1c243b;
+}
+.room-entry[data-reveal] { animation: room-entry-dissolve .9s ease both; }
+@keyframes room-entry-dissolve { to { opacity: 0; } }
+
+.room-entry__particles, .room-entry__veil {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.room-entry__veil {
+  background: radial-gradient(ellipse at var(--light-origin), var(--veil-center), var(--veil-edge) 80%);
+  opacity: 0;
+}
+.room-entry__particles {
+  mask-image: linear-gradient(to bottom, #0009, #000 15%, #000 74%, #0007);
+}
+.room-entry__word {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--entry-ray);
+  font: italic 600 clamp(48px, 11vw, 132px)/1 Georgia, serif;
+}
+.room-entry__brand {
+  position: absolute;
+  left: max(24px, env(safe-area-inset-left));
+  top: calc(22px + env(safe-area-inset-top));
+  opacity: .85;
+  font: italic 600 20px/1 Georgia, serif;
+}
+.room-entry__bar {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--entry-sun), var(--entry-ray));
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.room-entry-replay {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+  margin: -6px -5px -6px -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: transparent;
+  font: 18px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.room-entry-replay:hover { background: #ab927c24; }

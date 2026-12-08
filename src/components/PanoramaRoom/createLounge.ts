@@ -24,14 +24,15 @@ export function createLounge(parent: Object3D, track: Track, finish: RoomFinish,
     }
   }))
   rugImage.src = `${import.meta.env.BASE_URL}scene/lounge-rug.jpg`
-  const rug = mesh(parent, track(new PlaneGeometry(3.888, 2.736)), finish('#FFFFFF', {
+  const rug = mesh(parent, track(new PlaneGeometry(2.92, 1.88)), finish('#FFFFFF', {
     map: rugMap, alphaTest: 0.4, emissiveMap: rugMap, emissive: '#FFFFFF', emissiveIntensity: 0.26,
-  }), [-0.08, 0.012, -2.17])
+  }), [-0.02, 0.012, -2.64])
   rug.rotation.x = -Math.PI / 2
   rug.receiveShadow = true
   rug.userData.noOutline = true
 
-  const table = group(parent, [-0.36, 0.012, -2.12], -0.08)
+  const table = group(parent, [-0.36, 0.012, -2.50], -0.08)
+  table.scale.setScalar(0.82)
   const walnut = finish('#926143')
   const profile = [[0, 0.337], [0.54, 0.337], [0.57, 0.35], [0.58, 0.379], [0.566, 0.396], [0, 0.396]]
   const slab = mesh(table, track(new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), 48)),
@@ -110,7 +111,7 @@ export function createLounge(parent: Object3D, track: Track, finish: RoomFinish,
   handle.scale.y = 1.16
 
   // A shaded wall lamp lights the left arm of the sofa after sunset.
-  const lamp = group(parent, [-1.65, 1.72, -3.76])
+  const lamp = group(parent, [-1.82, 1.72, -3.76])
   const brass = finish('#AE8056')
   box(lamp, [0.13, 0.19, 0.034], [0, 0, 0], brass, 0.018)
   rod(lamp, [0, 0, 0], [0, 0.11, 0.23], 0.018, brass)

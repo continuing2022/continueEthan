@@ -23,10 +23,17 @@ export function SectionPage({ id }: { id: CardId }) {
       setExpandedId(highlightedId)
       const target = document.getElementById(highlightedId)
       if (target) {
-        target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' })
+        const headerBottom = document.querySelector('.section-header')?.getBoundingClientRect().bottom ?? 0
+        const rect = target.getBoundingClientRect()
+        const alreadyVisible = rect.top >= headerBottom + 8 && rect.top < window.innerHeight * 0.65
+        if (!alreadyVisible) {
+          target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+        }
         target.focus({ preventScroll: true })
         return
       }
+    } else {
+      window.scrollTo(0, 0)
     }
     heading.current?.focus({ preventScroll: true })
   }, [id, highlightedId, reduced])
@@ -89,8 +96,14 @@ export function SectionPage({ id }: { id: CardId }) {
               <small>{resumeProfile.location}</small>
             </div>
             <div className="section-profile-card__contacts">
-              <span>{resumeProfile.email}</span>
-              <span>{resumeProfile.github}</span>
+              {resumeProfile.email ? (
+                <a href={`mailto:${resumeProfile.email}`}>{resumeProfile.email}</a>
+              ) : (
+                <span>{resumeProfile.contactNote}</span>
+              )}
+              <a href={resumeProfile.githubUrl} target="_blank" rel="noreferrer">
+                {resumeProfile.github}
+              </a>
               <span>{resumeProfile.status}</span>
             </div>
           </section>

@@ -160,6 +160,7 @@ export function ProjectFrameCard({
   onOpen: (sel: ExhibitSelection) => void
   onNavigateSection: (section: CardId, entryId?: string) => void
 }) {
+  const shortMeta = entry.tags?.slice(0, 2).join(' · ') ?? entry.meta
   return (
     <button
       type="button"
@@ -176,9 +177,11 @@ export function ProjectFrameCard({
       <div className="wall-frame__caption">
         <div className="wall-frame__title-row">
           <strong>{entry.title}</strong>
-          <span className="wall-frame__cta" aria-hidden="true">翻看 ↗</span>
+          <span className="wall-frame__cta" aria-hidden="true">
+            <span className="wall-frame__cta-text">查看</span> ↗
+          </span>
         </div>
-        <small>{entry.meta}</small>
+        <small>{shortMeta}</small>
       </div>
     </button>
   )

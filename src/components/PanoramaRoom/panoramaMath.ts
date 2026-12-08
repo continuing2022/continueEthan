@@ -13,8 +13,8 @@ export interface PanoramaLayout {
 
 export const roomPanoramaLayout: PanoramaLayout = {
   startYaw: 0,
-  verticalSpan: 120,
-  maxPitch: 24,
+  verticalSpan: 140,
+  maxPitch: 34,
 }
 
 export function roomFieldOfView(aspect: number, layout: PanoramaLayout = roomPanoramaLayout) {

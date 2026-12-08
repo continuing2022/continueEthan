@@ -276,8 +276,14 @@ export function ExhibitModal({
                 <small>{resumeProfile.location}</small>
               </div>
               <div className="resume-card-sheet__contacts">
-                <span>{resumeProfile.email}</span>
-                <span>{resumeProfile.github}</span>
+                {resumeProfile.email ? (
+                  <a href={`mailto:${resumeProfile.email}`}>{resumeProfile.email}</a>
+                ) : (
+                  <span>{resumeProfile.contactNote}</span>
+                )}
+                <a href={resumeProfile.githubUrl} target="_blank" rel="noreferrer">
+                  {resumeProfile.github}
+                </a>
                 <span>{resumeProfile.status}</span>
               </div>
             </div>

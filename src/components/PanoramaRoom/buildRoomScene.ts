@@ -232,7 +232,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     scene.add(plane)
   }
   addContactShadow(0, 0.013, -3.13, 2.86, 1.18, 0, 0.32)         // Sofa
-  addContactShadow(-0.36, 0.014, -2.12, 1.32, 0.86, -0.08, 0.24) // Coffee table
+  addContactShadow(-0.36, 0.014, -2.50, 1.08, 0.70, -0.08, 0.26) // Coffee table
   addContactShadow(0, 0.004, 3.32, 2.74, 0.78, 0, 0.30)          // Credenza
   addContactShadow(2.80, 0.004, 2.60, 2.04, 2.34, 0, 0.32)       // Bed
   addContactShadow(1.59, 0.004, 3.53, 0.64, 0.56, 0, 0.26)       // Nightstand
@@ -383,7 +383,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   const windowBounce = track(new PointLight(theme.windowBounceColor, theme.windowBounceIntensity, 12.5, 1.25))
   windowBounce.position.set(2.35, 1.92, -0.15)
   const sofaFillLight = track(new PointLight('#FFC27A', 0, 5.4, 1.5))
-  sofaFillLight.position.set(-1.35, 1.78, -3.22)
+  sofaFillLight.position.set(-1.48, 1.78, -3.22)
   scene.add(ambient, hemisphere, sun, sun.target, companionLight, windowBounce, sofaFillLight)
 
   // Soft additive warm glow sprites around the 4 room lamps for believable evening light sources
@@ -419,7 +419,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   }
 
   const floorLampHalo = addLampHalo([-3.22, 1.46, 0.93], 0.95)
-  const sofaLampHalo = addLampHalo([-1.65, 1.72, -3.52], 0.68)
+  const sofaLampHalo = addLampHalo([-1.82, 1.72, -3.52], 0.68)
   const bedsideHalo = addLampHalo([1.62, 0.62, 3.55], 0.62)
   const deskLampHalo = addLampHalo([3.26, 1.12, 0.66], 0.56)
 

@@ -8,9 +8,9 @@ const BASE = import.meta.env.BASE_URL
 
 // Stagger the prints above the project cards, with the smaller print hung higher.
 const PRINTS = [
-  { file: 'anime-family.jpg', x: -1.17, y: 2.26, w: 0.77, h: 0.54, tilt: 0.045 },
-  { file: 'anime-cats.jpg', x: -0.20, y: 2.40, w: 0.59, h: 0.40, tilt: -0.055 },
-  { file: 'anime-night.jpg', x: 1.12, y: 2.22, w: 0.81, h: 0.50, tilt: -0.032 },
+  { file: 'anime-family.jpg', x: -1.22, y: 2.36, w: 0.77, h: 0.54, tilt: 0.045 },
+  { file: 'anime-cats.jpg', x: -0.18, y: 2.50, w: 0.59, h: 0.40, tilt: -0.055 },
+  { file: 'anime-night.jpg', x: 1.18, y: 2.32, w: 0.81, h: 0.50, tilt: -0.032 },
 ]
 
 export function createSofaGallery(track: Track, finish: RoomFinish, anisotropy = 8) {

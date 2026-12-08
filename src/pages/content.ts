@@ -22,8 +22,10 @@ export interface ResumeProfile {
   role: string
   location: string
   status: string
-  email: string
+  email?: string
   github: string
+  githubUrl: string
+  contactNote: string
   summary: string
   skillGroups: Array<{ label: string; items: string[] }>
   education: {
@@ -34,14 +36,19 @@ export interface ResumeProfile {
   }
 }
 
+// Configure a real contact email via VITE_CONTACT_EMAIL when deploying.
+const configuredEmail = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined)?.trim() || undefined
+
 export const resumeProfile: ResumeProfile = {
   name: 'Ethan',
   englishName: 'continue',
   role: '前端开发工程师 / 创意交互开发',
   location: 'Shanghai · Remote Friendly',
   status: '2026 在看新的前端 / 创意开发机会',
-  email: 'hello@continue.example',
+  email: configuredEmail,
   github: 'github.com/continuing2022',
+  githubUrl: 'https://github.com/continuing2022',
+  contactNote: '欢迎通过 GitHub 主页联系交流',
   summary:
     '关注创意网页、空间化交互、可访问性与前端工程质量，喜欢把细腻的视觉构想落地成流畅、可维护的产品界面。',
   skillGroups: [
@@ -219,7 +226,7 @@ export const content: Record<CardId, Entry[]> = {
       detail: resumeProfile.summary,
       tags: ['上海 / 远程', '前端工程', '创意交互'],
       highlights: [
-        `联系邮箱：${resumeProfile.email}`,
+        ...(resumeProfile.email ? [`联系邮箱：${resumeProfile.email}`] : [`联系渠道：${resumeProfile.contactNote}`]),
         `代码主页：${resumeProfile.github}`,
         `当前状态：${resumeProfile.status}`,
       ],

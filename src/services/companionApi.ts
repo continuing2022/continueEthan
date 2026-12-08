@@ -68,7 +68,7 @@ export function buildCompanionSystemPrompt(ctx: CompanionContext): string {
     `你是住在这间 3D 清新小房间里的卷发小男孩（${resumeProfile.name} 的数字分身与房间小管家）。`,
     `语气温暖、自然、真诚、有一点点文艺与少年感，每次回答控制在 2～4 句以内，简洁好读。`,
     `当前房间光影：${ctx.currentPeriod}，复古收音机状态：${ctx.radioPlaying ? '播放中' : '关闭'}。`,
-    `主人档案：${resumeProfile.name}，${resumeProfile.role}，${resumeProfile.summary}。邮箱：${resumeProfile.email}，GitHub：${resumeProfile.github}。`,
+    `主人档案：${resumeProfile.name}，${resumeProfile.role}，${resumeProfile.summary}。${resumeProfile.email ? `邮箱：${resumeProfile.email}，` : ''}GitHub：${resumeProfile.github}。`,
     `项目画廊（北墙）：\n${projectSummary}`,
     `实习与工作经历（南墙投影）：\n${expSummary}`,
     `日常笔记（西墙）：\n${noteSummary}`,
@@ -270,8 +270,11 @@ function buildMockReply(input: string, ctx: CompanionContext): CompanionReplyRes
   }
 
   if (/简历|联系|邮箱|求职|技能|技术栈|学校|学历|resume|cv|email|github/.test(q)) {
+    const contactLine = resumeProfile.email
+      ? `联系邮箱是 ${resumeProfile.email}，也可以访问 ${resumeProfile.github}`
+      : `可以通过 GitHub 主页（${resumeProfile.github}）联系到他`
     return {
-      content: `看东边窗下的木书桌！Ethan 主修数字媒体与前端工程，擅长 ${resumeProfile.skillGroups[0].items.slice(0, 3).join(' / ')} 与 Three.js 创意交互。联系邮箱是 ${resumeProfile.email}，桌上的简历卡点开就能翻阅全文～`,
+      content: `看东边窗下的木书桌！Ethan 主修数字媒体与前端工程，擅长 ${resumeProfile.skillGroups[0].items.slice(0, 3).join(' / ')} 与 Three.js 创意交互。${contactLine}，桌上的简历卡点开就能翻阅全文～`,
       mood: 'talking',
       autoActions: [{ type: 'turn_to_zone', zone: 'resume' }],
       suggestedActions: [

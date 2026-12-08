@@ -71,9 +71,9 @@ interface SlotDef {
 }
 
 const SLOT_DEFS: readonly SlotDef[] = [
-  { key: 'project-0', pos: [-1.08, 1.56, -3.765], rot: [0, 0, 0], scale: 0.002 },
-  { key: 'project-1', pos: [0, 1.56, -3.765], rot: [0, 0, 0], scale: 0.002 },
-  { key: 'project-2', pos: [1.08, 1.56, -3.765], rot: [0, 0, 0], scale: 0.002 },
+  { key: 'project-0', pos: [-1.12, 1.55, -3.765], rot: [0, 0, 0], scale: 0.0024 },
+  { key: 'project-1', pos: [0, 1.55, -3.765], rot: [0, 0, 0], scale: 0.0024 },
+  { key: 'project-2', pos: [1.12, 1.55, -3.765], rot: [0, 0, 0], scale: 0.0024 },
   { key: 'experience', pos: experienceProjection.center, rot: [0, Math.PI, 0], scale: experienceProjection.scale },
   { key: 'notes', pos: [-3.755, 1.90, -0.64], rot: [0, Math.PI / 2, 0], scale: 0.00315 },
   { key: 'companion-bubble', pos: [readingSeat[0] + 0.04, 1.38, readingSeat[2] + 0.18], rot: [0, 1.99, 0], scale: 0.0024 },
@@ -321,7 +321,6 @@ export function PanoramaStage({
 
     webglHost.appendChild(canvas)
     cssHost.appendChild(cssRenderer.domElement)
-    callbacksRef.current.onWebGLStatus(true)
 
     const camForward = new Vector3()
     const toSlot = new Vector3()
@@ -409,6 +408,7 @@ export function PanoramaStage({
     }
     renderNowRef.current = renderCurrentFrame
 
+    let firstFrame = true
     function resize() {
       if (!root) return
       const width = root.clientWidth
@@ -424,6 +424,10 @@ export function PanoramaStage({
       renderer.setSize(width, height, false)
       cssRenderer.setSize(width, height)
       renderCurrentFrame(true)
+      if (firstFrame) {
+        firstFrame = false
+        callbacksRef.current.onWebGLStatus(true)
+      }
     }
 
     let rafId = 0

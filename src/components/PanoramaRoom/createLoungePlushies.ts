@@ -104,8 +104,27 @@ export function createLoungePlushies(parent: Object3D, sofa: Object3D, track: Tr
   const awake = faceMaterial(false)
   const asleep = faceMaterial(true)
 
+  const contactMap = track(textileTexture(128, 128, anisotropy, ctx => {
+    const shadow = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
+    shadow.addColorStop(0, 'rgba(32, 20, 36, 0.62)')
+    shadow.addColorStop(0.62, 'rgba(32, 20, 36, 0.36)')
+    shadow.addColorStop(1, 'rgba(32, 20, 36, 0)')
+    ctx.fillStyle = shadow
+    ctx.fillRect(0, 0, 128, 128)
+  }))
+  const addPlushShadow = (host: Object3D, w: number, d: number, pos: [number, number, number]) => {
+    const plane = mesh(host, track(new PlaneGeometry(w, d)), finish('#FFFFFF', {
+      map: contactMap, style: 'flat', transparent: true, depthWrite: false,
+    }), pos)
+    plane.rotation.x = -Math.PI / 2
+    plane.renderOrder = 2
+    plane.userData.noOutline = true
+  }
+
   const bee = group(sofa, [-0.54, 0.383, 0.082], 0.13)
+  bee.scale.setScalar(0.86)
   bee.name = 'bee-plush'
+  addPlushShadow(bee, 0.42, 0.34, [0, 0.005, 0.02])
   const stripedSuit = printedFabric(128, 128, ctx => {
     ctx.fillStyle = '#FBD354'
     ctx.fillRect(0, 0, 128, 128)
@@ -128,7 +147,9 @@ export function createLoungePlushies(parent: Object3D, sofa: Object3D, track: Tr
   }
 
   const frog = group(sofa, [0.51, 0.383, 0.078], -0.14)
+  frog.scale.setScalar(0.86)
   frog.name = 'frog-plush'
+  addPlushShadow(frog, 0.42, 0.34, [0, 0.005, 0.02])
   const frogSole = fabric('#FFD846')
   oval(frog, [0.154, 0.142, 0.121], [0, 0.158, 0], frogGreen)
   const pocket = printedFabric(512, 256, ctx => {
@@ -165,20 +186,10 @@ export function createLoungePlushies(parent: Object3D, sofa: Object3D, track: Tr
     oval(frogHood, [0.012, 0.013, 0.006], [x - 0.003, 0.161, 0.069], dark)
   }
 
-  const sleepingPlush = group(parent, [0.63, 0.012, -2.16], -0.98)
+  const sleepingPlush = group(parent, [0.92, 0.012, -2.64], -0.68)
+  sleepingPlush.scale.setScalar(0.66)
   sleepingPlush.name = 'sleeping-plush'
-  const contactMap = track(textileTexture(128, 128, anisotropy, ctx => {
-    const shadow = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
-    shadow.addColorStop(0, 'rgba(39, 23, 34, 0.45)')
-    shadow.addColorStop(0.68, 'rgba(39, 23, 34, 0.24)')
-    shadow.addColorStop(1, 'rgba(39, 23, 34, 0)')
-    ctx.fillStyle = shadow
-    ctx.fillRect(0, 0, 128, 128)
-  }))
-  const contact = mesh(sleepingPlush, track(new PlaneGeometry(0.61, 1.1)), finish('#FFFFFF', {
-    map: contactMap, style: 'flat', transparent: true, depthWrite: false,
-  }), [0, 0.001, -0.13])
-  contact.rotation.x = -Math.PI / 2
+  addPlushShadow(sleepingPlush, 0.72, 1.22, [0, 0.005, -0.14])
 
   const cuffs = fabric('#84C7B9')
   const pajamas = printedFabric(512, 256, ctx => {
