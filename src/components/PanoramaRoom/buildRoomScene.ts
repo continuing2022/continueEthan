@@ -379,9 +379,10 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     const readingLight = furniture.floorLamp.light
     readingLight.intensity = blend(readingLight.intensity, theme.readingIntensity, step)
     desk.deskLampLight.intensity = blend(desk.deskLampLight.intensity, theme.accentLampIntensity, step)
-    for (const accent of furniture.accentLights) {
-      accent.intensity = blend(accent.intensity, theme.accentLampIntensity, step)
-    }
+    const { bedsideLight, sofaLamp } = furniture
+    bedsideLight.intensity = blend(bedsideLight.intensity, theme.accentLampIntensity * 0.7, step)
+    sofaLamp.light.intensity = blend(sofaLamp.light.intensity, theme.id === 'night' ? 5.5 : 0, step)
+    sofaLamp.shade.emissiveIntensity = sofaLamp.light.intensity * 0.09
     dustMat.color.lerp(tint.set(theme.dustColor), step)
     dustMat.opacity = blend(dustMat.opacity, theme.dustOpacity, step)
     decor.rayMat.color.lerp(tint.set(theme.rayColor), step)

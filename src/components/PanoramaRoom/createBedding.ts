@@ -65,7 +65,7 @@ function traceCushionOutline(
   path.closePath()
 }
 
-function paintCharacterFace(ctx: CanvasRenderingContext2D, character: Cushion, withCollar = true) {
+export function paintCharacterFace(ctx: CanvasRenderingContext2D, character: Cushion, withCollar = true) {
   ctx.save()
   ctx.beginPath()
   traceCushionOutline(ctx, character)

@@ -20,7 +20,7 @@ export const roomZones: readonly RoomZone[] = [
     shortLabel: '项目画廊',
     bearing: 'N',
     yaw: 0,
-    pitch: -4,
+    pitch: -11,
     hint: '北墙纸卡 · 三个项目预览',
   },
   {

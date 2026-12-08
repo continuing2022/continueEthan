@@ -65,11 +65,8 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
   const initialAngles = useMemo(() => {
     const saved = loadSavedRoomView()
     if (saved) return saved
-    if (returnFrom) {
-      const zone = roomZones.find((z) => z.id === returnFrom)
-      if (zone) return { yaw: zone.yaw, pitch: zone.pitch }
-    }
-    return { yaw: 0, pitch: -4 }
+    const zone = roomZones.find((zone) => zone.id === (returnFrom ?? 'projects')) ?? roomZones[0]
+    return { yaw: zone.yaw, pitch: zone.pitch }
   }, [returnFrom])
 
   const [yaw, setYaw] = useState(initialAngles.yaw)

@@ -2,6 +2,7 @@ import {
   CatmullRomCurve3, Group, LatheGeometry, MeshToonMaterial, Object3D,
   PointLight, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3, type Texture,
 } from 'three'
+import { createLounge } from './createLounge'
 import { createBedding } from './createBedding'
 import { textileTexture } from './textilePatterns'
 import { roomModel, type Track, type XYZ } from './roomModel'
@@ -197,8 +198,9 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
   }
 
   function makeBed() {
-    // Low-profile warm oak Japanese platform bed with a thick shelf-box headboard in the south-east corner
-    const bed = group(root, [2.94, 0, 2.78], Math.PI)
+    // Grow the bed toward the room while keeping the headboard and outer rail clear of the walls.
+    const bed = group(root, [2.80, 0, 2.60], Math.PI)
+    bed.scale.setScalar(1.18)
     const oak = finish('#C89058')
     const oakLight = finish('#D7A068')
     const oakDeep = finish('#A9723F')
@@ -222,7 +224,7 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     }
     box(bed, [1.58, 0.034, 0.192], [0, 0.784, -0.892], oakLight, 0.012)
 
-    // Plush 1.46m × 1.71m warm-ivory fitted-sheet mattress sitting low in the oak frame
+    // Plush warm-ivory fitted-sheet mattress sitting low in the oak frame
     box(bed, [1.46, 0.22, 1.71], [0, 0.282, 0.065], sheetMat, 0.068)
 
     // Cute mini figurines & plush accents arranged along the headboard display ledge
@@ -260,7 +262,7 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     createBedding(bed, track, finish, maxAnisotropy)
 
     // Matching warm-oak nightstand with upper drawer & open lower storage cubby
-    const stand = group(root, [1.88, 0, 3.53], Math.PI)
+    const stand = group(root, [1.59, 0, 3.53], Math.PI)
     const postPositions = [[-0.205, -0.165], [0.205, -0.165], [-0.205, 0.165], [0.205, 0.165]] as const
     for (const [px, pz] of postPositions) {
       box(stand, [0.038, 0.46, 0.038], [px, 0.23, pz], oak, 0.007)
@@ -297,7 +299,7 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     oval(miniCat, [0.028, 0.024, 0.026], [0, 0.023, 0], finish('#DCE5EE'))
     oval(miniCat, [0.016, 0.012, 0.012], [0, 0.04, 0.008], toyRed)
 
-    const bedsideLight = track(new PointLight('#FFC87C', 1.3, 3.5, 1.55))
+    const bedsideLight = track(new PointLight('#FFC87C', 1.3, 1.55, 1.55))
     bedsideLight.position.set(-0.03, 0.64, 0.06)
     stand.add(bedsideLight)
     return bedsideLight
@@ -305,9 +307,10 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
 
   makeChair()
   makeSofa()
+  const sofaLamp = createLounge(root, track, finish, maxAnisotropy)
   const { globe, globeSphere } = makeGlobe(makeCredenza())
   const floorLamp = makeFloorLamp()
   const cat = makeReadingNook()
   const bedsideLight = makeBed()
-  return { root, floorLamp, globe, globeSphere, cat, accentLights: [bedsideLight] }
+  return { root, floorLamp, globe, globeSphere, cat, bedsideLight, sofaLamp }
 }
