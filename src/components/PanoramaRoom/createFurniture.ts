@@ -4,14 +4,14 @@ import {
 } from 'three'
 import { createLounge } from './createLounge'
 import { createBedding } from './createBedding'
-import { textileTexture } from './textilePatterns'
+import { createLoungePlushies } from './createLoungePlushies'
 import { roomModel, type Track, type XYZ } from './roomModel'
 import { readingSeat, roomPalette } from './roomPalette'
 import type { RoomFinish } from './roomToon'
 
 type Finish = MeshToonMaterial
 
-export function createFurniture(track: Track, finish: RoomFinish, globeMap: Texture, maxAnisotropy = 8) {
+export function createFurniture(track: Track, finish: RoomFinish, globeMap: Texture, maxAnisotropy: number, wake: () => void) {
   const root = new Group()
   const { group, mesh, box, rounded, rod, oval, cylinder } = roomModel(track, finish)
   const wood = finish(roomPalette.wood)
@@ -89,33 +89,7 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
       box(sofa, [0.3, 0.16, 0.94], [side * 1.165, 0.61, 0], leather, 0.08)
     }
 
-    // Squircle throw pillows: one red-striped, one cream.
-    const pillowGeo = track(new SphereGeometry(1, 32, 24))
-    const points = pillowGeo.getAttribute('position')
-    const uv = pillowGeo.getAttribute('uv')
-    const squircle = (v: number, exponent: number) => Math.sign(v) * Math.abs(v) ** exponent
-    for (let i = 0; i < points.count; i++) {
-      const x = squircle(points.getX(i), 0.73)
-      const y = squircle(points.getY(i), 0.73)
-      const z = squircle(points.getZ(i), 0.85) * (1 - 0.7 * Math.abs(x * y))
-      points.setXYZ(i, x * (1 - 0.08 * y * y), y * (1 - 0.07 * x * x), z)
-      uv.setXY(i, x * 0.5 + 0.5, y * 0.5 + 0.5)
-    }
-    pillowGeo.computeVertexNormals()
-    const stripes = finish('#FFFFFF', {
-      map: track(textileTexture(256, 64, maxAnisotropy, ctx => {
-        ctx.fillStyle = '#FFF4DE'
-        ctx.fillRect(0, 0, 256, 64)
-        ctx.fillStyle = '#DF5549'
-        for (let i = 8; i < 256; i += 42) ctx.fillRect(i, 0, 20, 64)
-      })),
-    })
-    const striped = mesh(sofa, pillowGeo, stripes, [-0.72, 0.6, -0.1])
-    striped.scale.set(0.2, 0.19, 0.09)
-    striped.rotation.set(-0.18, 0.2, 0.12)
-    const cream = mesh(sofa, pillowGeo, finish('#F6C66B'), [0.74, 0.6, -0.1])
-    cream.scale.set(0.2, 0.19, 0.09)
-    cream.rotation.set(-0.18, -0.2, -0.1)
+    return sofa
   }
 
   function makeFloorLamp() {
@@ -306,8 +280,9 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
   }
 
   makeChair()
-  makeSofa()
-  const sofaLamp = createLounge(root, track, finish, maxAnisotropy)
+  const sofa = makeSofa()
+  const sofaLamp = createLounge(root, track, finish, maxAnisotropy, wake)
+  createLoungePlushies(root, sofa, track, finish, maxAnisotropy)
   const { globe, globeSphere } = makeGlobe(makeCredenza())
   const floorLamp = makeFloorLamp()
   const cat = makeReadingNook()

@@ -198,7 +198,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   rug.receiveShadow = true
   scene.add(rugBinding, rug)
 
-  const furniture = createFurniture(track, finish, track(createGlobeTexture(maxAnisotropy)), maxAnisotropy)
+  const furniture = createFurniture(track, finish, track(createGlobeTexture(maxAnisotropy)), maxAnisotropy, wake)
   const desk = createDeskSetup(track, finish, maxAnisotropy)
   shadowFurniture(furniture.root)
   shadowFurniture(desk.root)

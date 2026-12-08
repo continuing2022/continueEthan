@@ -4,29 +4,28 @@ import { roomModel, type Track } from './roomModel'
 import type { RoomFinish } from './roomToon'
 import { paintConfetti, textileTexture } from './textilePatterns'
 
-export function createLounge(parent: Object3D, track: Track, finish: RoomFinish, anisotropy: number) {
+export function createLounge(parent: Object3D, track: Track, finish: RoomFinish, anisotropy: number, wake: () => void) {
   const { group, mesh, cylinder, rod, box } = roomModel(track, finish)
-  const weave = track(textileTexture(864, 608, anisotropy, ctx => {
-    ctx.fillStyle = '#E8D6B8'
+  const rugImage = new Image()
+  rugImage.decoding = 'async'
+  track({ dispose: () => { rugImage.onload = null } })
+  const rugMap = track(textileTexture(864, 608, anisotropy, ctx => {
+    const { width, height } = ctx.canvas
     ctx.beginPath()
-    ctx.roundRect(0, 0, 864, 608, 27)
-    ctx.fill()
+    ctx.roundRect(0, 0, width, height, 27)
     ctx.clip()
-    ctx.fillStyle = 'rgba(124,87,54,0.10)'
-    for (let x = 0; x < 864; x += 5) ctx.fillRect(x, 0, 1, 608)
-    ctx.fillStyle = 'rgba(255,250,232,0.36)'
-    for (let y = 0; y < 608; y += 4) ctx.fillRect(0, y, 864, 1)
-    for (const inset of [16, 27]) {
-      ctx.strokeStyle = inset === 16 ? '#BA9172' : '#CCB298'
-      ctx.lineWidth = inset === 16 ? 4 : 2
-      ctx.beginPath()
-      ctx.roundRect(inset, inset, 864 - 2 * inset, 608 - 2 * inset, 18)
-      ctx.stroke()
+    ctx.fillStyle = '#93B9DF'
+    ctx.fillRect(0, 0, width, height)
+    rugImage.onload = () => {
+      ctx.clearRect(0, 0, width, height)
+      ctx.drawImage(rugImage, 0, 0, width, height)
+      rugMap.needsUpdate = true
+      wake()
     }
-    for (let i = 0; i < 3; i++) paintConfetti(ctx, 710 + i * 40, 543 + (i % 2) * 9, 24, i)
   }))
+  rugImage.src = `${import.meta.env.BASE_URL}scene/lounge-rug.jpg`
   const rug = mesh(parent, track(new PlaneGeometry(2.7, 1.9)), finish('#FFFFFF', {
-    map: weave, alphaTest: 0.4, emissiveMap: weave, emissive: '#FFDFAB', emissiveIntensity: 0.26,
+    map: rugMap, alphaTest: 0.4, emissiveMap: rugMap, emissive: '#FFFFFF', emissiveIntensity: 0.26,
   }), [-0.12, 0.012, -2.23])
   rug.rotation.x = -Math.PI / 2
   rug.receiveShadow = true
