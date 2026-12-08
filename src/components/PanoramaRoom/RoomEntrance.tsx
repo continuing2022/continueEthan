@@ -26,7 +26,6 @@ export function RoomEntrance({ period, ready, animate, onDone }: {
   onDone: () => void
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const barRef = useRef<HTMLDivElement>(null)
   const veilRef = useRef<HTMLDivElement>(null)
   const theme = lightingThemes[period]
   const playback = useRef({ ready, theme })
@@ -59,9 +58,8 @@ export function RoomEntrance({ period, ready, animate, onDone }: {
   useEffect(() => {
     if (!animated || leaving) return
     const canvas = canvasRef.current
-    const bar = barRef.current
     const veil = veilRef.current
-    if (!canvas || !bar || !veil) return
+    if (!canvas || !veil) return
 
     let active = true
     let frame = 0
@@ -81,7 +79,6 @@ export function RoomEntrance({ period, ready, animate, onDone }: {
       const eased = t < .5 ? 4 * t ** 3 : 1 - 4 * (1 - t) ** 3
       const progress = t * .55 + eased * .45
       veil.style.opacity = String(particles.draw(progress, time / 1000, theme))
-      bar.style.transform = `scaleX(${progress})`
       if (elapsed === duration) setLeaving(true)
       else frame = requestAnimationFrame(tick)
     }
@@ -124,7 +121,6 @@ export function RoomEntrance({ period, ready, animate, onDone }: {
         : <span className="room-entry__word" aria-hidden="true">{identity.name}</span>}
       <div className="room-entry__veil" ref={veilRef} aria-hidden="true" />
       <span className="room-entry__brand">{identity.name}</span>
-      <div className="room-entry__bar" ref={barRef} aria-hidden="true" />
     </div>
   )
 }
