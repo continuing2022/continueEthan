@@ -178,7 +178,7 @@ export function createDeskSetup(track: Track, finish: RoomFinish, maxAnisotropy 
     const face = mesh(sheet, track(new PlaneGeometry(width, height)), paper, [0, height / 2, 0.005])
     return { face, width, height }
   }
-  const resumeAnchor = paperStand(0.41, 0.39, 0.45, -0.08)
+  const resumeAnchor = paperStand(0.43, 0.41, 0.48, -0.08)
 
   // Hardcover notebook & brass pen in front of the resume easel
   const journal = group(top, [0.58, 0, 0.21], 0.16)
@@ -201,11 +201,14 @@ export function createDeskSetup(track: Track, finish: RoomFinish, maxAnisotropy 
   const lampShade = group(deskLamp, lampHead)
   lampShade.rotation.z = -0.46
   lampShade.rotation.x = -0.38
-  mesh(lampShade, track(new CylinderGeometry(0.032, 0.078, 0.09, 24, 1, true)), teal, [0, -0.045, 0])
+  const deskLampShadeMat = finish('#2F5D59', { emissive: '#FFAF54', emissiveIntensity: 0 })
+  deskLampShadeMat.userData.lampEmissive = true
+  mesh(lampShade, track(new CylinderGeometry(0.032, 0.078, 0.09, 24, 1, true)), deskLampShadeMat, [0, -0.045, 0])
   const bulbMat = finish('#FFE2AA', { style: 'flat', side: DoubleSide })
-  oval(lampShade, [0.028, 0.024, 0.028], [0, -0.07, 0], bulbMat)
-  const deskLampLight = track(new PointLight('#FFB86C', 1.1, 2.6, 1.7))
-  deskLampLight.position.set(-0.08, -0.12, 0.04)
+  bulbMat.userData.lampEmissive = true
+  oval(lampShade, [0.032, 0.028, 0.032], [0, -0.072, 0], bulbMat)
+  const deskLampLight = track(new PointLight('#FFBD70', 1.1, 3.6, 1.55))
+  deskLampLight.position.set(-0.10, -0.14, 0.06)
   lampShade.add(deskLampLight)
 
   // Small terracotta succulent pot on the front-right corner
@@ -245,5 +248,5 @@ export function createDeskSetup(track: Track, finish: RoomFinish, maxAnisotropy 
   const cupGlint = mesh(cup, glintShape, finish('#FFFFFF', { style: 'flat' }), [0, 0, 0])
   cupGlint.userData.noOutline = true
 
-  return { root, resumeAnchor, skillsAnchor, cupGlint, deskLampLight }
+  return { root, resumeAnchor, skillsAnchor, cupGlint, deskLampLight, deskLampShadeMat, deskLampBulbMat: bulbMat }
 }

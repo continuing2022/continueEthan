@@ -6,24 +6,39 @@ export interface ExhibitSelection {
   entryId?: string
 }
 
-export function ProjectMiniPreview({ kind, interactive = false }: { kind?: Entry['previewKind']; interactive?: boolean }) {
+export function ProjectMiniPreview({
+  kind,
+  interactive = false,
+  variant = 'wall',
+}: {
+  kind?: Entry['previewKind']
+  interactive?: boolean
+  variant?: 'wall' | 'modal'
+}) {
+  const showHeader = variant === 'modal'
+
   if (kind === 'shelf') {
     return (
-      <div className="mini-site mini-site--shelf" data-interactive={interactive || undefined}>
-        <div className="mini-site__chrome">
-          <span className="mini-site__dots"><i /><i /><i /></span>
-          <span className="mini-site__url">bookroom.continue.dev</span>
-          <span className="mini-site__pill">12 本在读</span>
-        </div>
+      <div
+        className="mini-site mini-site--shelf"
+        data-interactive={interactive || undefined}
+        data-variant={variant}
+      >
+        {showHeader && (
+          <div className="mini-site__chrome">
+            <span className="mini-site__badge">一页书架 · 交互预览</span>
+            <span className="mini-site__pill">12 本在读</span>
+          </div>
+        )}
         <div className="mini-shelf__body">
           <div className="mini-shelf__row">
             {[
-              { c: '#4c7cb0', h: 56, t: '设计心理学' },
-              { c: '#d88652', h: 64, t: '散步去' },
-              { c: '#5f9a7c', h: 52, t: '阴翳礼赞' },
-              { c: '#dfba68', h: 60, t: '造物有灵' },
-              { c: '#7e73ad', h: 58, t: '色彩互动学' },
-              { c: '#c76c68', h: 50, t: '慢读集' },
+              { c: '#4c7cb0', h: 60, t: '设计心理学' },
+              { c: '#d88652', h: 68, t: '散步去' },
+              { c: '#5f9a7c', h: 56, t: '阴翳礼赞' },
+              { c: '#dfba68', h: 64, t: '造物有灵' },
+              { c: '#7e73ad', h: 62, t: '色彩互动学' },
+              { c: '#c76c68', h: 54, t: '慢读集' },
             ].map((b, idx) => (
               <div
                 key={b.t}
@@ -37,7 +52,6 @@ export function ProjectMiniPreview({ kind, interactive = false }: { kind?: Entry
           </div>
           <div className="mini-shelf__plank" />
           <div className="mini-shelf__quote">
-            <small>今日折角 · P.142</small>
             <p>“留一点空白给下午四点的阳光。”</p>
           </div>
         </div>
@@ -47,12 +61,17 @@ export function ProjectMiniPreview({ kind, interactive = false }: { kind?: Entry
 
   if (kind === 'timer') {
     return (
-      <div className="mini-site mini-site--timer" data-interactive={interactive || undefined}>
-        <div className="mini-site__chrome">
-          <span className="mini-site__dots"><i /><i /><i /></span>
-          <span className="mini-site__url">margin-timer.app</span>
-          <span className="mini-site__pill">雨滴泛音</span>
-        </div>
+      <div
+        className="mini-site mini-site--timer"
+        data-interactive={interactive || undefined}
+        data-variant={variant}
+      >
+        {showHeader && (
+          <div className="mini-site__chrome">
+            <span className="mini-site__badge">留白计时器 · 交互预览</span>
+            <span className="mini-site__pill">雨滴泛音</span>
+          </div>
+        )}
         <div className="mini-timer__body">
           <svg className="mini-timer__dial" viewBox="0 0 120 120" aria-hidden="true">
             <circle cx="60" cy="60" r="44" fill="none" stroke="rgba(27,47,94,0.12)" strokeWidth="6" />
@@ -69,13 +88,15 @@ export function ProjectMiniPreview({ kind, interactive = false }: { kind?: Entry
               transform="rotate(-90 60 60)"
             />
             <circle cx="60" cy="16" r="4.5" fill="#e8a63f" />
-            <text x="60" y="59" textAnchor="middle" className="mini-timer__time">24:30</text>
-            <text x="60" y="75" textAnchor="middle" className="mini-timer__sub">专注呼吸中</text>
+            <text x="60" y="58" textAnchor="middle" className="mini-timer__time">24:30</text>
+            <text x="60" y="77" textAnchor="middle" className="mini-timer__sub">专注呼吸中</text>
           </svg>
-          <div className="mini-timer__tags">
-            <span>木风铃</span>
-            <span>换气留白 30s</span>
-          </div>
+          {showHeader && (
+            <div className="mini-timer__tags">
+              <span>木风铃</span>
+              <span>换气留白 30s</span>
+            </div>
+          )}
         </div>
       </div>
     )
@@ -83,12 +104,17 @@ export function ProjectMiniPreview({ kind, interactive = false }: { kind?: Entry
 
   // Default: 'map' — After-Rain Soundwalk Atlas
   return (
-    <div className="mini-site mini-site--map" data-interactive={interactive || undefined}>
-      <div className="mini-site__chrome">
-        <span className="mini-site__dots"><i /><i /><i /></span>
-        <span className="mini-site__url">rainwalk.continue.dev</span>
-        <span className="mini-site__pill">3 个声场</span>
-      </div>
+    <div
+      className="mini-site mini-site--map"
+      data-interactive={interactive || undefined}
+      data-variant={variant}
+    >
+      {showHeader && (
+        <div className="mini-site__chrome">
+          <span className="mini-site__badge">雨后地图 · 交互预览</span>
+          <span className="mini-site__pill">3 个声场</span>
+        </div>
+      )}
       <div className="mini-map__body">
         <svg className="mini-map__svg" viewBox="0 0 260 124" aria-hidden="true">
           <path d="M-10,95 Q65,65 130,84 T270,58" fill="none" stroke="rgba(74,134,184,0.22)" strokeWidth="14" />
@@ -97,27 +123,29 @@ export function ProjectMiniPreview({ kind, interactive = false }: { kind?: Entry
             d="M24,96 C68,42 118,102 162,56 S218,38 238,52"
             fill="none"
             stroke="#2f6699"
-            strokeWidth="2.5"
+            strokeWidth="2.8"
             strokeDasharray="5 4"
           />
           {[
-            { x: 46, y: 78, label: '梧桐雨檐' },
-            { x: 138, y: 74, label: '旧书店前' },
-            { x: 214, y: 44, label: '河岸晚风' },
+            { x: 48, y: 78, label: '梧桐雨檐' },
+            { x: 136, y: 74, label: '旧书店前' },
+            { x: 210, y: 44, label: '河岸晚风' },
           ].map((pt, i) => (
             <g key={pt.label} className="mini-map__pin" style={{ '--pin-delay': `${i * 0.45}s` } as React.CSSProperties}>
               <circle className="mini-map__ripple" cx={pt.x} cy={pt.y} r="13" fill="rgba(74,134,184,0.22)" />
-              <circle cx={pt.x} cy={pt.y} r="5.2" fill="#e8a63f" stroke="#1b2f5e" strokeWidth="1.6" />
-              <text x={pt.x} y={pt.y - 10} textAnchor="middle" fontSize="9.5" fill="#1b2f5e" fontWeight="600">
+              <circle cx={pt.x} cy={pt.y} r="5.5" fill="#e8a63f" stroke="#1b2f5e" strokeWidth="1.8" />
+              <text x={pt.x} y={pt.y - 11} textAnchor="middle" fontSize="12" fill="#1b2f5e" fontWeight="700">
                 {pt.label}
               </text>
             </g>
           ))}
         </svg>
-        <div className="mini-map__wave">
-          <i /><i /><i /><i /><i /><i />
-          <span>正在播放：梧桐街角雨后采样</span>
-        </div>
+        {showHeader && (
+          <div className="mini-map__wave">
+            <i /><i /><i /><i /><i /><i />
+            <span>正在播放：梧桐街角雨后采样</span>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -130,23 +158,26 @@ export function ProjectFrameCard({
 }: {
   entry: Entry
   onOpen: (sel: ExhibitSelection) => void
-  onNavigateSection: (section: CardId) => void
+  onNavigateSection: (section: CardId, entryId?: string) => void
 }) {
   return (
     <button
       type="button"
       className="wall-frame paper-card"
       onClick={(event) => {
-        if (event.altKey) onNavigateSection('projects')
+        if (event.altKey) onNavigateSection('projects', entry.id)
         else onOpen({ section: 'projects', entryId: entry.id })
       }}
       aria-label={`查看项目：${entry.title}`}
     >
       <div className="wall-frame__viewport" aria-hidden="true">
-        <ProjectMiniPreview kind={entry.previewKind} />
+        <ProjectMiniPreview kind={entry.previewKind} variant="wall" />
       </div>
       <div className="wall-frame__caption">
-        <strong>{entry.title}</strong>
+        <div className="wall-frame__title-row">
+          <strong>{entry.title}</strong>
+          <span className="wall-frame__cta" aria-hidden="true">翻看 ↗</span>
+        </div>
         <small>{entry.meta}</small>
       </div>
     </button>
@@ -155,7 +186,7 @@ export function ProjectFrameCard({
 
 interface ExhibitCallbacks {
   onOpen: (sel: ExhibitSelection) => void
-  onNavigateSection: (section: CardId) => void
+  onNavigateSection: (section: CardId, entryId?: string) => void
 }
 
 export function ExperienceProjection({ onOpen, onNavigateSection }: ExhibitCallbacks) {
@@ -252,10 +283,11 @@ export function NotesCards({ onOpen, onNavigateSection }: ExhibitCallbacks) {
             className="paper-card wall-paper-card"
             key={note.id}
             onClick={() => onOpen({ section: 'notes', entryId: note.id })}
+            aria-label={`阅读笔记：${note.title}`}
           >
-            <span className="wall-paper-card__meta">{note.meta}</span>
+            <span className="wall-paper-card__meta">{note.period ?? note.meta}</span>
             <strong>{note.title}</strong>
-            <p>{note.detail}</p>
+            <span className="wall-paper-card__cta" aria-hidden="true">翻开阅读 →</span>
           </button>
         ))}
       </div>

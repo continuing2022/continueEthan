@@ -1,76 +1,13 @@
 import {
-  AdditiveBlending, CanvasTexture, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Mesh,
-  PlaneGeometry, SphereGeometry, SRGBColorSpace, Vector3,
+  CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Mesh, PlaneGeometry, SphereGeometry,
 } from 'three'
-import type { Track } from './roomModel'
+import type { Track, WindowRect } from './roomModel'
 import type { RoomFinish } from './roomToon'
 
-export interface WindowRect {
-  x: number
-  zMin: number
-  zMax: number
-  yMin: number
-  yMax: number
-}
-
-/**
- * Shinkai-style window dressing: volumetric god rays, a glass furin wind chime
- * and a few sill plants.
- */
-export function createShinkaiDecor(track: Track, finish: RoomFinish, win: WindowRect, sunFrom: Vector3, sunTo: Vector3) {
+export function createShinkaiDecor(track: Track, finish: RoomFinish, win: WindowRect) {
   const root = new Group()
   root.name = 'shinkai-decor'
   const winZ = (win.zMin + win.zMax) / 2
-
-  // ---------- God rays ----------
-  const rayCanvas = document.createElement('canvas')
-  rayCanvas.width = 64
-  rayCanvas.height = 256
-  const rc = rayCanvas.getContext('2d')!
-  const along = rc.createLinearGradient(0, 0, 0, 256)
-  along.addColorStop(0, 'rgba(255,248,226,0)')
-  along.addColorStop(0.1, 'rgba(255,248,226,0.9)')
-  along.addColorStop(0.35, 'rgba(255,240,205,0.55)')
-  along.addColorStop(1, 'rgba(255,236,200,0)')
-  rc.fillStyle = along
-  rc.fillRect(0, 0, 64, 256)
-  rc.globalCompositeOperation = 'destination-in'
-  const across = rc.createLinearGradient(0, 0, 64, 0)
-  across.addColorStop(0, 'rgba(0,0,0,0)')
-  across.addColorStop(0.5, 'rgba(0,0,0,1)')
-  across.addColorStop(1, 'rgba(0,0,0,0)')
-  rc.fillStyle = across
-  rc.fillRect(0, 0, 64, 256)
-  const rayTex = track(new CanvasTexture(rayCanvas))
-  rayTex.colorSpace = SRGBColorSpace
-
-  const rayMat = finish('#FFF4DC', {
-    style: 'flat', map: rayTex, transparent: true, depthWrite: false,
-    blending: AdditiveBlending, side: DoubleSide, opacity: 0.18,
-  })
-  const dir = sunTo.clone().sub(sunFrom).normalize()
-  const rays: Array<{ mesh: Mesh; origin: Vector3 }> = []
-  const beams: Array<[number, number, number, number]> = [
-    // z, y, width, length
-    [win.zMin + 0.45, win.yMax - 0.22, 0.62, 5.2],
-    [winZ - 0.15, win.yMax - 0.52, 0.94, 5.8],
-    [win.zMax - 0.4, win.yMax - 0.32, 0.68, 5.0],
-    [winZ + 0.35, win.yMin + 0.48, 0.48, 4.2],
-  ]
-  for (const [z, y, w, len] of beams) {
-    const geo = track(new PlaneGeometry(w, len))
-    geo.rotateX(-Math.PI / 2)
-    geo.translate(0, 0, len / 2)
-    const origin = new Vector3(win.x - 0.12, y, z)
-    const ray = new Mesh(geo, rayMat)
-    ray.position.copy(origin)
-    ray.lookAt(origin.clone().add(dir))
-    ray.rotateZ(Math.PI * 0.45)
-    ray.renderOrder = 5
-    ray.userData.noOutline = true
-    rays.push({ mesh: ray, origin })
-    root.add(ray)
-  }
 
   // ---------- Furin wind chime ----------
   const furin = new Group()
@@ -119,33 +56,13 @@ export function createShinkaiDecor(track: Track, finish: RoomFinish, win: Window
     root.add(plant)
   }
 
-  let rayStrength = 1
-  let baseRayOpacity = 0.22
-  const rayDir = new Vector3()
-  const lookTarget = new Vector3()
   return {
     root,
-    rayMat,
-    setDaylight(value: number, rayOpacity = baseRayOpacity) {
-      rayStrength = value
-      baseRayOpacity = rayOpacity
-      rayMat.opacity = baseRayOpacity * value
-      for (const { mesh } of rays) mesh.visible = value > 0.05 && baseRayOpacity > 0.03
-    },
-    setSunDirection(from: Vector3, to: Vector3) {
-      rayDir.copy(to).sub(from).normalize()
-      for (const { mesh, origin } of rays) {
-        lookTarget.copy(origin).add(rayDir)
-        mesh.lookAt(lookTarget)
-        mesh.rotateZ(Math.PI * 0.45)
-      }
-    },
     tick(elapsed: number) {
       const breeze = 0.5 + 0.5 * Math.sin(elapsed * 0.45)
       furin.rotation.z = Math.sin(elapsed * 1.6) * 0.06 * (0.3 + breeze)
       furin.rotation.x = Math.sin(elapsed * 1.1 + 1) * 0.04
       paperPivot.rotation.x = Math.sin(elapsed * 2.3) * 0.35 * (0.3 + breeze)
-      rayMat.opacity = baseRayOpacity * rayStrength * (0.86 + 0.14 * Math.sin(elapsed * 0.6))
     },
   }
 }

@@ -7,6 +7,13 @@ import {
 } from '../../config/roomZones'
 import { activeZoneAtYaw, wrapAngle } from './panoramaMath'
 
+const COMPACT_ZONE_LABELS: Record<CardId, string> = {
+  projects: '项目',
+  resume: '简历',
+  experience: '经历',
+  notes: '笔记',
+}
+
 export function CompassDock({
   yaw,
   chatOpen,
@@ -21,7 +28,7 @@ export function CompassDock({
   onToggleChat: () => void
 }) {
   const activeId = activeZoneAtYaw(yaw)
-  const compassDeg = Math.round(wrapAngle(yaw))
+  const compassDeg = Math.round(wrapAngle(yaw)) % 360
 
   return (
     <nav className="compass-dock" aria-label="房间四面快捷方位导航">
@@ -56,7 +63,10 @@ export function CompassDock({
               title={zone.hint}
             >
               <span className="compass-zone-btn__bearing">{zone.bearing}</span>
-              <span className="compass-zone-btn__label">{zone.shortLabel}</span>
+              <span className="compass-zone-btn__label compass-zone-btn__label--full">{zone.shortLabel}</span>
+              <span className="compass-zone-btn__label compass-zone-btn__label--compact" aria-hidden="true">
+                {COMPACT_ZONE_LABELS[zone.id]}
+              </span>
             </button>
           )
         })}
@@ -112,12 +122,14 @@ export function TimeLightingControls({
   mode,
   effectivePeriod,
   radioPlaying,
+  showLighting = true,
   onChangeMode,
   onToggleRadio,
 }: {
   mode: LightingMode
   effectivePeriod: TimePeriod
   radioPlaying: boolean
+  showLighting?: boolean
   onChangeMode: (next: LightingMode) => void
   onToggleRadio: () => void
 }) {
@@ -131,39 +143,42 @@ export function TimeLightingControls({
 
   return (
     <div className="ambient-bar">
-      <div className="ambient-lighting" role="group" aria-label="房间时间光影氛围">
-        <span className="ambient-lighting__current" title={`当前光影：${theme.label} (${theme.timeRange})`}>
-          <MoodIcon kind={theme.badgeIcon} />
-          <strong>{theme.label}</strong>
-        </span>
-        <div className="ambient-lighting__modes">
-          {options.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              className="ambient-mode-btn"
-              data-active={mode === opt.value || undefined}
-              aria-pressed={mode === opt.value}
-              onClick={() => onChangeMode(opt.value)}
-            >
-              {opt.label}
-            </button>
-          ))}
+      {showLighting && (
+        <div className="ambient-lighting" role="group" aria-label="房间时间光影氛围">
+          <span className="ambient-lighting__current" title={`当前光影：${theme.label} (${theme.timeRange})`}>
+            <MoodIcon kind={theme.badgeIcon} />
+            <strong>{theme.label}</strong>
+          </span>
+          <div className="ambient-lighting__modes">
+            {options.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                className="ambient-mode-btn"
+                data-active={mode === opt.value || undefined}
+                aria-pressed={mode === opt.value}
+                onClick={() => onChangeMode(opt.value)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       <button
         type="button"
         className="ambient-radio-btn"
         data-playing={radioPlaying || undefined}
         aria-pressed={radioPlaying}
+        aria-label={radioPlaying ? '暂停轻音乐' : '开启轻音乐'}
         onClick={onToggleRadio}
         title="点击开启或关闭复古收音机轻环境和弦"
       >
         <span className="ambient-radio-btn__bars" aria-hidden="true">
           <i /><i /><i />
         </span>
-        <span>{radioPlaying ? '收音机播放中' : '轻音乐'}</span>
+        <span className="ambient-radio-btn__label">{radioPlaying ? '播放中' : '轻音乐'}</span>
       </button>
     </div>
   )

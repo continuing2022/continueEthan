@@ -1,23 +1,35 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { motion as animate } from 'framer-motion'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ProjectMiniPreview } from '../components/PanoramaRoom/WallExhibits'
 import { SiteBrand } from '../components/Theme/Theme'
-import { cards, type CardId } from '../config/cards'
+import { cardList, cards, type CardId } from '../config/cards'
 import { motion } from '../config/motion'
 import { useMediaQuery } from '../hooks/useMediaQuery'
-import { content } from './content'
+import { content, resumeProfile } from './content'
 
 export function SectionPage({ id }: { id: CardId }) {
   const card = cards[id]
   const [leaving, setLeaving] = useState(false)
+  const [expandedId, setExpandedId] = useState<string | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const navigate = useNavigate()
   const location = useLocation()
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const highlightedId = location.hash ? decodeURIComponent(location.hash.slice(1)) : ''
 
   useEffect(() => {
+    if (highlightedId) {
+      setExpandedId(highlightedId)
+      const target = document.getElementById(highlightedId)
+      if (target) {
+        target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' })
+        target.focus({ preventScroll: true })
+        return
+      }
+    }
     heading.current?.focus({ preventScroll: true })
-  }, [id])
+  }, [id, highlightedId, reduced])
 
   function back(event: MouseEvent<HTMLAnchorElement>) {
     if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
@@ -41,38 +53,113 @@ export function SectionPage({ id }: { id: CardId }) {
     >
       <header className="section-header">
         <SiteBrand />
+        <nav className="section-nav" aria-label="站点分区切换">
+          {cardList.map((item) => (
+            <Link
+              key={item.id}
+              to={`/${item.id}`}
+              className="section-nav__link"
+              data-active={item.id === id || undefined}
+              aria-current={item.id === id ? 'page' : undefined}
+            >
+              {item.title}
+            </Link>
+          ))}
+        </nav>
       </header>
       <div className="section-body">
-        <Link className="section-back" to="/" onClick={back}>
-          <span aria-hidden="true">←</span> 返回 3D 房间
-        </Link>
+        <div className="section-toolbar">
+          <Link className="section-back" to="/" onClick={back}>
+            <span aria-hidden="true">←</span> 返回 3D 房间
+          </Link>
+        </div>
+
         <section className="section-intro" aria-labelledby="section-title">
           <h1 id="section-title" ref={heading} tabIndex={-1}>{card.title}</h1>
           <p className="section-caption">{card.caption}</p>
         </section>
-        <p className="sample-label">示例内容（可在 src/pages/content.ts 中替换为真实数据）</p>
+
+        {id === 'resume' && (
+          <section className="section-profile-card" aria-label="个人名片">
+            <div className="section-profile-card__head">
+              <div>
+                <strong>{resumeProfile.name}</strong>
+                <span>{resumeProfile.role}</span>
+              </div>
+              <small>{resumeProfile.location}</small>
+            </div>
+            <div className="section-profile-card__contacts">
+              <span>{resumeProfile.email}</span>
+              <span>{resumeProfile.github}</span>
+              <span>{resumeProfile.status}</span>
+            </div>
+          </section>
+        )}
+
         <ul className="section-list">
-          {content[id].map((entry) => (
-            <li key={entry.id} className="section-item">
-              <p className="section-meta">{entry.meta}</p>
-              <h2>{entry.title}</h2>
-              <p>{entry.detail}</p>
-              {entry.highlights && entry.highlights.length > 0 && (
-                <ul className="section-item__bullets">
-                  {entry.highlights.map((h) => (
-                    <li key={h}>{h}</li>
-                  ))}
-                </ul>
-              )}
-              {entry.tags && entry.tags.length > 0 && (
-                <div className="section-item__tags">
-                  {entry.tags.map((t) => (
-                    <span key={t}>{t}</span>
-                  ))}
+          {content[id].map((entry) => {
+            const isHighlighted = highlightedId === entry.id
+            const isExpanded = expandedId === entry.id || !entry.highlights?.length
+            return (
+              <li
+                key={entry.id}
+                id={entry.id}
+                tabIndex={-1}
+                className="section-item"
+                data-highlighted={isHighlighted || undefined}
+                style={{ '--entry-accent': entry.accent ?? '#58ae95' } as React.CSSProperties}
+              >
+                {id === 'projects' && entry.previewKind && (
+                  <div className="section-item__preview" aria-hidden="true">
+                    <ProjectMiniPreview kind={entry.previewKind} interactive variant="modal" />
+                  </div>
+                )}
+
+                <div className="section-item__content">
+                  <div className="section-item__top">
+                    <p className="section-meta">{entry.meta}</p>
+                    <a
+                      href={`#${entry.id}`}
+                      className="section-item__anchor"
+                      aria-label={`定位到「${entry.title}」`}
+                    >
+                      #
+                    </a>
+                  </div>
+                  <h2>{entry.title}</h2>
+                  <p className="section-item__detail">{entry.detail}</p>
+
+                  {entry.highlights && entry.highlights.length > 0 && (
+                    <div className="section-item__more">
+                      <button
+                        type="button"
+                        className="section-item__toggle"
+                        aria-expanded={isExpanded}
+                        onClick={() => setExpandedId(expandedId === entry.id ? null : entry.id)}
+                      >
+                        {isExpanded ? '收起要点' : `查看核心要点 (${entry.highlights.length})`}
+                      </button>
+                      {isExpanded && (
+                        <ul className="section-item__bullets">
+                          {entry.highlights.map((h) => (
+                            <li key={h}>{h}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+
+                  {entry.tags && entry.tags.length > 0 && (
+                    <div className="section-item__tags">
+                      {entry.tags.map((t) => (
+                        <span key={t}>{t}</span>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
-            </li>
-          ))}
+              </li>
+            )
+          })}
         </ul>
       </div>
     </animate.main>

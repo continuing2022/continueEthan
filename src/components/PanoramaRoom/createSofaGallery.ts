@@ -1,33 +1,45 @@
 import { Group, PlaneGeometry, SRGBColorSpace, TextureLoader } from 'three'
-import { roomModel, type Track, type XYZ } from './roomModel'
+import { roomModel, type Track } from './roomModel'
 import { roomPalette } from './roomPalette'
 import type { RoomFinish } from './roomToon'
 
 const WALL_Z = -3.8
 const BASE = import.meta.env.BASE_URL
 
-// Anime prints hung salon-style above the three project cards (CSS3D slots at y = 1.56).
-const PRINTS: ReadonlyArray<{ file: string; at: XYZ; w: number; h: number }> = [
-  { file: 'anime-family.jpg', at: [-0.74, 2.2, 0], w: 0.64, h: 0.45 },
-  { file: 'anime-cats.jpg', at: [0.02, 2.26, 0], w: 0.5, h: 0.34 },
-  { file: 'anime-night.jpg', at: [0.8, 2.19, 0], w: 0.68, h: 0.42 },
+// Stagger the prints above the project cards, with the smaller print hung higher.
+const PRINTS = [
+  { file: 'anime-family.jpg', x: -1.17, y: 2.26, w: 0.77, h: 0.54, tilt: 0.045 },
+  { file: 'anime-cats.jpg', x: -0.20, y: 2.40, w: 0.59, h: 0.40, tilt: -0.055 },
+  { file: 'anime-night.jpg', x: 1.12, y: 2.22, w: 0.81, h: 0.50, tilt: -0.032 },
 ]
 
 export function createSofaGallery(track: Track, finish: RoomFinish, anisotropy = 8) {
   const root = new Group()
-  const { box, mesh } = roomModel(track, finish)
+  const { group, box, mesh } = roomModel(track, finish)
   const frameMat = finish(roomPalette.ink)
   const matMat = finish('#FFFDF7', { style: 'flat' })
+  matMat.userData.galleryPrint = true
   const loader = new TextureLoader()
 
-  for (const { file, at, w, h } of PRINTS) {
+  for (const { file, x, y, w, h, tilt } of PRINTS) {
     const texture = track(loader.load(`${BASE}scene/gallery/${file}`))
     texture.colorSpace = SRGBColorSpace
     texture.anisotropy = anisotropy
-    const [x, y] = at
-    box(root, [w + 0.1, h + 0.1, 0.03], [x, y, WALL_Z + 0.016], frameMat, 0.006).castShadow = true
-    mesh(root, track(new PlaneGeometry(w + 0.07, h + 0.07)), matMat, [x, y, WALL_Z + 0.032])
-    mesh(root, track(new PlaneGeometry(w, h)), finish('#FFFFFF', { map: texture, style: 'flat' }), [x, y, WALL_Z + 0.034])
+    const frame = group(root, [x, y, WALL_Z])
+    frame.rotation.z = tilt
+    const backing = box(frame, [w + 0.1, h + 0.1, 0.03], [0, 0, 0.016], frameMat, 0.006)
+    backing.castShadow = false
+    const wallShadow = mesh(
+      frame,
+      track(new PlaneGeometry(w + 0.16, h + 0.16)),
+      finish('#3D3145', { style: 'flat', transparent: true, opacity: 0.16, depthWrite: false }),
+      [0.014, -0.022, 0.003],
+    )
+    wallShadow.userData.noOutline = true
+    mesh(frame, track(new PlaneGeometry(w + 0.07, h + 0.07)), matMat, [0, 0, 0.032])
+    const artMat = finish('#FFFFFF', { map: texture, style: 'flat' })
+    artMat.userData.galleryPrint = true
+    mesh(frame, track(new PlaneGeometry(w, h)), artMat, [0, 0, 0.034])
   }
   return root
 }

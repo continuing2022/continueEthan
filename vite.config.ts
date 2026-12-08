@@ -6,8 +6,12 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          three: ['three'],
+        manualChunks(id) {
+          if (id.includes('node_modules/three/examples/')) return 'three-addons'
+          if (id.includes('node_modules/three/')) return 'three'
+          if (id.includes('node_modules/framer-motion')) return 'motion'
+          if (id.includes('node_modules/react') || id.includes('node_modules/scheduler')) return 'react-vendor'
+          return undefined
         },
       },
       onwarn(warning, warn) {

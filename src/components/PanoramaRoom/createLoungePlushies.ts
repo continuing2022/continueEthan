@@ -14,27 +14,19 @@ function fillOval(ctx: CanvasRenderingContext2D, x: number, y: number, rx: numbe
 }
 
 function paintFace(ctx: CanvasRenderingContext2D, sleeping: boolean) {
-  if (!sleeping) {
-    ctx.fillStyle = ink
-    ctx.beginPath()
-    ctx.moveTo(65, 59)
-    ctx.bezierCurveTo(88, 34, 122, 30, 142, 45)
-    ctx.bezierCurveTo(132, 47, 137, 68, 121, 62)
-    ctx.bezierCurveTo(106, 49, 88, 53, 65, 59)
-    ctx.fill()
-  }
   ctx.strokeStyle = ink
   ctx.lineCap = 'round'
-  ctx.lineWidth = 23
-  ctx.beginPath()
-  ctx.moveTo(56, 86)
-  ctx.quadraticCurveTo(78, 53, 111, 77)
-  ctx.moveTo(144, 77)
-  ctx.quadraticCurveTo(173, 53, 202, 88)
-  ctx.stroke()
 
-  for (const x of [83, 173]) {
-    if (sleeping) {
+  if (sleeping) {
+    ctx.lineWidth = 23
+    ctx.beginPath()
+    ctx.moveTo(56, 86)
+    ctx.quadraticCurveTo(78, 53, 111, 77)
+    ctx.moveTo(144, 77)
+    ctx.quadraticCurveTo(173, 53, 202, 88)
+    ctx.stroke()
+
+    for (const x of [83, 173]) {
       fillOval(ctx, x, 141, 18, 10, ink)
       ctx.strokeStyle = peach
       ctx.lineWidth = 16
@@ -50,17 +42,36 @@ function paintFace(ctx: CanvasRenderingContext2D, sleeping: boolean) {
       ctx.moveTo(x - 12, 124)
       ctx.lineTo(x + 10, 126)
       ctx.stroke()
-    } else {
-      ctx.lineWidth = 2.8
-      ctx.beginPath()
-      ctx.moveTo(x - 28, 119)
-      ctx.quadraticCurveTo(x, 76, x + 28, 119)
-      ctx.stroke()
-      fillOval(ctx, x, 131, 21, 23, ink)
-      fillOval(ctx, x, 130, 8, 9, '#FFF6EC')
     }
+    fillOval(ctx, 104, 195, 8, 9, '#AB565D')
+    return
   }
-  fillOval(ctx, sleeping ? 104 : 128, 195, sleeping ? 8 : 7, 9, '#AB565D')
+
+  // Thick, symmetric Shin-chan brows tucked flush along the upper hood rim.
+  ctx.fillStyle = ink
+  for (const side of [-1, 1] as const) {
+    const x = (dx: number) => 128 + side * dx
+    ctx.beginPath()
+    ctx.moveTo(x(101), 48)
+    ctx.bezierCurveTo(x(90), 20, x(60), 2, x(29), 5)
+    ctx.bezierCurveTo(x(16), 7, x(14), 28, x(21), 36)
+    ctx.bezierCurveTo(x(29), 43, x(42), 34, x(56), 31)
+    ctx.bezierCurveTo(x(68), 31, x(79), 38, x(90), 49)
+    ctx.bezierCurveTo(x(94), 52, x(102), 52, x(101), 48)
+    ctx.closePath()
+    ctx.fill()
+  }
+
+  for (const x of [82, 174]) {
+    ctx.lineWidth = 3.5
+    ctx.beginPath()
+    ctx.moveTo(x - 30, 76)
+    ctx.quadraticCurveTo(x, 24, x + 30, 76)
+    ctx.stroke()
+    fillOval(ctx, x, 100, 23, 25, ink)
+    fillOval(ctx, x, 100, 9.5, 10.5, '#FFF6EC')
+  }
+  fillOval(ctx, 128, 194, 8, 10, '#AB565D')
 }
 
 export function createLoungePlushies(parent: Object3D, sofa: Object3D, track: Track, finish: RoomFinish, anisotropy: number) {

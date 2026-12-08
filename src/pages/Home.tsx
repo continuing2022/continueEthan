@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CompanionChat } from '../components/PanoramaRoom/CompanionChat'
 import { CompassDock, TimeLightingControls } from '../components/PanoramaRoom/CompassDock'
@@ -9,11 +9,9 @@ import type { InteractivePropId } from '../components/PanoramaRoom/buildRoomScen
 import {
   loadSavedRoomView,
   saveRoomView,
+  turnDistance,
 } from '../components/PanoramaRoom/panoramaMath'
-import {
-  PanoramaStage,
-  type PanoramaStageHandle,
-} from '../components/PanoramaRoom/PanoramaStage'
+import type { PanoramaStageHandle } from '../components/PanoramaRoom/PanoramaStage'
 import {
   createAmbientRadio,
   playLampSwitch,
@@ -29,7 +27,6 @@ import {
   type LightingMode,
   type TimePeriod,
 } from '../config/roomZones'
-import { sceneAsset } from '../config/scene'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import {
   streamCompanionReply,
@@ -39,27 +36,54 @@ import {
 } from '../services/companionApi'
 import { content } from './content'
 
+const PanoramaStage = lazy(() =>
+  import('../components/PanoramaRoom/PanoramaStage').then((m) => ({ default: m.PanoramaStage })),
+)
+
 const CYCLE_ORDER: readonly TimePeriod[] = ['morning', 'afternoon', 'night']
 const BOY_VIEW = { yaw: -114, pitch: -12 } as const
+const LIGHTING_STORAGE_KEY = 'continue-lighting-mode-v1'
+const TOUCH_HINT_DISMISSED_KEY = 'continue-touch-hint-v1'
+
+function detectWebGL2(): boolean {
+  if (typeof document === 'undefined') return true
+  try {
+    const canvas = document.createElement('canvas')
+    const gl = canvas.getContext('webgl2', { alpha: false })
+    if (!gl) return false
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return true
+  } catch {
+    return false
+  }
+}
+
+function loadSavedLightingMode(): LightingMode {
+  try {
+    const saved = localStorage.getItem(LIGHTING_STORAGE_KEY)
+    if (saved === 'auto' || saved === 'morning' || saved === 'afternoon' || saved === 'night') {
+      return saved
+    }
+  } catch {
+    // Ignore storage errors in private mode
+  }
+  return 'auto'
+}
 
 function createWelcomeMessage(): ChatMessage {
   return {
     id: 'welcome-0',
     role: 'assistant',
     content:
-      '唔…醒啦 👋 欢迎来到 Ethan 的小房间！你可以问我关于他的项目、实习经历、简历联系方式，或者让我直接带你转头看墙上的画框、调灯光、放点轻音乐。',
+      '唔…醒啦 👋 欢迎来到 Ethan 的小房间！你可以点下方快捷话题，或者直接问我他的项目、经历、简历，也能让我带你转头看墙面、调灯光、放轻音乐。',
     createdAt: Date.now(),
-    actionLabels: [
-      { label: '🖼 带我看项目画廊', action: { type: 'turn_to_zone', zone: 'projects' } },
-      { label: '📄 翻阅桌面简历', action: { type: 'open_exhibit', section: 'resume', entryId: 'resume-overview' } },
-      { label: '🌇 午后夕照', action: { type: 'set_lighting', mode: 'afternoon' } },
-    ],
   }
 }
 
 export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
   const navigate = useNavigate()
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const isTouchViewport = useMediaQuery('(hover: none), (pointer: coarse), (max-width: 760px)')
   const stageRef = useRef<PanoramaStageHandle>(null)
 
   const initialAngles = useMemo(() => {
@@ -70,10 +94,10 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
   }, [returnFrom])
 
   const [yaw, setYaw] = useState(initialAngles.yaw)
-  const [lightingMode, setLightingMode] = useState<LightingMode>('afternoon')
+  const [lightingMode, setLightingModeState] = useState<LightingMode>(loadSavedLightingMode)
   const [clockPeriod, setClockPeriod] = useState<TimePeriod>(() => detectTimePeriod())
   const [selection, setSelection] = useState<ExhibitSelection | null>(null)
-  const [webglAvailable, setWebglAvailable] = useState(true)
+  const [webglAvailable, setWebglAvailable] = useState<boolean>(detectWebGL2)
   const [companionLine, setCompanionLine] = useState<string | null>(null)
   const [companionMood, setCompanionMood] = useState<CompanionMood>('sleeping')
   const [chatOpen, setChatOpen] = useState(false)
@@ -82,6 +106,13 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
   const [chatBusy, setChatBusy] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const [radioPlaying, setRadioPlaying] = useState(false)
+  const [touchHintVisible, setTouchHintVisible] = useState(() => {
+    try {
+      return !sessionStorage.getItem(TOUCH_HINT_DISMISSED_KEY)
+    } catch {
+      return true
+    }
+  })
 
   const companionTimer = useRef<number | undefined>(undefined)
   const toastTimer = useRef<number | undefined>(undefined)
@@ -90,6 +121,24 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
   const radioRef = useRef<ReturnType<typeof createAmbientRadio> | null>(null)
 
   const effectivePeriod: TimePeriod = lightingMode === 'auto' ? clockPeriod : lightingMode
+
+  const setLightingMode = useCallback((next: LightingMode) => {
+    setLightingModeState(next)
+    try {
+      localStorage.setItem(LIGHTING_STORAGE_KEY, next)
+    } catch {
+      // Ignore storage errors
+    }
+  }, [])
+
+  const dismissTouchHint = useCallback(() => {
+    setTouchHintVisible(false)
+    try {
+      sessionStorage.setItem(TOUCH_HINT_DISMISSED_KEY, '1')
+    } catch {
+      // Ignore storage errors
+    }
+  }, [])
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -111,7 +160,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
   const showToast = useCallback((msg: string) => {
     setToast(msg)
     window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setToast(null), 2600)
+    toastTimer.current = window.setTimeout(() => setToast(null), 2800)
   }, [])
 
   const setRadioState = useCallback(
@@ -136,7 +185,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
     const next = CYCLE_ORDER[(idx + 1) % CYCLE_ORDER.length]
     setLightingMode(next)
     showToast(`💡 已切换至「${lightingThemes[next].label}」氛围`)
-  }, [effectivePeriod, showToast])
+  }, [effectivePeriod, setLightingMode, showToast])
 
   const focusCompanion = useCallback(() => {
     stageRef.current?.turnTo(BOY_VIEW.yaw, BOY_VIEW.pitch)
@@ -149,41 +198,62 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
       setCompanionLine(null)
       setCompanionMood((prev) => (prev === 'sleeping' ? 'idle' : prev))
       setChatOpen(true)
-      if (turnCamera) focusCompanion()
+      if (turnCamera && webglAvailable) focusCompanion()
     },
-    [focusCompanion],
+    [focusCompanion, webglAvailable],
   )
 
   const handleOpenExhibit = useCallback((sel: ExhibitSelection) => {
     playSoftChime()
     const zone = roomZones.find((z) => z.id === sel.section)
-    if (zone) {
+    if (zone && webglAvailable) {
       stageRef.current?.turnTo(zone.yaw, zone.pitch)
     }
     setSelection(sel)
-  }, [])
+  }, [webglAvailable])
 
   const executeRoomAction = useCallback(
-    (action: CompanionRoomAction) => {
+    (action: CompanionRoomAction, fromChip = false) => {
+      const compact = typeof window !== 'undefined' && window.innerWidth < 960
       if (action.type === 'turn_to_zone') {
         const zone = roomZones.find((z) => z.id === action.zone)
-        if (zone) stageRef.current?.turnTo(zone.yaw, zone.pitch)
+        if (!webglAvailable) {
+          setChatOpen(false)
+          const firstEntry = content[action.zone][0]
+          setSelection({ section: action.zone, entryId: firstEntry?.id })
+          return
+        }
+        if (zone) {
+          stageRef.current?.turnTo(zone.yaw, zone.pitch)
+          if (fromChip || compact) {
+            setChatOpen(false)
+            showToast(`已带你转向「${zone.label}」· 点右下角可继续聊`)
+          }
+        }
       } else if (action.type === 'TurnToCompanion') {
         focusCompanion()
       } else if (action.type === 'open_exhibit') {
+        setChatOpen(false)
         handleOpenExhibit({ section: action.section, entryId: action.entryId })
       } else if (action.type === 'set_lighting') {
         playLampSwitch()
         setLightingMode(action.mode)
+        const periodLabel = action.mode === 'auto' ? '跟随时间' : lightingThemes[action.mode].label
+        if (fromChip && compact) setChatOpen(false)
+        showToast(`💡 已切换至「${periodLabel}」光影`)
       } else if (action.type === 'toggle_radio') {
         setRadioState(action.play)
       } else if (action.type === 'spin_globe') {
-        stageRef.current?.turnTo(-168, -10)
-        playSoftChime()
-        stageRef.current?.spinGlobe()
+        if (webglAvailable) {
+          stageRef.current?.turnTo(-168, -10)
+          playSoftChime()
+          stageRef.current?.spinGlobe()
+          if (fromChip || compact) setChatOpen(false)
+          showToast('🌍 地球仪轻轻转了一圈')
+        }
       }
     },
-    [focusCompanion, handleOpenExhibit, setRadioState],
+    [focusCompanion, handleOpenExhibit, setLightingMode, setRadioState, showToast, webglAvailable],
   )
 
   const handleSendChat = useCallback(
@@ -242,7 +312,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
         // Run any room actions triggered by the reply
         if (result.autoActions) {
           for (const act of result.autoActions) {
-            executeRoomAction(act)
+            executeRoomAction(act, false)
           }
         }
       } catch (err) {
@@ -279,6 +349,18 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
     },
     [chatBusy, effectivePeriod, executeRoomAction, messages, radioPlaying, yaw],
   )
+
+  const handleToggleCurtains = useCallback(() => {
+    const eastZone = roomZones.find((z) => z.id === 'resume')
+    const current = stageRef.current?.getAngles()
+    if (eastZone && current && Math.abs(turnDistance(current.yaw, eastZone.yaw)) > 48) {
+      stageRef.current?.turnTo(eastZone.yaw, eastZone.pitch)
+    }
+    const opened = stageRef.current?.toggleCurtains()
+    if (typeof opened === 'boolean') {
+      showToast(opened ? '🪟 窗帘已拉开' : '🪟 窗帘已合上')
+    }
+  }, [showToast])
 
   const handlePropTrigger = useCallback(
     (id: InteractivePropId) => {
@@ -326,31 +408,39 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
 
   const handleViewChange = useCallback((nextYaw: number) => {
     setYaw(nextYaw)
-  }, [])
+    if (touchHintVisible && Math.abs(turnDistance(initialAngles.yaw, nextYaw)) > 8) {
+      dismissTouchHint()
+    }
+  }, [dismissTouchHint, initialAngles.yaw, touchHintVisible])
 
   const handleNavigateSection = useCallback(
-    (section: CardId) => {
+    (section: CardId, entryId?: string) => {
       const current = stageRef.current?.getAngles()
       if (current) saveRoomView(current.yaw, current.pitch)
-      void navigate('/' + section, { state: { fromHome: true } })
+      const hash = entryId ? `#${encodeURIComponent(entryId)}` : ''
+      void navigate(`/${section}${hash}`, { state: { fromHome: true } })
     },
     [navigate],
   )
 
-  // Keyboard arrow rotation & 1-4 zone shortcuts
+  // Keyboard arrow rotation, Escape chat close, C curtain toggle & 1-4 zone shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (selection) return
       if (e.metaKey || e.ctrlKey || e.altKey) return
-      const target = e.target as HTMLElement | null
-      const tag = target?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return
 
+      // Allow Escape to close chat even while typing in the chat input
       if (e.key === 'Escape' && chatOpen) {
         e.preventDefault()
         setChatOpen(false)
         return
       }
+
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return
+
+      if (!webglAvailable) return
 
       if (e.key === 'ArrowLeft') {
         e.preventDefault()
@@ -367,6 +457,9 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
       } else if (['1', '2', '3', '4'].includes(e.key)) {
         const zone = roomZones[Number(e.key) - 1]
         if (zone) stageRef.current?.turnTo(zone.yaw, zone.pitch)
+      } else if (e.key.toLowerCase() === 'c' && !e.repeat) {
+        e.preventDefault()
+        handleToggleCurtains()
       } else {
         const lifeKey = lifeKeys.find(item => item.key === e.key.toLowerCase())
         if (!lifeKey || e.repeat) return
@@ -376,121 +469,163 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [selection, chatOpen, triggerLife])
+  }, [selection, chatOpen, webglAvailable, handleToggleCurtains, triggerLife])
 
   return (
-    <main className="home-pano" data-period={effectivePeriod}>
-      <header className="pano-topbar">
-        <div className="pano-topbar__brand">
-          <SiteBrand home />
-          <span className="pano-topbar__hint">拖拽 360° 环视房间 · 点击纸卡或和小男孩对话</span>
-        </div>
-
-        <TimeLightingControls
-          mode={lightingMode}
-          effectivePeriod={effectivePeriod}
-          radioPlaying={radioPlaying}
-          onChangeMode={(m) => {
-            playLampSwitch()
-            setLightingMode(m)
-          }}
-          onToggleRadio={handleToggleRadio}
-        />
-      </header>
-
-      {webglAvailable ? (
-        <PanoramaStage
-          stageRef={stageRef}
-          initialYaw={initialAngles.yaw}
-          initialPitch={initialAngles.pitch}
-          period={effectivePeriod}
-          reducedMotion={reduced}
-          companionLine={companionLine}
-          companionMood={companionMood}
-          chatOpen={chatOpen}
-          modalOpen={Boolean(selection)}
-          onViewChange={handleViewChange}
-          onSelectExhibit={handleOpenExhibit}
-          onNavigateSection={handleNavigateSection}
-          onPropTrigger={handlePropTrigger}
-          onOpenChat={() => openCompanionChat(true)}
-          onWebGLStatus={setWebglAvailable}
-        />
-      ) : (
-        <section className="pano-fallback" aria-label="房间内容导览（静态兼容视图）">
-          <img className="pano-fallback__bg" src={sceneAsset('room.webp')} alt="" />
-          <div className="pano-fallback__grid">
-            {cardList.map((card) => (
-              <div key={card.id} className="pano-fallback__card">
-                <h2>{card.title}</h2>
-                <p>{card.caption}</p>
-                <ul>
-                  {content[card.id].map((item) => (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        onClick={() => setSelection({ section: card.id, entryId: item.id })}
-                      >
-                        {item.title}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <Link to={`/${card.id}`}>进入 {card.title} 页 →</Link>
-              </div>
-            ))}
+    <main className="home-pano" data-period={webglAvailable ? effectivePeriod : 'afternoon'}>
+      <div className="home-pano__shell" inert={Boolean(selection)}>
+        <header className="pano-topbar">
+          <div className="pano-topbar__brand">
+            <SiteBrand home />
+            <span className="pano-topbar__hint">
+              {webglAvailable
+                ? '拖拽 360° 环视房间 · 点击纸卡或和小男孩对话'
+                : '静态导览模式 · 浏览内容或与小男孩对话'}
+            </span>
           </div>
-        </section>
-      )}
 
-      {toast && (
-        <div className="pano-toast" role="status" aria-live="polite">
-          {toast}
-        </div>
-      )}
+          <TimeLightingControls
+            mode={lightingMode}
+            effectivePeriod={effectivePeriod}
+            radioPlaying={radioPlaying}
+            showLighting={webglAvailable}
+            onChangeMode={(m) => {
+              playLampSwitch()
+              setLightingMode(m)
+            }}
+            onToggleRadio={handleToggleRadio}
+          />
+        </header>
 
-      <CompanionChat
-        open={chatOpen}
-        mood={companionMood}
-        messages={messages}
-        streamingText={streamingText}
-        busy={chatBusy}
-        onSend={(t) => {
-          void handleSendChat(t)
-        }}
-        onCancelStream={() => streamAbortRef.current?.abort()}
-        onRunAction={executeRoomAction}
-        onFocusBoy={focusCompanion}
-        onClear={() => {
-          streamAbortRef.current?.abort()
-          setChatBusy(false)
-          setStreamingText(null)
-          setMessages([createWelcomeMessage()])
-        }}
-        onClose={() => setChatOpen(false)}
-      />
+        {webglAvailable ? (
+          <Suspense
+            fallback={
+              <div className="pano-stage-loading" role="status" aria-live="polite">
+                <span>正在点亮 3D 小房间…</span>
+              </div>
+            }
+          >
+            <PanoramaStage
+              stageRef={stageRef}
+              initialYaw={initialAngles.yaw}
+              initialPitch={initialAngles.pitch}
+              period={effectivePeriod}
+              reducedMotion={reduced}
+              companionLine={companionLine}
+              companionMood={companionMood}
+              chatOpen={chatOpen}
+              modalOpen={Boolean(selection)}
+              onViewChange={handleViewChange}
+              onSelectExhibit={handleOpenExhibit}
+              onNavigateSection={handleNavigateSection}
+              onPropTrigger={handlePropTrigger}
+              onToggleCurtains={handleToggleCurtains}
+              onOpenChat={() => openCompanionChat(true)}
+              onWebGLStatus={setWebglAvailable}
+            />
+          </Suspense>
+        ) : (
+          <section className="pano-fallback" aria-label="房间内容导览（静态兼容视图）">
+            <div className="pano-fallback__backdrop" aria-hidden="true" />
+            <div className="pano-fallback__banner" role="note">
+              <div>
+                <strong>静态兼容模式</strong>
+                <p>当前环境未启用 WebGL2，已为你切换为与房间同色系的轻量卡片导览。</p>
+              </div>
+              <button
+                type="button"
+                className="pano-fallback__chat-cta"
+                onClick={() => openCompanionChat(false)}
+              >
+                <span className="compass-chat-btn__dot" data-awake={companionMood !== 'sleeping' || undefined} />
+                <span>{chatOpen ? '收起小男孩对话' : '和小男孩聊聊'}</span>
+              </button>
+            </div>
+            <div className="pano-fallback__grid">
+              {cardList.map((card) => (
+                <div key={card.id} className="pano-fallback__card">
+                  <h2>{card.title}</h2>
+                  <p>{card.caption}</p>
+                  <ul>
+                    {content[card.id].map((item) => (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() => setSelection({ section: card.id, entryId: item.id })}
+                        >
+                          {item.title}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <Link to={`/${card.id}`}>进入 {card.title} 页 →</Link>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
-      {webglAvailable && (
-        <LifePropKeys
-          disabled={Boolean(selection)}
-          onTrigger={id => triggerLife(id, true)}
-        />
-      )}
+        {webglAvailable && isTouchViewport && touchHintVisible && !chatOpen && (
+          <button
+            type="button"
+            className="pano-touch-hint"
+            onClick={dismissTouchHint}
+            aria-label="左右拖动可 360 度环视房间，点击关闭提示"
+          >
+            <span>👆 左右拖动环视 360° 房间</span>
+            <span className="pano-touch-hint__close" aria-hidden="true">✕</span>
+          </button>
+        )}
 
-      {webglAvailable && (
-        <CompassDock
-          yaw={yaw}
-          chatOpen={chatOpen}
-          companionAwake={companionMood !== 'sleeping'}
-          onSelectZone={(_id, targetYaw, targetPitch) => {
-            stageRef.current?.turnTo(targetYaw, targetPitch)
+        {toast && (
+          <div className="pano-toast" role="status" aria-live="polite">
+            {toast}
+          </div>
+        )}
+
+        <CompanionChat
+          open={chatOpen}
+          mood={companionMood}
+          messages={messages}
+          streamingText={streamingText}
+          busy={chatBusy}
+          onSend={(t) => {
+            void handleSendChat(t)
           }}
-          onToggleChat={() => {
-            if (chatOpen) setChatOpen(false)
-            else openCompanionChat(true)
+          onCancelStream={() => streamAbortRef.current?.abort()}
+          onRunAction={(act) => executeRoomAction(act, true)}
+          onFocusBoy={focusCompanion}
+          onClear={() => {
+            streamAbortRef.current?.abort()
+            setChatBusy(false)
+            setStreamingText(null)
+            setMessages([createWelcomeMessage()])
           }}
+          onClose={() => setChatOpen(false)}
         />
-      )}
+
+        {webglAvailable && (
+          <LifePropKeys
+            disabled={Boolean(selection)}
+            onTrigger={id => triggerLife(id, true)}
+          />
+        )}
+
+        {webglAvailable && (
+          <CompassDock
+            yaw={yaw}
+            chatOpen={chatOpen}
+            companionAwake={companionMood !== 'sleeping'}
+            onSelectZone={(_id, targetYaw, targetPitch) => {
+              stageRef.current?.turnTo(targetYaw, targetPitch)
+            }}
+            onToggleChat={() => {
+              if (chatOpen) setChatOpen(false)
+              else openCompanionChat(true)
+            }}
+          />
+        )}
+      </div>
 
       <ExhibitModal
         selection={selection}

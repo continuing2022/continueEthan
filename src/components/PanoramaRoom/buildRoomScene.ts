@@ -1,7 +1,7 @@
 import {
-  AmbientLight, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide,
-  Group, HemisphereLight, InstancedMesh, Mesh, MeshToonMaterial, Object3D, PlaneGeometry,
-  PointLight, Scene, SRGBColorSpace, Texture,
+  AdditiveBlending, AmbientLight, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide,
+  Group, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshToonMaterial, Object3D, PlaneGeometry,
+  PointLight, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Texture,
 } from 'three'
 import { configureShadow, shadowFurniture } from './roomShadows'
 import { createFurniture } from './createFurniture'
@@ -60,7 +60,11 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     return item
   }
 
-  const toon = createRoomToon(track)
+  const { width: W, height: H, depth: D } = ROOM_SIZE
+  const halfW = W / 2
+  const halfD = D / 2
+  const windowRect = { x: halfW, zMin: -1.55, zMax: 1.25, yMin: 1.18, yMax: 2.78 }
+  const toon = createRoomToon(track, windowRect)
   const { finish } = toon
   const { rounded } = roomModel(track, finish)
 
@@ -72,14 +76,16 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
       if (!(node instanceof Mesh) || !(node.material instanceof MeshToonMaterial)) return
       if (node.material.transparent && !node.userData.hitTest) return
       const original = node.material
-      let material = materials.get(original)
-      if (!material) {
-        material = cloneToonFinish(original, track)
-        material.emissive.set(roomPalette.highlight)
-        material.emissiveIntensity = 0
-        materials.set(original, material)
+      if (!original.userData.lampEmissive) {
+        let material = materials.get(original)
+        if (!material) {
+          material = cloneToonFinish(original, track)
+          material.emissive.set(roomPalette.highlight)
+          material.emissiveIntensity = 0
+          materials.set(original, material)
+        }
+        node.material = material
       }
-      node.material = material
       node.userData.interactiveId = id
       node.userData.interactiveLabel = label
     })
@@ -93,12 +99,9 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     if (id) for (const material of hoverMaterials.get(id)!.values()) material.emissiveIntensity = 0.22
   }
 
-  const { width: W, height: H, depth: D } = ROOM_SIZE
-  const halfW = W / 2
-  const halfD = D / 2
-  const wallMat = finish(roomPalette.wall)
+  const wallMat = finish(roomPalette.wall, { style: 'wall' })
   const floorMat = finish(roomPalette.floor, { style: 'floor' })
-  const baseboardMat = finish(roomPalette.baseboard)
+  const baseboardMat = finish(roomPalette.baseboard, { style: 'wall' })
   const woodMat = finish(roomPalette.wood)
 
   const floor = new Mesh(track(new PlaneGeometry(W, D)), floorMat)
@@ -119,7 +122,6 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     surface.position.set(x, y, z)
     surface.receiveShadow = true
     scene.add(surface)
-    return surface
   }
 
   wall(W, H, 0, H / 2, -halfD, 0)
@@ -141,25 +143,18 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   baseboard(-halfW, 0, Math.PI / 2)
   baseboard(halfW, 0, -Math.PI / 2)
 
-  // The east wall casts the window opening into the directional shadow map.
-  const winZMin = -1.55
-  const winZMax = 1.25
-  const winYMin = 1.18
-  const winYMax = 2.78
+  const { zMin: winZMin, zMax: winZMax, yMin: winYMin, yMax: winYMax } = windowRect
   const winW = winZMax - winZMin
   const winH = winYMax - winYMin
   const winZ = (winZMin + winZMax) / 2
   const winY = (winYMin + winYMax) / 2
-  const windowRect = { x: halfW, zMin: winZMin, zMax: winZMax, yMin: winYMin, yMax: winYMax }
   for (const [width, height, y, z] of [
     [D, winYMin, winYMin / 2, 0],
     [D, H - winYMax, (H + winYMax) / 2, 0],
     [winZMin + halfD, winH, winY, (winZMin - halfD) / 2],
     [halfD - winZMax, winH, winY, (winZMax + halfD) / 2],
   ]) {
-    const jamb = wall(width, height, halfW, y, z, -Math.PI / 2)
-    jamb.castShadow = true
-    jamb.receiveShadow = false
+    wall(width, height, halfW, y, z, -Math.PI / 2)
   }
 
   const skyTextures: Record<TimePeriod, Texture> = {
@@ -204,12 +199,56 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   shadowFurniture(desk.root)
   scene.add(furniture.root, desk.root, createSofaGallery(track, finish, maxAnisotropy))
 
+  // Soft floor contact shadows grounding major furniture & door threshold
+  const shadowCanvas = document.createElement('canvas')
+  shadowCanvas.width = 128
+  shadowCanvas.height = 128
+  const sctx = shadowCanvas.getContext('2d')!
+  const sgrad = sctx.createRadialGradient(64, 64, 10, 64, 64, 62)
+  sgrad.addColorStop(0, 'rgba(34, 24, 42, 0.72)')
+  sgrad.addColorStop(0.58, 'rgba(34, 24, 42, 0.36)')
+  sgrad.addColorStop(1, 'rgba(34, 24, 42, 0)')
+  sctx.fillStyle = sgrad
+  sctx.fillRect(0, 0, 128, 128)
+  const contactTex = track(new CanvasTexture(shadowCanvas))
+  contactTex.colorSpace = SRGBColorSpace
+
+  const contactGeo = track(new PlaneGeometry(1, 1))
+  function addContactShadow(x: number, y: number, z: number, w: number, d: number, rotY = 0, opacity = 0.24) {
+    const mat = track(new MeshBasicMaterial({
+      map: contactTex,
+      transparent: true,
+      opacity,
+      depthWrite: false,
+    }))
+    const plane = new Mesh(contactGeo, mat)
+    plane.rotation.order = 'YXZ'
+    plane.rotation.x = -Math.PI / 2
+    plane.rotation.y = rotY
+    plane.position.set(x, y, z)
+    plane.scale.set(w, d, 1)
+    plane.renderOrder = 1
+    plane.userData.noOutline = true
+    scene.add(plane)
+  }
+  addContactShadow(0, 0.013, -3.13, 2.86, 1.18, 0, 0.32)         // Sofa
+  addContactShadow(-0.36, 0.014, -2.12, 1.32, 0.86, -0.08, 0.24) // Coffee table
+  addContactShadow(0, 0.004, 3.32, 2.74, 0.78, 0, 0.30)          // Credenza
+  addContactShadow(2.80, 0.004, 2.60, 2.04, 2.34, 0, 0.32)       // Bed
+  addContactShadow(1.59, 0.004, 3.53, 0.64, 0.56, 0, 0.26)       // Nightstand
+  addContactShadow(3.15, 0.004, -0.15, 1.14, 2.52, 0, 0.28)      // Study desk
+  addContactShadow(2.06, 0.004, -0.52, 0.68, 0.68, 1.18, 0.24)   // Desk chair
+  addContactShadow(3.23, 0.004, -1.42, 0.52, 0.36, 0.06, 0.24)   // PC tower
+  addContactShadow(readingSeat[0], 0.020, readingSeat[2], 1.32, 1.24, 0, 0.24) // Reading cushion
+  addContactShadow(-3.22, 0.020, 0.93, 0.54, 0.54, 0, 0.26)      // Floor lamp base
+  addContactShadow(3.08, 0.004, -3.72, 1.02, 0.22, 0, 0.22)      // Door threshold
+
   const life = mountLifeProps(track, finish, reducedMotion)
   scene.add(life.root)
   tagInteractive(furniture.floorLamp.lamp, 'lamp', '阅读灯 · 切换房间光影')
   tagInteractive(furniture.cat, 'cat-lamp', '猫咪 · 切换房间光影')
   tagInteractive(furniture.globe, 'globe', '转动地球仪')
-  tagInteractive(life.door, 'door', '出门逛逛')
+  tagInteractive(life.door, 'door', '开门联系')
   tagInteractive(life.skate, 'skate', '滑一下')
 
   scene.add(createExperienceProjector(track, finish))
@@ -329,26 +368,92 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   sun.position.set(...theme.sunPosition)
   sun.target.position.set(...theme.sunTarget)
   configureShadow(sun, shadowSize, -0.00042, 0.011)
+  sun.shadow.radius = 2.4 * shadowSize / 1024
   Object.assign(sun.shadow.camera, { left: -5.6, right: 5.6, top: 5.0, bottom: -5.0, near: 0.1, far: 15 })
   sun.shadow.camera.updateProjectionMatrix()
 
-  const decor = createShinkaiDecor(track, finish, windowRect, sun.position, sun.target.position)
+  const decor = createShinkaiDecor(track, finish, windowRect)
   const curtains = createWindowCurtains(track, finish, windowRect, maxAnisotropy)
+  toon.curtainX.value = curtains.planeX
+  toon.curtainOpening.value = curtains.lightOpening
   scene.add(decor.root, curtains.root)
 
-  const companionLight = track(new PointLight('#FFE2B8', 0.55, 2.4, 2))
+  const companionLight = track(new PointLight('#FFE2B8', 0.45, 2.4, 2))
   companionLight.position.set(readingSeat[0] + 0.30, 1.78, readingSeat[2])
-  scene.add(ambient, hemisphere, sun, sun.target, companionLight)
+  const windowBounce = track(new PointLight(theme.windowBounceColor, theme.windowBounceIntensity, 12.5, 1.25))
+  windowBounce.position.set(2.35, 1.92, -0.15)
+  const sofaFillLight = track(new PointLight('#FFC27A', 0, 5.4, 1.5))
+  sofaFillLight.position.set(-1.35, 1.78, -3.22)
+  scene.add(ambient, hemisphere, sun, sun.target, companionLight, windowBounce, sofaFillLight)
+
+  // Soft additive warm glow sprites around the 4 room lamps for believable evening light sources
+  const haloCanvas = document.createElement('canvas')
+  haloCanvas.width = 128
+  haloCanvas.height = 128
+  const hctx = haloCanvas.getContext('2d')!
+  const hgrad = hctx.createRadialGradient(64, 64, 4, 64, 64, 62)
+  hgrad.addColorStop(0, 'rgba(255, 238, 194, 0.95)')
+  hgrad.addColorStop(0.32, 'rgba(255, 198, 118, 0.48)')
+  hgrad.addColorStop(0.7, 'rgba(255, 168, 86, 0.14)')
+  hgrad.addColorStop(1, 'rgba(255, 150, 70, 0)')
+  hctx.fillStyle = hgrad
+  hctx.fillRect(0, 0, 128, 128)
+  const haloTex = track(new CanvasTexture(haloCanvas))
+  haloTex.colorSpace = SRGBColorSpace
+
+  function addLampHalo(pos: [number, number, number], size: number) {
+    const mat = track(new SpriteMaterial({
+      map: haloTex,
+      color: '#FFD79A',
+      transparent: true,
+      opacity: 0,
+      blending: AdditiveBlending,
+      depthWrite: false,
+    }))
+    const sprite = new Sprite(mat)
+    sprite.position.set(...pos)
+    sprite.scale.set(size, size, 1)
+    sprite.renderOrder = 6
+    scene.add(sprite)
+    return mat
+  }
+
+  const floorLampHalo = addLampHalo([-3.22, 1.46, 0.93], 0.95)
+  const sofaLampHalo = addLampHalo([-1.65, 1.72, -3.52], 0.68)
+  const bedsideHalo = addLampHalo([1.62, 0.62, 3.55], 0.62)
+  const deskLampHalo = addLampHalo([3.26, 1.12, 0.66], 0.56)
+
+  // Track daytime-boost emissive fabrics (bedding, rug, plushies) & gallery art prints so night feels genuinely dark
+  const dayEmissiveMats: Array<{ mat: MeshToonMaterial; base: number }> = []
+  const galleryPrintMats: MeshToonMaterial[] = []
+  const seenMats = new Set<MeshToonMaterial>()
+  scene.traverse(node => {
+    if (!(node instanceof Mesh) || !(node.material instanceof MeshToonMaterial)) return
+    const mat = node.material
+    if (seenMats.has(mat)) return
+    seenMats.add(mat)
+    if (mat.userData.galleryPrint) {
+      galleryPrintMats.push(mat)
+    } else if (!mat.userData.lampEmissive && mat.emissiveIntensity > 0) {
+      dayEmissiveMats.push({ mat, base: mat.emissiveIntensity })
+    }
+  })
 
   let transitionRemaining = 0
-  let currentRayOpacity = theme.rayOpacity
   const tint = new Color()
   const targetVec = sun.position.clone()
   const portraitDay = new Color('#FFFFFF')
   const portraitDusk = new Color('#FFE8CE')
-  const portraitNight = new Color('#A69285')
+  const portraitNight = new Color('#B8A496')
+  const galleryDay = new Color('#FFFFFF')
+  const galleryNight = new Color('#9B92A6')
+  const orbDay = new Color('#F2E5C8')
+  const orbNight = new Color('#FFF4C4')
+  const bulbDay = new Color('#D8C8A6')
+  const bulbNight = new Color('#FFE9B0')
   const blend = (from: number, to: number, fraction: number) => from + (to - from) * fraction
   function applyTheme(step: number) {
+    const isNight = theme.id === 'night'
     ambient.color.lerp(tint.set(theme.ambientColor), step)
     ambient.intensity = blend(ambient.intensity, theme.ambientIntensity, step)
     hemisphere.color.lerp(tint.set(theme.skyColor), step)
@@ -356,6 +461,8 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     hemisphere.intensity = blend(hemisphere.intensity, theme.fillIntensity, step)
     sun.color.lerp(tint.set(theme.sunColor), step)
     sun.intensity = blend(sun.intensity, theme.sunIntensity, step)
+    windowBounce.color.lerp(tint.set(theme.windowBounceColor), step)
+    windowBounce.intensity = blend(windowBounce.intensity, theme.windowBounceIntensity, step)
 
     targetVec.set(...theme.sunPosition)
     const posMoved = sun.position.distanceToSquared(targetVec) > 1e-5
@@ -367,28 +474,68 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
       sun.updateMatrixWorld()
       sun.target.updateMatrixWorld()
       sun.shadow.needsUpdate = true
-      decor.setSunDirection(sun.position, sun.target.position)
+      const sunX = sun.position.x - sun.target.position.x
+      toon.sunSlope.value.set(
+        (sun.position.y - sun.target.position.y) / sunX,
+        (sun.position.z - sun.target.position.z) / sunX,
+      )
     }
 
     toon.daylight.value = Math.min(1, sun.intensity / 1.42)
     toon.shadeColor.lerp(tint.set(theme.toonShadeColor), step)
     toon.lightColor.lerp(tint.set(theme.toonLightColor), step)
+
+    // Scale self-lit textile emissive down at night so bed, rug, and plushies respond to warm room lamps
+    const dayEmissiveScale = 0.08 + 0.92 * toon.daylight.value
+    for (const entry of dayEmissiveMats) {
+      entry.mat.emissiveIntensity = entry.base * dayEmissiveScale
+    }
+    for (const mat of galleryPrintMats) {
+      mat.color.copy(galleryNight).lerp(galleryDay, toon.daylight.value)
+    }
+
     const dayPortrait = theme.id === 'afternoon' ? portraitDusk : portraitDay
     companionMesh.material.color.copy(portraitNight).lerp(dayPortrait, toon.daylight.value)
+    companionLight.intensity = blend(companionLight.intensity, isNight ? 0.95 : 0.35, step)
     desk.cupGlint.visible = sun.intensity > 0.45
+
     const readingLight = furniture.floorLamp.light
     readingLight.intensity = blend(readingLight.intensity, theme.readingIntensity, step)
+    furniture.floorLamp.shadeMat.emissiveIntensity = blend(
+      furniture.floorLamp.shadeMat.emissiveIntensity,
+      isNight ? 0.56 : theme.id === 'afternoon' ? 0.14 : 0.02,
+      step,
+    )
+
     desk.deskLampLight.intensity = blend(desk.deskLampLight.intensity, theme.accentLampIntensity, step)
-    const { bedsideLight, sofaLamp } = furniture
-    bedsideLight.intensity = blend(bedsideLight.intensity, theme.accentLampIntensity * 0.7, step)
-    sofaLamp.light.intensity = blend(sofaLamp.light.intensity, theme.id === 'night' ? 5.5 : 0, step)
-    sofaLamp.shade.emissiveIntensity = sofaLamp.light.intensity * 0.09
+    desk.deskLampShadeMat.emissiveIntensity = blend(
+      desk.deskLampShadeMat.emissiveIntensity,
+      isNight ? 0.38 : theme.id === 'afternoon' ? 0.1 : 0,
+      step,
+    )
+    desk.deskLampBulbMat.color.lerp(isNight ? bulbNight : bulbDay, step)
+
+    const { bedsideLamp, sofaLamp } = furniture
+    bedsideLamp.light.intensity = blend(bedsideLamp.light.intensity, theme.accentLampIntensity * 0.95, step)
+    bedsideLamp.orbMat.color.lerp(isNight ? orbNight : orbDay, step)
+
+    sofaLamp.light.intensity = blend(sofaLamp.light.intensity, isNight ? 6.4 : theme.id === 'afternoon' ? 1.1 : 0, step)
+    sofaLamp.shade.emissiveIntensity = blend(
+      sofaLamp.shade.emissiveIntensity,
+      isNight ? 0.62 : theme.id === 'afternoon' ? 0.16 : 0,
+      step,
+    )
+    sofaFillLight.intensity = blend(sofaFillLight.intensity, isNight ? 2.4 : 0, step)
+
+    const targetHalo = isNight ? 1 : theme.id === 'afternoon' ? 0.24 : 0
+    floorLampHalo.opacity = blend(floorLampHalo.opacity, 0.52 * targetHalo, step)
+    sofaLampHalo.opacity = blend(sofaLampHalo.opacity, 0.48 * targetHalo, step)
+    bedsideHalo.opacity = blend(bedsideHalo.opacity, 0.56 * targetHalo, step)
+    deskLampHalo.opacity = blend(deskLampHalo.opacity, 0.44 * targetHalo, step)
+
     dustMat.color.lerp(tint.set(theme.dustColor), step)
     dustMat.opacity = blend(dustMat.opacity, theme.dustOpacity, step)
-    decor.rayMat.color.lerp(tint.set(theme.rayColor), step)
-    curtains.material.color.lerp(tint.set(theme.id === 'night' ? '#9FA2B9' : '#FFF8EF'), step)
-    currentRayOpacity = blend(currentRayOpacity, theme.rayOpacity, step)
-    decor.setDaylight(toon.daylight.value, currentRayOpacity)
+    curtains.material.color.lerp(tint.set(isNight ? '#737B9E' : '#FFF8EF'), step)
   }
 
   function setTimePeriod(period: TimePeriod) {

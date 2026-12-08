@@ -1,6 +1,6 @@
 import {
   ACESFilmicToneMapping,
-  BasicShadowMap,
+  PCFShadowMap,
   PerspectiveCamera,
   Plane,
   Raycaster,
@@ -58,6 +58,7 @@ export interface PanoramaStageHandle {
   nudgeCompanion: () => void
   setCompanionMood: (mood: CompanionMood) => void
   toggleDoor: () => boolean
+  toggleCurtains: () => boolean
   rollSkate: () => boolean
   getAngles: () => { yaw: number; pitch: number }
 }
@@ -74,8 +75,8 @@ const SLOT_DEFS: readonly SlotDef[] = [
   { key: 'project-1', pos: [0, 1.56, -3.765], rot: [0, 0, 0], scale: 0.002 },
   { key: 'project-2', pos: [1.08, 1.56, -3.765], rot: [0, 0, 0], scale: 0.002 },
   { key: 'experience', pos: experienceProjection.center, rot: [0, Math.PI, 0], scale: experienceProjection.scale },
-  { key: 'notes', pos: [-3.755, 1.88, -0.64], rot: [0, Math.PI / 2, 0], scale: 0.0029 },
-  { key: 'companion-bubble', pos: [readingSeat[0] + 0.10, 1.36, readingSeat[2] - 0.045], rot: [0, 1.99, 0], scale: 0.00235 },
+  { key: 'notes', pos: [-3.755, 1.90, -0.64], rot: [0, Math.PI / 2, 0], scale: 0.00315 },
+  { key: 'companion-bubble', pos: [readingSeat[0] + 0.04, 1.38, readingSeat[2] + 0.18], rot: [0, 1.99, 0], scale: 0.0024 },
 ]
 
 export function PanoramaStage({
@@ -92,6 +93,7 @@ export function PanoramaStage({
   onSelectExhibit,
   onNavigateSection,
   onPropTrigger,
+  onToggleCurtains,
   onOpenChat,
   onWebGLStatus,
 }: {
@@ -106,8 +108,9 @@ export function PanoramaStage({
   stageRef?: Ref<PanoramaStageHandle>
   onViewChange: (yaw: number, pitch: number) => void
   onSelectExhibit: (sel: ExhibitSelection) => void
-  onNavigateSection: (section: CardId) => void
+  onNavigateSection: (section: CardId, entryId?: string) => void
   onPropTrigger: (id: InteractivePropId) => void
+  onToggleCurtains: () => void
   onOpenChat: () => void
   onWebGLStatus: (available: boolean) => void
 }) {
@@ -165,6 +168,7 @@ export function PanoramaStage({
   })
 
   const wakeLoopRef = useRef<() => void>(() => {})
+  const renderNowRef = useRef<(forceProjection?: boolean, forceNotify?: boolean) => void>(() => {})
 
   useImperativeHandle(stageRef, () => ({
     turnTo(yaw: number, pitch = 0) {
@@ -176,6 +180,7 @@ export function PanoramaStage({
         st.springActive = false
         st.velYaw = 0
         st.velPitch = 0
+        renderNowRef.current(true, true)
       } else {
         st.targetYaw = st.yaw + delta
         st.targetPitch = clampPitch(pitch)
@@ -191,6 +196,7 @@ export function PanoramaStage({
         st.yaw = signedAngle(st.yaw + dYaw)
         st.pitch = clampPitch(st.pitch + dPitch)
         st.springActive = false
+        renderNowRef.current(true, true)
       } else {
         const baseYaw = st.springActive ? st.targetYaw : st.yaw
         const basePitch = st.springActive ? st.targetPitch : st.pitch
@@ -217,6 +223,11 @@ export function PanoramaStage({
       wakeLoopRef.current()
       return opening
     },
+    toggleCurtains: () => {
+      const opened = builtRef.current?.curtains.toggle() ?? false
+      wakeLoopRef.current()
+      return opened
+    },
     rollSkate: () => {
       const started = builtRef.current?.rollSkate() ?? false
       wakeLoopRef.current()
@@ -241,8 +252,9 @@ export function PanoramaStage({
     if (modalOpen) {
       setHoveredProp(null)
       builtRef.current?.setHover(null)
-      wakeLoopRef.current()
     }
+    renderNowRef.current(true, false)
+    wakeLoopRef.current()
   }, [modalOpen])
 
   useEffect(() => {
@@ -269,7 +281,7 @@ export function PanoramaStage({
     const displayPixelRatio = () => Math.min(window.devicePixelRatio || 1, compactDisplay ? 1.5 : 2)
     renderer.setPixelRatio(displayPixelRatio())
     renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = BasicShadowMap
+    renderer.shadowMap.type = PCFShadowMap
     renderer.outputColorSpace = SRGBColorSpace
     renderer.toneMapping = ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.02
@@ -313,6 +325,7 @@ export function PanoramaStage({
 
     const camForward = new Vector3()
     const toSlot = new Vector3()
+    const slotNdc = new Vector3()
     let lastNotifiedYaw = Number.NaN
     let lastNotifiedPitch = Number.NaN
     let saveTimer: number | undefined
@@ -321,13 +334,13 @@ export function PanoramaStage({
     let lastCameraPitch = NaN
     let lastCameraX = NaN
     let lastCameraY = NaN
-    function renderCurrentFrame(forceProjection = false) {
+    function renderCurrentFrame(forceProjection = false, forceNotify = false) {
       const st = motionState.current
       const effYaw = st.yaw + (reducedMotion ? 0 : st.parallaxX * 1.35)
       const effPitch = clampPitch(st.pitch + (reducedMotion ? 0 : st.parallaxY * 0.85))
       const cameraX = reducedMotion ? 0 : st.parallaxX * 0.045
       const cameraY = ROOM_SIZE.eyeY + (reducedMotion ? 0 : st.parallaxY * 0.03)
-      if (!forceProjection && effYaw === lastCameraYaw && effPitch === lastCameraPitch &&
+      if (!forceProjection && !forceNotify && effYaw === lastCameraYaw && effPitch === lastCameraPitch &&
         cameraX === lastCameraX && cameraY === lastCameraY) {
         renderer.render(built.scene, camera)
         return
@@ -355,7 +368,7 @@ export function PanoramaStage({
       camera.position.set(cameraX, cameraY, 0)
       camera.updateMatrixWorld()
 
-      // Cull CSS3D slots behind the camera so backface artifacts never appear
+      // Cull CSS3D slots behind the camera and mark off-screen slots inert so Tab never jumps off-screen
       camForward.set(
         Math.sin(yawRad) * Math.cos(pitchRad),
         Math.sin(pitchRad),
@@ -363,9 +376,18 @@ export function PanoramaStage({
       )
       for (const s of slots) {
         toSlot.subVectors(s.obj.position, camera.position).normalize()
-        const inFront = toSlot.dot(camForward) > 0.14
-        s.obj.visible = inFront
-        s.el.style.visibility = inFront ? 'visible' : 'hidden'
+        const dot = toSlot.dot(camForward)
+        slotNdc.copy(s.obj.position).project(camera)
+        const inViewFrustum = dot > 0.18 && Math.abs(slotNdc.x) < 1.65 && Math.abs(slotNdc.y) < 1.65
+        const isOnScreen =
+          !callbacksRef.current.modalOpen &&
+          dot > 0.34 &&
+          Math.abs(slotNdc.x) <= 1.06 &&
+          Math.abs(slotNdc.y) <= 1.06
+        s.obj.visible = inViewFrustum
+        s.el.style.visibility = inViewFrustum ? 'visible' : 'hidden'
+        s.el.inert = !isOnScreen
+        s.el.setAttribute('aria-hidden', String(!isOnScreen))
       }
 
       renderer.render(built.scene, camera)
@@ -373,9 +395,10 @@ export function PanoramaStage({
 
       const wrappedYaw = signedAngle(st.yaw)
       if (
-        Math.abs(turnDistance(lastNotifiedYaw || 0, wrappedYaw)) >= 0.35 ||
-        Math.abs((lastNotifiedPitch || 0) - st.pitch) >= 0.25 ||
-        Number.isNaN(lastNotifiedYaw)
+        forceNotify ||
+        Number.isNaN(lastNotifiedYaw) ||
+        Math.abs(turnDistance(lastNotifiedYaw, wrappedYaw)) >= 0.2 ||
+        Math.abs(lastNotifiedPitch - st.pitch) >= 0.2
       ) {
         lastNotifiedYaw = wrappedYaw
         lastNotifiedPitch = st.pitch
@@ -384,6 +407,7 @@ export function PanoramaStage({
         saveTimer = window.setTimeout(() => saveRoomView(wrappedYaw, st.pitch), 180)
       }
     }
+    renderNowRef.current = renderCurrentFrame
 
     function resize() {
       if (!root) return
@@ -421,6 +445,7 @@ export function PanoramaStage({
       lastTime = now
       const st = motionState.current
       let moving = st.dragging
+      let snapped = false
 
       if (st.springActive && !st.dragging) {
         if (propHovered) clearHover()
@@ -429,10 +454,11 @@ export function PanoramaStage({
         const ease = 1 - Math.exp(-7.2 * dt)
         st.yaw += diffYaw * ease
         st.pitch = clampPitch(st.pitch + diffPitch * ease)
-        if (Math.abs(diffYaw) < 0.04 && Math.abs(diffPitch) < 0.03) {
+        if (Math.abs(diffYaw) < 0.12 && Math.abs(diffPitch) < 0.08) {
           st.yaw = signedAngle(st.targetYaw)
           st.pitch = clampPitch(st.targetPitch)
           st.springActive = false
+          snapped = true
         } else {
           moving = true
         }
@@ -465,7 +491,7 @@ export function PanoramaStage({
       const sceneAnimating = built.tick(dt, elapsed)
       if (built.consumingMotion()) moving = true
       ambientOnly = !moving && !reducedMotion
-      renderCurrentFrame()
+      renderCurrentFrame(snapped, snapped)
 
       if (moving || sceneAnimating) {
         rafId = window.requestAnimationFrame(stepFrame)
@@ -687,6 +713,7 @@ export function PanoramaStage({
       observer.disconnect()
       document.removeEventListener('visibilitychange', onVisibilityChange)
       wakeLoopRef.current = () => {}
+      renderNowRef.current = () => {}
       builtRef.current = null
       root.removeEventListener('pointerdown', onPointerDown)
       root.removeEventListener('pointerleave', clearHover)
@@ -721,12 +748,10 @@ export function PanoramaStage({
         type="button"
         className="pano-curtain-key"
         tabIndex={modalOpen ? -1 : 0}
-        onClick={() => {
-          builtRef.current?.curtains.toggle()
-          wakeLoopRef.current()
-        }}
+        aria-keyshortcuts="C"
+        onClick={onToggleCurtains}
       >
-        打开或合上窗帘
+        🪟 拉开或合上窗帘 (C)
       </button>
 
       {hoveredProp && !isDragging && (

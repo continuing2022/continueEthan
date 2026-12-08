@@ -48,11 +48,11 @@ export interface QuickPrompt {
 }
 
 export const QUICK_PROMPTS: readonly QuickPrompt[] = [
-  { id: 'intro', label: '👋 介绍一下主人 Ethan', prompt: '你好呀！能介绍一下你自己和房间主人 Ethan 吗？' },
-  { id: 'projects', label: '🖼 推荐一个代表项目', prompt: '墙上挂着的项目里，最推荐我先看哪一个？' },
-  { id: 'experience', label: '📌 聊聊实习与工作经历', prompt: '能带我看看 Ethan 的实习和工作经历吗？' },
-  { id: 'vibe', label: '🌙 切到夜晚开灯听歌', prompt: '帮我把房间调成夜晚暖灯氛围，再放点轻音乐吧！' },
-  { id: 'contact', label: '📄 看看简历与联系方式', prompt: '我想看看完整简历和联系方式，怎么找你？' },
+  { id: 'intro', label: '👋 认识 Ethan', prompt: '你好呀！能介绍一下你自己和房间主人 Ethan 吗？' },
+  { id: 'projects', label: '🖼 代表项目', prompt: '墙上挂着的项目里，最推荐我先看哪一个？' },
+  { id: 'experience', label: '📌 实习经历', prompt: '能带我看看 Ethan 的实习和工作经历吗？' },
+  { id: 'vibe', label: '🌙 夜晚听歌', prompt: '帮我把房间调成夜晚暖灯氛围，再放点轻音乐吧！' },
+  { id: 'contact', label: '📄 简历联系', prompt: '我想看看完整简历和联系方式，怎么找你？' },
 ]
 
 /**
@@ -306,7 +306,7 @@ function buildMockReply(input: string, ctx: CompanionContext): CompanionReplyRes
   }
 
   return {
-    content: `记下你的问题啦！（当前为本地演示对话模式，接入真实大模型 API 后我就能自由畅聊任何话题啦 ✨）在此之前，我可以随时带你转向房间的「项目画廊」「书桌简历」「经历墙」或帮你调灯光放音乐！`,
+    content: `记下你的问题啦！我可以随时带你逛「项目画廊」「书桌简历」「经历墙」「笔记角」，也可以帮你调灯光、放轻音乐或转一下地球仪 ✨`,
     mood: 'talking',
     suggestedActions: [
       { label: '🖼 带我看项目画廊', action: { type: 'turn_to_zone', zone: 'projects' } },

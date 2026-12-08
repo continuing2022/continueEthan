@@ -66,8 +66,8 @@ export function CompanionChat({
       : mood === 'talking'
         ? '正在和你说话…'
         : apiReady
-          ? '已连接真实 API · 随时畅聊'
-          : '演示导览模式 · 可接真实 API'
+          ? '在线畅聊中 · 随时可以问我'
+          : '房间小管家 · 带你逛房间'
 
   return (
     <aside className="companion-chat" aria-label="与房间小男孩对话">

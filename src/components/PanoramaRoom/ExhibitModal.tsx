@@ -1,7 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { cards, type CardId } from '../../config/cards'
 import { content, resumeProfile, type Entry } from '../../pages/content'
 import { ProjectMiniPreview, type ExhibitSelection } from './WallExhibits'
+
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => !el.closest('[inert]') && el.offsetParent !== null,
+  )
+}
 
 function InteractiveProjectStage({ entry }: { entry: Entry }) {
   const [activeSpot, setActiveSpot] = useState(0)
@@ -24,7 +33,7 @@ function InteractiveProjectStage({ entry }: { entry: Entry }) {
     ]
     return (
       <div className="inspector-demo">
-        <ProjectMiniPreview kind="map" interactive />
+        <ProjectMiniPreview kind="map" interactive variant="modal" />
         <div className="inspector-demo__controls">
           {spots.map((s, idx) => (
             <button
@@ -51,7 +60,7 @@ function InteractiveProjectStage({ entry }: { entry: Entry }) {
     ]
     return (
       <div className="inspector-demo">
-        <ProjectMiniPreview kind="shelf" interactive />
+        <ProjectMiniPreview kind="shelf" interactive variant="modal" />
         <div className="inspector-demo__controls">
           {books.map((b, idx) => (
             <button
@@ -74,7 +83,7 @@ function InteractiveProjectStage({ entry }: { entry: Entry }) {
   const ss = String(secondsLeft % 60).padStart(2, '0')
   return (
     <div className="inspector-demo">
-      <ProjectMiniPreview kind="timer" interactive />
+      <ProjectMiniPreview kind="timer" interactive variant="modal" />
       <div className="inspector-demo__controls">
         <button
           type="button"
@@ -105,22 +114,66 @@ export function ExhibitModal({
   selection: ExhibitSelection | null
   onSelect: (next: ExhibitSelection) => void
   onClose: () => void
-  onNavigateSection: (section: CardId) => void
+  onNavigateSection: (section: CardId, entryId?: string) => void
 }) {
+  const modalRef = useRef<HTMLDivElement>(null)
   const closeBtnRef = useRef<HTMLButtonElement>(null)
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const previousFocusRef = useRef<HTMLElement | null>(null)
+  const wasOpenRef = useRef(false)
+  const isOpen = Boolean(selection)
 
+  // Capture trigger focus when opening and restore it when closing
   useEffect(() => {
-    if (!selection) return
-    closeBtnRef.current?.focus({ preventScroll: true })
+    if (isOpen && !wasOpenRef.current) {
+      const active = document.activeElement
+      previousFocusRef.current = active instanceof HTMLElement ? active : null
+      closeBtnRef.current?.focus({ preventScroll: true })
+    } else if (!isOpen && wasOpenRef.current) {
+      const prev = previousFocusRef.current
+      previousFocusRef.current = null
+      if (prev && prev.isConnected) {
+        window.requestAnimationFrame(() => {
+          prev.focus({ preventScroll: true })
+        })
+      }
+    }
+    wasOpenRef.current = isOpen
+  }, [isOpen])
+
+  // Escape dismissal & Tab focus trap while dialog is open
+  useEffect(() => {
+    if (!isOpen) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
         onClose()
+        return
+      }
+      if (e.key === 'Tab' && modalRef.current) {
+        const focusables = getFocusableElements(modalRef.current)
+        if (focusables.length === 0) {
+          e.preventDefault()
+          return
+        }
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        const active = document.activeElement as HTMLElement | null
+        if (!active || !modalRef.current.contains(active)) {
+          e.preventDefault()
+          first.focus()
+        } else if (e.shiftKey && active === first) {
+          e.preventDefault()
+          last.focus()
+        } else if (!e.shiftKey && active === last) {
+          e.preventDefault()
+          first.focus()
+        }
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [selection, onClose])
+  }, [isOpen, onClose])
 
   if (!selection) return null
 
@@ -132,18 +185,35 @@ export function ExhibitModal({
   )
   const activeEntry = list[activeIndex] ?? list[0]
   const sectionMeta = cards[section]
+  const activeTabId = `exhibit-tab-${activeEntry.id}`
+
+  function handleTabKeyDown(e: ReactKeyboardEvent<HTMLButtonElement>, idx: number) {
+    let nextIdx: number | null = null
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % list.length
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + list.length) % list.length
+    else if (e.key === 'Home') nextIdx = 0
+    else if (e.key === 'End') nextIdx = list.length - 1
+    if (nextIdx === null) return
+    e.preventDefault()
+    const nextItem = list[nextIdx]
+    onSelect({ section, entryId: nextItem.id })
+    tabRefs.current[nextIdx]?.focus()
+  }
 
   return (
     <div
       className="exhibit-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="exhibit-modal-title"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="exhibit-modal">
+      <div
+        ref={modalRef}
+        className="exhibit-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="exhibit-modal-title"
+      >
         <header className="exhibit-modal__header">
           <div>
             <span className="exhibit-modal__section">{sectionMeta.title} · {sectionMeta.caption}</span>
@@ -163,17 +233,24 @@ export function ExhibitModal({
 
         {/* Item Switcher Tabs within this room zone */}
         <div className="exhibit-modal__tabs" role="tablist" aria-label={`${sectionMeta.title}条目切换`}>
-          {list.map((item) => {
+          {list.map((item, idx) => {
             const selected = item.id === activeEntry.id
             return (
               <button
                 key={item.id}
+                ref={(el) => {
+                  tabRefs.current[idx] = el
+                }}
+                id={`exhibit-tab-${item.id}`}
                 type="button"
                 role="tab"
                 aria-selected={selected}
+                aria-controls="exhibit-tabpanel"
+                tabIndex={selected ? 0 : -1}
                 className="exhibit-modal__tab"
                 data-selected={selected || undefined}
                 onClick={() => onSelect({ section, entryId: item.id })}
+                onKeyDown={(e) => handleTabKeyDown(e, idx)}
               >
                 {item.title}
               </button>
@@ -181,7 +258,12 @@ export function ExhibitModal({
           })}
         </div>
 
-        <div className="exhibit-modal__body">
+        <div
+          id="exhibit-tabpanel"
+          role="tabpanel"
+          aria-labelledby={activeTabId}
+          className="exhibit-modal__body"
+        >
           {section === 'projects' && <InteractiveProjectStage entry={activeEntry} />}
 
           {section === 'resume' && (
@@ -205,7 +287,7 @@ export function ExhibitModal({
 
           {activeEntry.highlights && activeEntry.highlights.length > 0 && (
             <div className="exhibit-modal__highlights">
-              <h3>核心亮点 / 要点（示例数据，可在 content.ts 替换）</h3>
+              <h3>核心亮点</h3>
               <ul>
                 {activeEntry.highlights.map((h) => (
                   <li key={h}>{h}</li>
@@ -230,7 +312,7 @@ export function ExhibitModal({
           <button
             type="button"
             className="exhibit-modal__btn-primary"
-            onClick={() => onNavigateSection(section)}
+            onClick={() => onNavigateSection(section, activeEntry.id)}
           >
             打开完整「{sectionMeta.title}」页面 →
           </button>

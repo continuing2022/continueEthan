@@ -1,7 +1,6 @@
-import { DoubleSide, Group, MathUtils, Mesh, PlaneGeometry } from 'three'
-import { roomModel, type Track } from './roomModel'
+import { DoubleSide, Group, MathUtils, Mesh, PlaneGeometry, Vector2 } from 'three'
+import { roomModel, type Track, type WindowRect } from './roomModel'
 import type { RoomFinish } from './roomToon'
-import type { WindowRect } from './createShinkaiDecor'
 import { paintConfetti, textileTexture } from './textilePatterns'
 
 export type CurtainSide = 'left' | 'right'
@@ -19,6 +18,7 @@ export function createWindowCurtains(track: Track, finish: RoomFinish, win: Wind
   const travel = maxWidth - minWidth
   const drop = railY - win.yMin + 0.17
   const startingOpening = 0.56
+  const lightOpening = new Vector2()
 
   const rail = finish('#AA7149')
   const brackets = finish('#98654D')
@@ -87,6 +87,9 @@ export function createWindowCurtains(track: Track, finish: RoomFinish, win: Wind
       setOpening(value: number) {
         opening = MathUtils.clamp(value, 0, 1)
         const width = maxWidth - opening * travel
+        const innerEdge = outer - direction * width
+        if (side === 'left') lightOpening.x = innerEdge
+        else lightOpening.y = innerEdge
         const depthOffset = side === 'left' ? 0.018 : 0
         cloth.position.set(x + depthOffset, railY - 0.023, outer - direction * width / 2)
         cloth.scale.x = width
@@ -105,6 +108,7 @@ export function createWindowCurtains(track: Track, finish: RoomFinish, win: Wind
     material,
     planeX: x,
     travel,
+    lightOpening,
     getOpening: (side: CurtainSide) => panels[side].getOpening(),
     setOpening(side: CurtainSide, value: number) {
       panels[side].setOpening(value)
@@ -113,6 +117,7 @@ export function createWindowCurtains(track: Track, finish: RoomFinish, win: Wind
       const opening = Math.min(panels.left.getOpening(), panels.right.getOpening()) < 0.5 ? 1 : 0
       panels.left.setOpening(opening)
       panels.right.setOpening(opening)
+      return opening > 0.5
     },
     tick(elapsed: number) {
       panels.left.fold(elapsed)

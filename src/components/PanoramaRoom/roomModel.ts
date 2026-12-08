@@ -7,6 +7,15 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 
 export type Track = <T extends { dispose(): void }>(resource: T) => T
 export type XYZ = [number, number, number]
+
+export interface WindowRect {
+  x: number
+  zMin: number
+  zMax: number
+  yMin: number
+  yMax: number
+}
+
 type Finish = MeshToonMaterial
 
 export function roomModel(track: Track, finish: RoomFinish) {

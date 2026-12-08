@@ -1,9 +1,12 @@
-import { useLayoutEffect, useRef } from 'react'
+import { lazy, Suspense, useLayoutEffect, useRef } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { cardList } from './config/cards'
 import { identity } from './config/site'
 import { Home } from './pages/Home'
-import { SectionPage } from './pages/SectionPage'
+
+const SectionPage = lazy(() =>
+  import('./pages/SectionPage').then((m) => ({ default: m.SectionPage })),
+)
 
 export function App() {
   const pathname = useLocation().pathname.replace(/\/+$/, '') || '/'
@@ -17,10 +20,14 @@ export function App() {
   }, [pathname, current])
 
   return (
-    <Routes>
-      <Route path="/" element={<Home returnFrom={returnFrom} />} />
-      {cardList.map(({ id }) => <Route key={id} path={`/${id}`} element={<SectionPage key={id} id={id} />} />)}
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <Suspense fallback={<div className="route-loading" aria-live="polite" />}>
+      <Routes>
+        <Route path="/" element={<Home returnFrom={returnFrom} />} />
+        {cardList.map(({ id }) => (
+          <Route key={id} path={`/${id}`} element={<SectionPage key={id} id={id} />} />
+        ))}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   )
 }

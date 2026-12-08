@@ -1,11 +1,11 @@
 import {
   BackSide, Color, DataTexture, InstancedMesh, Mesh, MeshToonMaterial, NearestFilter,
-  PlaneGeometry, RedFormat, ShaderChunk, Vector3, type MeshToonMaterialParameters,
+  PlaneGeometry, RedFormat, ShaderChunk, Vector2, Vector3, Vector4, type MeshToonMaterialParameters,
 } from 'three'
-import type { Track } from './roomModel'
+import type { Track, WindowRect } from './roomModel'
 import { roomPalette } from './roomPalette'
 
-type FinishOptions = MeshToonMaterialParameters & { style?: 'floor' | 'glint' | 'flat' }
+type FinishOptions = MeshToonMaterialParameters & { style?: 'wall' | 'floor' | 'glint' | 'flat' }
 export type RoomFinish = (color: string, options?: FinishOptions) => MeshToonMaterial
 
 // Shinkai palette: shadows lean cool twilight-blue/violet, light leans warm golden cream.
@@ -13,11 +13,48 @@ const defaultPurple = '#7E9CCB'
 const defaultGold = '#FFF1CC'
 const dotInk = new Color('#6B7DAA')
 
-// Reuse Three's directional shadow lookup for both the light and the ink.
-const toonLights = ShaderChunk.lights_fragment_begin.replace(
-  /directLight\.color \*= \( directLight.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]+;/,
-  line => line.replace('directLight.color *=', 'windowVisibility =') + '\n\t\tdirectLight.color *= windowVisibility;',
-)
+// Large painted surfaces use a continuous light response to avoid bands around room lamps.
+const wallIrradiance = `
+  vec3 getGradientIrradiance( vec3 normal, vec3 lightDirection ) {
+    return vec3( 0.4 + 0.6 * max( 0.0, dot( normal, lightDirection ) ) );
+  }
+`
+
+// Clip the window light before applying Three's furniture and window-frame shadows.
+const toonLights = ShaderChunk.lights_fragment_begin
+  .replace('getDirectionalLightInfo( directionalLight, directLight );', `
+    getDirectionalLightInfo( directionalLight, directLight );
+    directLight.color *= windowVisibility;
+    directLight.visible = directLight.visible && windowVisibility > 0.0;`)
+  .replace(
+    /directLight\.color \*= \( directLight.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]+;/,
+    line => line.replace('directLight.color *=', 'windowShadow =') + '\n\t\tdirectLight.color *= windowShadow;',
+  )
+
+const windowLight = `
+  uniform vec4 roomWindowBounds;
+  uniform float roomWindowX;
+  uniform float roomCurtainX;
+  uniform vec2 roomCurtainOpening;
+  uniform vec2 roomSunSlope;
+
+  float getWindowLight( vec3 viewPosition ) {
+    // Undo the camera transform so this projection stays fixed while looking around.
+    vec3 position = cameraPosition - ( vec4( viewPosition, 0.0 ) * viewMatrix ).xyz;
+    float depth = roomWindowX - position.x;
+    vec2 entry = position.yz + depth * roomSunSlope;
+    vec2 edge = min( entry - roomWindowBounds.xy, roomWindowBounds.zw - entry );
+    float feather = 0.09 + 0.025 * max( depth, 0.0 );
+    float aperture = smoothstep( 0.0, feather, min( edge.x, edge.y ) );
+
+    // Project to the curtain plane too. The cloth still transmits some light.
+    float curtainZ = position.z + ( roomCurtainX - position.x ) * roomSunSlope.y;
+    float clearance = min( curtainZ - roomCurtainOpening.x, roomCurtainOpening.y - curtainZ );
+    float transmission = mix( 0.24, 1.0, smoothstep( 0.0, feather, clearance ) );
+    transmission = mix( transmission, 1.0, step( roomCurtainX, position.x ) );
+    return step( 0.0, depth ) * aperture * transmission;
+  }
+`
 
 const distanceAwareHull = ShaderChunk.project_vertex.replace(
   'mvPosition = modelViewMatrix * mvPosition;',
@@ -27,7 +64,7 @@ const distanceAwareHull = ShaderChunk.project_vertex.replace(
     mvPosition.xyz -= normalize( transformedNormal ) * roomInkWidth * inkFalloff;`,
 )
 
-export function createRoomToon(track: Track) {
+export function createRoomToon(track: Track, window: WindowRect) {
   const ramp = track(new DataTexture(new Uint8Array([150, 205, 255]), 3, 1, RedFormat))
   ramp.magFilter = NearestFilter
   ramp.minFilter = NearestFilter
@@ -36,6 +73,11 @@ export function createRoomToon(track: Track) {
 
   const daylight = { value: 1 }
   const pixelRatio = { value: 1 }
+  const windowBounds = { value: new Vector4(window.yMin, window.zMin, window.yMax, window.zMax) }
+  const windowX = { value: window.x }
+  const curtainX = { value: window.x }
+  const curtainOpening = { value: new Vector2(window.zMin, window.zMax) }
+  const sunSlope = { value: new Vector2() }
   const shadeColor = new Color(defaultPurple)
   const lightColor = new Color(defaultGold)
 
@@ -59,38 +101,47 @@ export function createRoomToon(track: Track) {
       shader.uniforms.roomPurple = { value: shadeColor }
       shader.uniforms.roomGold = { value: lightColor }
       shader.uniforms.roomDotInk = { value: dotInk }
+      shader.uniforms.roomWindowBounds = windowBounds
+      shader.uniforms.roomWindowX = windowX
+      shader.uniforms.roomCurtainX = curtainX
+      shader.uniforms.roomCurtainOpening = curtainOpening
+      shader.uniforms.roomSunSlope = sunSlope
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <gradientmap_pars_fragment>', `#include <gradientmap_pars_fragment>
+        .replace('#include <gradientmap_pars_fragment>', `
+          ${style === 'wall' ? wallIrradiance : '#include <gradientmap_pars_fragment>'}
           uniform float roomDaylight;
           uniform float roomPixelRatio;
           uniform vec3 roomPurple;
           uniform vec3 roomGold;
-          uniform vec3 roomDotInk;`)
-        .replace('#include <lights_fragment_begin>', `float windowVisibility = 1.0;\n${toonLights}`)
+          uniform vec3 roomDotInk;
+          ${windowLight}`)
+        .replace('#include <lights_fragment_begin>', `
+          float windowVisibility = roomDaylight > 0.0 ? getWindowLight( vViewPosition ) : 0.0;
+          float windowShadow = 1.0;
+          ${toonLights}`)
         .replace('#include <opaque_fragment>', `
           ${style === 'glint' ? 'float whitePatch = 0.0;' : ''}
           #if NUM_DIR_LIGHTS > 0
             vec3 windowDirection = directionalLights[0].direction;
-            float windowFacing = dot( geometryNormal, windowDirection );
-            float inShade = 1.0 - windowVisibility * step( -0.3333, windowFacing );
-            float inLight = windowVisibility * step( 0.3333, windowFacing );
+            float sunCoverage = windowVisibility * windowShadow;
+            float windowFacing = smoothstep( 0.0, 0.6, dot( geometryNormal, windowDirection ) );
+            float inLight = sunCoverage * windowFacing;
             vec3 paperLight = outgoingLight - totalEmissiveRadiance;
             vec3 lumaWeights = vec3( 0.2126, 0.7152, 0.0722 );
             float surfaceLuma = dot( paperLight, lumaWeights );
             vec3 purpleInk = roomPurple * min( 1.0, surfaceLuma / dot( roomPurple, lumaWeights ) );
-            paperLight = mix( paperLight, purpleInk, inShade * 0.34 * roomDaylight );
-            paperLight = mix( paperLight, roomGold, inLight * 0.27 * roomDaylight );
+            paperLight = mix( paperLight, purpleInk, ( 1.0 - inLight ) * 0.08 * roomDaylight );
+            paperLight = mix( paperLight, roomGold, inLight * 0.12 * roomDaylight );
             ${style === 'floor' ? `
               vec2 screen = gl_FragCoord.xy / roomPixelRatio;
               float dotRadius = length( mod( screen, 6.0 ) - 3.0 );
               float screenAA = 0.5 / roomPixelRatio;
               float dotCoverage = 1.0 - smoothstep( 1.1 - screenAA, 1.1 + screenAA, dotRadius );
-              float floorShadow = 1.0 - step( 0.5, windowVisibility );
-              paperLight = mix( paperLight, roomDotInk, 0.12 * dotCoverage * floorShadow * roomDaylight );
+              paperLight = mix( paperLight, roomDotInk, 0.045 * dotCoverage * ( 1.0 - sunCoverage ) * roomDaylight );
             ` : ''}
             ${style === 'glint' ? `
               vec3 halfVector = normalize( windowDirection + geometryViewDir );
-              whitePatch = step( 0.985, dot( geometryNormal, halfVector ) );
+              whitePatch = step( 0.985, dot( geometryNormal, halfVector ) ) * inLight;
             ` : ''}
             outgoingLight = paperLight + totalEmissiveRadiance;
           #endif
@@ -139,7 +190,7 @@ export function createRoomToon(track: Track) {
     mesh.add(hull)
   }
 
-  return { finish, outline, daylight, pixelRatio, shadeColor, lightColor }
+  return { finish, outline, daylight, pixelRatio, shadeColor, lightColor, curtainX, curtainOpening, sunSlope }
 }
 
 export function cloneToonFinish(material: MeshToonMaterial, track: Track) {

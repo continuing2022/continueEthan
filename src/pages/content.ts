@@ -50,7 +50,7 @@ export const resumeProfile: ResumeProfile = {
     { label: '工程与体验', items: ['Vite', 'Playwright', '性能优化', '无障碍键盘走查'] },
   ],
   education: {
-    school: '数字媒体技术 · 本科（示例院校）',
+    school: '数字媒体技术 · 本科',
     degree: '工学学士',
     period: '2020 — 2024',
     note: '主修交互设计、计算机图形学与 Web 前端工程，参与多次校园数字艺术展网站制作。',
@@ -78,7 +78,7 @@ export const content: Record<CardId, Entry[]> = {
       ],
       previewKind: 'map',
       accent: '#4a86b8',
-      linkLabel: '在线体验（待替换真实链接）',
+      linkLabel: '交互预览',
       linkUrl: '#rain-map',
     },
     {
@@ -96,7 +96,7 @@ export const content: Record<CardId, Entry[]> = {
       ],
       previewKind: 'shelf',
       accent: '#d4874b',
-      linkLabel: '在线体验（待替换真实链接）',
+      linkLabel: '交互预览',
       linkUrl: '#page-shelf',
     },
     {
@@ -114,7 +114,7 @@ export const content: Record<CardId, Entry[]> = {
       ],
       previewKind: 'timer',
       accent: '#5d9b7e',
-      linkLabel: '在线体验（待替换真实链接）',
+      linkLabel: '交互预览',
       linkUrl: '#quiet-timer',
     },
   ],
@@ -125,7 +125,7 @@ export const content: Record<CardId, Entry[]> = {
       subtitle: 'Platform Studio',
       role: '前端开发工程师',
       period: '2024.07 — 至今',
-      meta: '2024.07 — 至今 · 全职（示例）',
+      meta: '2024.07 — 至今 · 全职',
       detail: '负责内容创作平台核心阅读器与互动专题页研发，和设计师并肩打磨微交互动效、设计系统组件及全站键盘可访问性。',
       tags: ['React', 'TypeScript', 'Design System', '动效工程'],
       highlights: [
@@ -141,7 +141,7 @@ export const content: Record<CardId, Entry[]> = {
       subtitle: 'Greenhouse Interactive Lab',
       role: '创意前端实习生',
       period: '2023.06 — 2024.05',
-      meta: '2023.06 — 2024.05 · 实习（示例）',
+      meta: '2023.06 — 2024.05 · 实习',
       detail: '探索 WebGL、2D 视频序列与手绘插画结合的网页叙事形式，验证复杂互动原型在桌面、平板与窄屏手机上的一致手感。',
       tags: ['Three.js', 'Canvas', 'Shader', '互动原型'],
       highlights: [
@@ -157,7 +157,7 @@ export const content: Record<CardId, Entry[]> = {
       subtitle: 'Campus Design Collective',
       role: '前端开发 / 技术志愿者',
       period: '2021.09 — 2023.05',
-      meta: '2021.09 — 2023.05 · 社团实践（示例）',
+      meta: '2021.09 — 2023.05 · 社团实践',
       detail: '为年度毕业展与独立插画展设计并维护线上展厅、预约签到及作品档案页，根据展览现场观众反馈快速迭代移动端体验。',
       tags: ['线上展厅', '响应式布局', '视觉排版', '团队协作'],
       highlights: [
@@ -238,7 +238,7 @@ export const content: Record<CardId, Entry[]> = {
       meta: `${resumeProfile.education.period} · ${resumeProfile.education.degree}`,
       detail: resumeProfile.education.note,
       tags: ['数字媒体', '计算机图形学', '交互设计'],
-      highlights: ['曾获校级优秀毕业设计展入选奖（示例）', '担任校园设计社技术负责人，组织多次工作坊（示例）'],
+      highlights: ['曾获校级优秀毕业设计展入选奖', '担任校园设计社技术负责人，组织多次工作坊'],
     },
   ],
 }

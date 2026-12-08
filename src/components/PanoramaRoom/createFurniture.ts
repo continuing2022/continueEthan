@@ -38,24 +38,24 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
   }
 
   function makeChair() {
-    const chair = group(root, [2.12, 0, -0.37], 1.25)
+    const chair = group(root, [2.06, 0, -0.52], 1.18)
     for (const x of [-0.195, 0.195]) {
       for (const z of [-0.17, 0.17]) {
         foot(chair, [x * 1.12, 0, z * 1.12], [x, 0.44, z], 0.018, 0.029, wood)
       }
-      rod(chair, [x, 0.415, -0.17], [x, 0.9, -0.27], 0.026, wood)
+      rod(chair, [x, 0.415, -0.17], [x, 0.85, -0.26], 0.026, wood)
       rod(chair, [x, 0.19, -0.19], [x, 0.19, 0.19], 0.013, wood)
     }
     box(chair, [0.49, 0.049, 0.45], [0, 0.435, 0], wood, 0.022)
     box(chair, [0.48, 0.09, 0.44], [0, 0.485, 0.012], upholstery, 0.041)
 
-    const backGeo = track(rounded([0.48, 0.275, 0.078], 0.036).clone())
+    const backGeo = track(rounded([0.48, 0.25, 0.078], 0.036).clone())
     const verts = backGeo.getAttribute('position')
     for (let i = 0; i < verts.count; i++) {
       verts.setZ(i, verts.getZ(i) + 0.052 * (verts.getX(i) / 0.24) ** 2)
     }
     backGeo.computeVertexNormals()
-    const back = mesh(chair, backGeo, upholstery, [0, 0.815, -0.245])
+    const back = mesh(chair, backGeo, upholstery, [0, 0.77, -0.24])
     back.rotation.x = -0.15
   }
 
@@ -98,21 +98,26 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     cylinder(lamp, 0.12, 0.138, 0.021, [0, 0.055, 0], brass)
     cylinder(lamp, 0.019, 0.028, 1.27, [0, 0.700, 0], wood)
     cylinder(lamp, 0.021, 0.023, 0.15, [0, 1.36, 0], brass)
-    const shadeMat = finish('#F4D9A9', { style: 'glint' })
+    const shadeMat = finish('#F4D9A9', {
+      style: 'glint',
+      emissive: '#FFBA66',
+      emissiveIntensity: 0,
+    })
+    shadeMat.userData.lampEmissive = true
     const shadeProfile = [
-      [0, -0.126], [0.246, -0.126], [0.276, -0.121], [0.295, -0.105],
-      [0.296, -0.085], [0.279, -0.014], [0.247, 0.066], [0.212, 0.119],
-      [0.184, 0.132], [0.161, 0.136], [0, 0.136],
+      [0, -0.112], [0.214, -0.112], [0.240, -0.107], [0.256, -0.092],
+      [0.258, -0.074], [0.243, -0.012], [0.215, 0.058], [0.185, 0.104],
+      [0.160, 0.115], [0.140, 0.119], [0, 0.119],
     ].map(([radius, height]) => new Vector2(radius, height))
     const shade = track(new LatheGeometry(shadeProfile, 40))
     mesh(lamp, shade, shadeMat, [0, 1.49, 0])
-    ring(lamp, 0.281, 0.008, [0, 1.378, 0], oat).rotation.x = Math.PI / 2
-    rod(lamp, [0.105, 1.43, 0], [0.105, 1.26, 0], 0.0035, brass)
-    oval(lamp, [0.013, 0.022, 0.013], [0.105, 1.253, 0], wood)
-    const light = track(new PointLight('#FFC589', 0.45, 3.8, 1.65))
-    light.position.set(0, 1.34, 0.12)
+    ring(lamp, 0.245, 0.008, [0, 1.39, 0], oat).rotation.x = Math.PI / 2
+    rod(lamp, [0.092, 1.43, 0], [0.092, 1.27, 0], 0.0035, brass)
+    oval(lamp, [0.013, 0.022, 0.013], [0.092, 1.263, 0], wood)
+    const light = track(new PointLight('#FFC27D', 0.45, 4.4, 1.85))
+    light.position.set(0.08, 1.36, 0.14)
     lamp.add(light)
-    return { lamp, light }
+    return { lamp, light, shadeMat }
   }
 
   function makeCredenza() {
@@ -263,6 +268,7 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     cylinder(stand, 0.056, 0.068, 0.024, [-0.03, 0.498, -0.02], toyYellow)
     cylinder(stand, 0.024, 0.032, 0.022, [-0.03, 0.518, -0.02], oak)
     const orbMat = finish('#FFF3BE', { style: 'flat' })
+    orbMat.userData.lampEmissive = true
     oval(stand, [0.106, 0.098, 0.106], [-0.03, 0.608, -0.02], orbMat)
 
     // Two tiny bedside ceramic trinkets in front of the orb lamp
@@ -273,19 +279,20 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     oval(miniCat, [0.028, 0.024, 0.026], [0, 0.023, 0], finish('#DCE5EE'))
     oval(miniCat, [0.016, 0.012, 0.012], [0, 0.04, 0.008], toyRed)
 
-    const bedsideLight = track(new PointLight('#FFC87C', 1.3, 1.55, 1.55))
-    bedsideLight.position.set(-0.03, 0.64, 0.06)
+    const bedsideLight = track(new PointLight('#FFC573', 1.3, 3.2, 1.5))
+    bedsideLight.position.set(-0.03, 0.68, 0.08)
     stand.add(bedsideLight)
-    return bedsideLight
+    return { light: bedsideLight, orbMat }
   }
 
   makeChair()
   const sofa = makeSofa()
   const sofaLamp = createLounge(root, track, finish, maxAnisotropy, wake)
+  sofaLamp.shade.userData.lampEmissive = true
   createLoungePlushies(root, sofa, track, finish, maxAnisotropy)
   const { globe, globeSphere } = makeGlobe(makeCredenza())
   const floorLamp = makeFloorLamp()
   const cat = makeReadingNook()
-  const bedsideLight = makeBed()
-  return { root, floorLamp, globe, globeSphere, cat, bedsideLight, sofaLamp }
+  const bedsideLamp = makeBed()
+  return { root, floorLamp, globe, globeSphere, cat, bedsideLamp, sofaLamp }
 }

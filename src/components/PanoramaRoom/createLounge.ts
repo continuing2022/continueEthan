@@ -24,9 +24,9 @@ export function createLounge(parent: Object3D, track: Track, finish: RoomFinish,
     }
   }))
   rugImage.src = `${import.meta.env.BASE_URL}scene/lounge-rug.jpg`
-  const rug = mesh(parent, track(new PlaneGeometry(2.7, 1.9)), finish('#FFFFFF', {
+  const rug = mesh(parent, track(new PlaneGeometry(3.888, 2.736)), finish('#FFFFFF', {
     map: rugMap, alphaTest: 0.4, emissiveMap: rugMap, emissive: '#FFFFFF', emissiveIntensity: 0.26,
-  }), [-0.12, 0.012, -2.23])
+  }), [-0.08, 0.012, -2.17])
   rug.rotation.x = -Math.PI / 2
   rug.receiveShadow = true
   rug.userData.noOutline = true
