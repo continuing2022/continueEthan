@@ -20,8 +20,8 @@ export const roomZones: readonly RoomZone[] = [
     shortLabel: '项目画廊',
     bearing: 'N',
     yaw: 0,
-    pitch: 1.5,
-    hint: '正墙相框 · 真实项目主页缩略交互',
+    pitch: -4,
+    hint: '北墙纸卡 · 三个项目预览',
   },
   {
     id: 'resume',
@@ -30,7 +30,7 @@ export const roomZones: readonly RoomZone[] = [
     bearing: 'E',
     yaw: 90,
     pitch: -5.5,
-    hint: '窗畔书桌 · 个人简历与工作台小物件',
+    hint: '窗畔书桌 · 简历与技术栈',
   },
   {
     id: 'experience',
@@ -38,17 +38,17 @@ export const roomZones: readonly RoomZone[] = [
     shortLabel: '经历墙',
     bearing: 'S',
     yaw: 180,
-    pitch: 1.2,
-    hint: '背面软木墙 · 实习与工作履历时间线',
+    pitch: -3.5,
+    hint: '南墙黄铜轨 · 实习与工作经历',
   },
   {
     id: 'notes',
     label: '笔记角',
     shortLabel: '笔记角',
     bearing: 'W',
-    yaw: -90,
-    pitch: 0.5,
-    hint: '左侧阅读角 · 书架手账与陪伴小人',
+    yaw: -94,
+    pitch: -5.5,
+    hint: '西墙阅读角 · 开发手记与陪伴小人',
   },
 ] as const
 
@@ -57,24 +57,23 @@ export interface LightingTheme {
   label: string
   timeRange: string
   badgeIcon: 'sunrise' | 'sun' | 'moon'
-  wallTint: string
-  floorTint: string
-  ceilingTint: string
   ambientColor: string
   ambientIntensity: number
+  skyColor: string
   sunColor: string
   sunIntensity: number
   sunPosition: readonly [number, number, number]
-  fillColor: string
+  sunTarget: readonly [number, number, number]
+  groundColor: string
   fillIntensity: number
-  lampIntensity: number
-  lampGlowOpacity: number
-  blindStripeOpacity: number
-  blindStripeColor: string
+  toonLightColor: string
+  toonShadeColor: string
+  rayColor: string
+  rayOpacity: number
+  readingIntensity: number
+  accentLampIntensity: number
   dustColor: string
   dustOpacity: number
-  uiGlassBg: string
-  uiInk: string
 }
 
 export const lightingThemes: Record<TimePeriod, LightingTheme> = {
@@ -83,72 +82,69 @@ export const lightingThemes: Record<TimePeriod, LightingTheme> = {
     label: '清晨晨光',
     timeRange: '05:30 – 11:29',
     badgeIcon: 'sunrise',
-    wallTint: '#e9eff6',
-    floorTint: '#e5cdb0',
-    ceilingTint: '#f4f7fb',
-    ambientColor: '#dceafa',
-    ambientIntensity: 1.55,
-    sunColor: '#ffe7cb',
-    sunIntensity: 1.85,
-    sunPosition: [5.5, 2.3, -0.8],
-    fillColor: '#bdd9f7',
-    fillIntensity: 0.72,
-    lampIntensity: 0.2,
-    lampGlowOpacity: 0.14,
-    blindStripeOpacity: 0.36,
-    blindStripeColor: '#fff1db',
-    dustColor: '#fff7e8',
-    dustOpacity: 0.48,
-    uiGlassBg: 'rgba(250, 252, 255, 0.84)',
-    uiInk: '#1b3159',
+    ambientColor: '#F3F6FC',
+    ambientIntensity: 1.52,
+    skyColor: '#A8CEEE',
+    sunColor: '#FFF3DA',
+    sunIntensity: 1.58,
+    sunPosition: [5.3, 2.98, -0.2],
+    sunTarget: [-1.15, 0.04, 0.4],
+    groundColor: '#E6D6C0',
+    fillIntensity: 1.4,
+    toonLightColor: '#FFF3D4',
+    toonShadeColor: '#7E9CCB',
+    rayColor: '#FFF6E2',
+    rayOpacity: 0.17,
+    readingIntensity: 0.26,
+    accentLampIntensity: 0.18,
+    dustColor: '#FFFFFF',
+    dustOpacity: 0.36,
   },
   afternoon: {
     id: 'afternoon',
-    label: '午后暖阳',
+    label: '午后夕照',
     timeRange: '11:30 – 17:59',
     badgeIcon: 'sun',
-    wallTint: '#e5dfd8',
-    floorTint: '#dfb98c',
-    ceilingTint: '#f5efe6',
-    ambientColor: '#ebd9c8',
-    ambientIntensity: 1.38,
-    sunColor: '#ffca7a',
-    sunIntensity: 2.06,
-    sunPosition: [5.2, 2.9, 0.6],
-    fillColor: '#9eb6dc',
-    fillIntensity: 0.68,
-    lampIntensity: 0.45,
-    lampGlowOpacity: 0.21,
-    blindStripeOpacity: 0.42,
-    blindStripeColor: '#ffd894',
-    dustColor: '#ffe2a6',
-    dustOpacity: 0.68,
-    uiGlassBg: 'rgba(252, 248, 240, 0.86)',
-    uiInk: '#1b2f5e',
+    ambientColor: '#DFC5BA',
+    ambientIntensity: 1.04,
+    skyColor: '#9892C4',
+    sunColor: '#FFA955',
+    sunIntensity: 2.72,
+    sunPosition: [6.2, 2.14, -0.38],
+    sunTarget: [-2.2, 0.16, 0.68],
+    groundColor: '#E29B67',
+    fillIntensity: 1.1,
+    toonLightColor: '#FFC67A',
+    toonShadeColor: '#7A7BA8',
+    rayColor: '#FFB75E',
+    rayOpacity: 0.28,
+    readingIntensity: 1.35,
+    accentLampIntensity: 1.25,
+    dustColor: '#FFDEA6',
+    dustOpacity: 0.54,
   },
   night: {
     id: 'night',
     label: '夜晚暖灯',
     timeRange: '18:00 – 05:29',
     badgeIcon: 'moon',
-    wallTint: '#6a7aa3',
-    floorTint: '#9d826b',
-    ceilingTint: '#59678f',
-    ambientColor: '#91a1c5',
-    ambientIntensity: 1.31,
-    sunColor: '#9bbcff',
-    sunIntensity: 0.82,
-    sunPosition: [5.0, 3.2, -0.4],
-    fillColor: '#6276a6',
+    ambientColor: '#96A4CA',
+    ambientIntensity: 0.46,
+    skyColor: '#58699B',
+    sunColor: '#8AA2D8',
+    sunIntensity: 0.08,
+    sunPosition: [5.2, 3.05, -0.16],
+    sunTarget: [-1.2, 0.02, 0.44],
+    groundColor: '#5E6A8E',
     fillIntensity: 0.58,
-    lampIntensity: 2.85,
-    lampGlowOpacity: 0.98,
-    blindStripeOpacity: 0.16,
-    blindStripeColor: '#a6c0f5',
-    dustColor: '#ffd494',
-    dustOpacity: 0.48,
-    uiGlassBg: 'rgba(246, 242, 234, 0.9)',
-    uiInk: '#1b2f5e',
+    toonLightColor: '#FFE3B3',
+    toonShadeColor: '#5D6C9A',
+    rayColor: '#AEC4F0',
+    rayOpacity: 0.02,
+    readingIntensity: 3.4,
+    accentLampIntensity: 2.45,
+    dustColor: '#FFE8C2',
+    dustOpacity: 0.25,
   },
 }
 

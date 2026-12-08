@@ -1,17 +1,16 @@
 import {
-  BufferGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, SphereGeometry,
-  Vector3, type MeshStandardMaterialParameters,
+  BufferGeometry, CylinderGeometry, Group, Mesh, MeshToonMaterial, Object3D, SphereGeometry,
+  Vector3,
 } from 'three'
+import type { RoomFinish } from './roomToon'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
 export type Track = <T extends { dispose(): void }>(resource: T) => T
 export type XYZ = [number, number, number]
-type Finish = MeshStandardMaterial
+type Finish = MeshToonMaterial
 
-export function roomModel(track: Track) {
-  const finish = (color: string, roughness: number, metalness = 0, extra: MeshStandardMaterialParameters = {}) =>
-    track(new MeshStandardMaterial({ color, roughness, metalness, ...extra }))
-  const unitSphere = track(new SphereGeometry(1, 16, 12))
+export function roomModel(track: Track, finish: RoomFinish) {
+  const unitSphere = track(new SphereGeometry(1, 24, 16))
 
   function group(parent: Object3D, position: XYZ, yaw = 0) {
     const assembly = new Group()

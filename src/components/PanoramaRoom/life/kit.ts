@@ -1,60 +1,9 @@
-import {
-  CylinderGeometry, InstancedMesh, Object3D, PlaneGeometry, Quaternion, Vector3,
-  type BufferGeometry,
-} from 'three'
+import { PlaneGeometry } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Track } from '../roomModel'
 
-const dummy = new Object3D()
-
 export function damp(current: number, target: number, lambda: number, dt: number) {
   return current + (target - current) * (1 - Math.exp(-lambda * dt))
-}
-
-export function smoothstep(edge0: number, edge1: number, x: number) {
-  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)))
-  return t * t * (3 - 2 * t)
-}
-
-export function setInstance(
-  mesh: InstancedMesh,
-  index: number,
-  position: readonly [number, number, number],
-  rotation: readonly [number, number, number] = [0, 0, 0],
-  scale: readonly [number, number, number] = [1, 1, 1],
-) {
-  dummy.position.set(position[0], position[1], position[2])
-  dummy.rotation.set(rotation[0], rotation[1], rotation[2])
-  dummy.scale.set(scale[0], scale[1], scale[2])
-  dummy.updateMatrix()
-  mesh.setMatrixAt(index, dummy.matrix)
-  mesh.instanceMatrix.needsUpdate = true
-}
-
-export function commitInstances(mesh: InstancedMesh) {
-  mesh.computeBoundingSphere()
-}
-
-type P3 = readonly [number, number, number]
-const up = new Vector3(0, 1, 0)
-
-/** Many thin straight wires merged into one low-poly geometry (nets, wire baskets). */
-export function strandGeometry(track: Track, pairs: Array<readonly [P3, P3]>, radius: number, sides = 5) {
-  const a = new Vector3()
-  const b = new Vector3()
-  const q = new Quaternion()
-  const parts: BufferGeometry[] = pairs.map(([from, to]) => {
-    a.set(...from)
-    b.set(...to)
-    const geo = new CylinderGeometry(radius, radius, a.distanceTo(b), sides, 1, true)
-    q.setFromUnitVectors(up, b.clone().sub(a).normalize())
-    geo.applyQuaternion(q)
-    geo.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)
-    return geo
-  })
-  const merged = mergeGeometries(parts, false)!
-  parts.forEach(part => part.dispose())
-  return track(merged)
 }
 
 /** Kicktails bend toward -Z (the grip side), with subtle lateral concave across X. */

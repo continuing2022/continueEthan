@@ -28,37 +28,6 @@ export function playLampSwitch() {
   osc.stop(now + 0.095)
 }
 
-export function playGuitarChord() {
-  const ctx = getAudioContext()
-  if (!ctx) return
-  const notes = [196.0, 246.94, 293.66, 369.99, 440.0, 587.33] // Gmaj9 warm open chord
-  const now = ctx.currentTime
-  notes.forEach((freq, i) => {
-    const start = now + i * 0.052
-    const osc = ctx.createOscillator()
-    const sub = ctx.createOscillator()
-    const filter = ctx.createBiquadFilter()
-    const gain = ctx.createGain()
-    osc.type = 'triangle'
-    sub.type = 'sine'
-    osc.frequency.setValueAtTime(freq, start)
-    sub.frequency.setValueAtTime(freq * 2, start)
-    filter.type = 'lowpass'
-    filter.frequency.setValueAtTime(1800, start)
-    filter.frequency.exponentialRampToValueAtTime(620, start + 1.4)
-    gain.gain.setValueAtTime(0.0001, start)
-    gain.gain.linearRampToValueAtTime(0.045, start + 0.015)
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.85)
-    osc.connect(filter)
-    sub.connect(filter)
-    filter.connect(gain).connect(ctx.destination)
-    osc.start(start)
-    sub.start(start)
-    osc.stop(start + 1.9)
-    sub.stop(start + 1.9)
-  })
-}
-
 export function playSoftChime() {
   const ctx = getAudioContext()
   if (!ctx) return

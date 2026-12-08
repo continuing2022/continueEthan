@@ -14,16 +14,17 @@ export interface PanoramaLayout {
 export const roomPanoramaLayout: PanoramaLayout = {
   startYaw: 0,
   verticalSpan: 120,
-  maxPitch: 9,
+  maxPitch: 19,
 }
 
 export function roomFieldOfView(aspect: number, layout: PanoramaLayout = roomPanoramaLayout) {
   const safeAngle = Math.min(60, layout.verticalSpan / 2 - layout.maxPitch - 1)
+  const portrait = aspect < 0.7
+  const maxHalfHeight = portrait ? 1.24 : Math.min(0.72, Math.tan(safeAngle * radiansPerDegree))
   const halfHeight = Math.min(
-    Math.tan(safeAngle * radiansPerDegree),
-    0.72,
+    maxHalfHeight,
     1.45 / Math.max(0.45, aspect),
-    Math.max(0.56, 0.48 / Math.max(0.45, aspect)),
+    Math.max(0.62, 0.49 / Math.max(0.4, aspect)),
   )
   return { halfWidth: halfHeight * aspect, halfHeight }
 }

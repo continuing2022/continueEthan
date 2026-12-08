@@ -255,109 +255,58 @@ button { -webkit-tap-highlight-color: var(--clear); }
   box-shadow: 0 4px 14px rgba(15, 23, 42, 0.22);
 }
 
-/* ── North Wall: Framed Live Project Homepages (CSS3D) ── */
-.wall-frame {
-  width: 456px;
-  height: 320px;
+/* Paper exhibits shared by the walls and desk */
+.paper-card {
+  border: 4px solid var(--room-ink);
+  border-radius: 5px;
+  background: #FFF;
+  color: #302E2A;
+  box-shadow: 5px 6px 0 #2A232032;
+  text-align: left;
+}
+.pano-stage button.paper-card,
+.pano-stage .paper-card button,
+.paper-section-link {
   pointer-events: auto;
+  cursor: pointer;
+  transition: outline-color 0.18s;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
 }
-.css3d-slot--project-1 .wall-frame {
-  width: 488px;
-  height: 344px;
+.pano-stage button.paper-card:is(:hover, :focus-visible),
+.pano-stage .paper-card button:is(:hover, :focus-visible),
+.pano-stage .paper-section-link:is(:hover, :focus-visible),
+.pano-stage .companion-callout button:is(:hover, :focus-visible) {
+  outline: 3px solid var(--room-highlight);
+  outline-offset: -3px;
 }
-.wall-frame__surface {
-  position: relative;
+
+.wall-frame {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  width: 100%;
-  height: 100%;
-  padding: 13px;
-  border-radius: 8px;
-  border: 3px solid #6b4e35;
-  background: linear-gradient(165deg, #fcfaf5 0%, #f3ece0 100%);
-  box-shadow:
-    inset 0 0 0 2px rgba(255, 255, 255, 0.8),
-    0 12px 26px rgba(38, 28, 18, 0.22);
-  text-align: left;
-  cursor: pointer;
-  transition: transform 0.28s cubic-bezier(0.22, 0.8, 0.2, 1), box-shadow 0.28s ease, border-color 0.24s;
-}
-.wall-frame__surface:hover {
-  transform: translate3d(0, -5px, 16px) scale(1.028);
-  border-color: #d99538;
-  box-shadow:
-    inset 0 0 0 2px #fffdf7,
-    0 20px 38px rgba(27, 47, 94, 0.28),
-    0 0 26px rgba(255, 210, 125, 0.45);
-}
-.wall-frame__spotlight {
-  position: absolute;
-  inset: 0;
-  border-radius: 6px;
-  background: radial-gradient(ellipse 85% 65% at 50% 0%, rgba(255, 224, 152, 0.34), transparent 72%);
-  opacity: 0.45;
-  pointer-events: none;
-  transition: opacity 0.28s;
-}
-.wall-frame__surface:hover .wall-frame__spotlight {
-  opacity: 1;
+  width: 455px;
+  height: 315px;
+  padding: 14px 14px 12px;
 }
 .wall-frame__viewport {
   flex: 1;
   min-height: 0;
-  border-radius: 6px;
-  border: 1.5px solid rgba(27, 47, 94, 0.16);
-  background: #ffffff;
+  border: 1px solid #E8E1D7;
   overflow: hidden;
+  filter: saturate(0.87);
 }
-.wall-frame__plaque {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 9px;
+.wall-frame__caption {
+  padding: 12px 3px 0;
 }
-.wall-frame__plaque-main {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-}
-.wall-frame__index {
-  display: inline-grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
-  background: rgba(27, 47, 94, 0.09);
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--ink);
-}
-.wall-frame__plaque strong {
+.wall-frame__caption strong {
   display: block;
-  font: var(--serif-bold) 16px/1.2 var(--serif);
-  color: var(--ink);
+  font: var(--serif-bold) 24px/1.2 var(--serif);
 }
-.wall-frame__plaque small {
+.wall-frame__caption small {
   display: block;
-  font-size: 11px;
-  color: var(--muted);
-  margin-top: 2px;
-}
-.wall-frame__cta {
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: var(--ink);
-  color: #fffdf8;
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-  transition: background-color 0.2s;
-}
-.wall-frame__surface:hover .wall-frame__cta {
-  background: #d68b27;
+  margin-top: 4px;
+  color: #655E54;
+  font-size: 13px;
 }
 
 /* ── Miniature Live Project Homepages Inside Wall Frames ── */
@@ -418,7 +367,6 @@ button { -webkit-tap-highlight-color: var(--clear); }
   width: 100%;
   height: 132px;
 }
-.wall-frame__surface:hover .mini-map__ripple,
 .mini-site[data-interactive] .mini-map__ripple {
   animation: map-pulse 1.9s ease-out infinite;
   animation-delay: var(--pin-delay, 0s);
@@ -478,12 +426,8 @@ button { -webkit-tap-highlight-color: var(--clear); }
   box-shadow: 2px 2px 6px rgba(60, 42, 24, 0.2);
   transition: transform 0.24s ease;
 }
-.wall-frame__surface:hover .mini-shelf__spine:nth-child(2),
 .mini-site[data-interactive] .mini-shelf__spine:hover {
   transform: translateY(-7px) rotate(-5deg);
-}
-.wall-frame__surface:hover .mini-shelf__spine:nth-child(4) {
-  transform: translateY(-5px) rotate(4deg);
 }
 .mini-shelf__plank {
   height: 7px;
@@ -524,9 +468,6 @@ button { -webkit-tap-highlight-color: var(--clear); }
   font-size: 9.5px;
   fill: var(--muted);
 }
-.wall-frame__surface:hover .mini-timer__arc {
-  stroke: #3f8564;
-}
 .mini-timer__tags {
   display: flex;
   gap: 6px;
@@ -539,374 +480,234 @@ button { -webkit-tap-highlight-color: var(--clear); }
   font-size: 10px;
 }
 
-/* ── South Wall: Experience & Internship Corkboard (CSS3D) ── */
-.exp-board {
-  width: 1120px;
-  height: 384px;
-  padding: 18px 24px 20px;
+/* South and west wall cards */
+.experience-cards,
+.notes-cards {
+  height: 320px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  pointer-events: auto;
-}
-.exp-board__header {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 8px 16px;
-  border-radius: 10px;
-  background: rgba(252, 248, 240, 0.92);
-  border: 1.5px solid rgba(27, 47, 94, 0.22);
-  box-shadow: 0 4px 12px rgba(64, 42, 20, 0.14);
-}
-.exp-board__eyebrow {
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  color: #8c6239;
-  font-weight: 700;
-}
-.exp-board__header h2 {
-  margin: 2px 0 0;
-  font: var(--serif-bold) 20px/1.2 var(--serif);
-  color: var(--ink);
-}
-.exp-board__all-btn,
-.notes-board__all-btn {
-  padding: 7px 14px;
-  border-radius: 999px;
-  border: 1.5px solid var(--ink);
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: 2px 2px 0 var(--card-shadow);
-  transition: transform 0.18s, background-color 0.18s;
-}
-.exp-board__all-btn:hover,
-.notes-board__all-btn:hover {
-  background: var(--focus-paper);
-  transform: translateY(-1px);
-}
-.exp-board__rail {
-  position: relative;
-  height: 8px;
-  margin: 4px 36px;
-}
-.exp-board__line {
-  position: absolute;
-  inset: 3px 0 auto;
-  height: 2.5px;
-  background: repeating-linear-gradient(90deg, #fff6df 0 10px, rgba(255, 246, 223, 0.35) 10px 16px);
-}
-.exp-board__cards {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
   gap: 18px;
-  flex: 1;
-  min-height: 0;
 }
-.exp-badge {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 16px 18px 14px;
-  border-radius: 10px;
-  border: 2px solid var(--ink);
-  background: #fffdf8;
-  text-align: left;
-  cursor: pointer;
-  transform: rotate(var(--badge-tilt, 0deg));
-  transform-origin: 50% 6px;
-  box-shadow: 0 10px 22px rgba(62, 38, 16, 0.22);
-  transition: transform 0.28s cubic-bezier(0.22, 0.8, 0.2, 1), background-color 0.2s, box-shadow 0.24s;
-}
-.exp-badge:hover {
-  transform: rotate(0deg) translate3d(0, -5px, 14px) scale(1.025);
-  background: #fff9eb;
-  box-shadow: 0 18px 32px rgba(27, 47, 94, 0.26);
-}
-.exp-badge__pin {
-  position: absolute;
-  top: -7px;
-  left: 50%;
-  width: 14px;
-  height: 14px;
-  margin-left: -7px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #ffd27d, #c97b28);
-  border: 1.5px solid #5e3b16;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
-}
-.exp-badge__period {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #b56c22;
-  background: rgba(232, 166, 63, 0.16);
-  padding: 2px 8px;
-  border-radius: 999px;
-}
-.exp-badge__title {
-  margin-top: 8px;
-  font: var(--serif-bold) 17px/1.28 var(--serif);
-  color: var(--ink);
-}
-.exp-badge__role {
-  font-size: 12px;
-  color: var(--muted);
-  margin-top: 2px;
-}
-.exp-badge__desc {
-  margin: 8px 0 auto;
-  font-size: 12.5px;
-  line-height: 1.52;
-  color: #2b3e68;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.exp-badge__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 10px;
-}
-.exp-badge__tags span {
-  padding: 2px 7px;
-  border-radius: 5px;
-  background: rgba(27, 47, 94, 0.08);
-  font-size: 10.5px;
-  color: var(--ink);
-}
-
-/* ── East Desk: Resume Portfolio Sheet & Monitor Widget (CSS3D) ── */
-.desk-monitor,
-.desk-resume {
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  pointer-events: auto;
-}
-
-.desk-monitor {
-  position: relative;
+.experience-cards { width: 1120px; }
+.notes-cards { width: 960px; }
+.paper-card-row {
   display: grid;
-  grid-template-rows: auto 1fr auto;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: #d8e6de;
-  font: 19px/1.2 ui-monospace, monospace;
-  text-align: left;
-  cursor: pointer;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 25px;
+  width: 100%;
 }
-.desk-monitor__bar {
-  padding: 7px 14px;
-  background: #213640;
-  color: #b8d8c8;
+.experience-cards .paper-card-row {
+  padding: 42px 20px 0;
 }
-.desk-monitor__bar::before {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 12px;
-  border-radius: 50%;
-  background: #98d5a9;
+.experience-card-hanger {
+  position: relative;
+}
+.experience-card-hanger::before {
+  position: absolute;
+  top: -41px;
+  left: 50%;
+  width: 3px;
+  height: 44px;
+  border-radius: 2px;
+  background: #9E8358;
+  box-shadow: 2px 0 3px #43311D28;
   content: '';
 }
-.desk-monitor__grid {
-  align-self: center;
-  justify-self: end;
-  display: grid;
-  gap: 11px;
-  margin-right: 20px;
-  padding-left: 18px;
-  border-left: 2px solid #68828b;
-  color: #afc4c7;
+.wall-paper-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-height: 208px;
+  padding: 20px 22px;
 }
-.desk-monitor__hint {
-  padding: 6px 16px;
-  background: #284748;
-  color: #f5d495;
-  text-align: right;
-  font-size: 23px;
+.wall-paper-card__meta {
+  color: #655E54;
+  font-size: 15px;
 }
-.desk-monitor:hover,
-.desk-monitor:focus-visible {
-  box-shadow: inset 0 0 20px #8ad4c15c;
+.wall-paper-card strong {
+  font: var(--serif-bold) 23px/1.25 var(--serif);
 }
-.desk-monitor:is(:hover, :focus-visible) .desk-monitor__hint {
-  background: #385b59;
-  color: #fff1bc;
+.wall-paper-card p {
+  display: -webkit-box;
+  margin: 2px 0 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: #5B564F;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.paper-section-link {
+  padding: 5px 12px;
+  border: 1px solid #D8D0C3;
+  border-radius: 2px;
+  background: #FFF;
+  color: #403B33;
+  font-size: 16px;
 }
 
+/* East desk papers */
+.desk-resume,
+.desk-skills {
+  width: 100%;
+  height: 100%;
+}
 .desk-resume {
   display: flex;
   flex-direction: column;
-  background: linear-gradient(110deg, #f9eedb, #eee0c5);
-  color: #433b32;
 }
 .desk-resume button {
   border: 0;
-  border-radius: 0;
   background: transparent;
   color: inherit;
   text-align: left;
-  cursor: pointer;
+}
+.desk-resume__sheet,
+.desk-skills {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 36px;
 }
 .desk-resume__sheet {
   flex: 1;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  padding: 15px 16px 7px;
+  padding-bottom: 0;
 }
-.desk-resume__tag {
-  padding-bottom: 6px;
-  border-bottom: 2px solid #966e46;
-  font: 600 11px/1.2 ui-monospace, monospace;
-  letter-spacing: 0.12em;
-}
-.desk-resume__tag small {
-  float: right;
-  color: #526953;
-  font-size: 9px;
-  letter-spacing: 0;
+.desk-paper-label {
+  padding-bottom: 15px;
+  border-bottom: 2px solid #D8D0C3;
+  font-size: 27px;
+  font-weight: 650;
 }
 .desk-resume__name {
-  margin: 9px 0 3px;
-  font: 600 43px/1 var(--serif);
+  margin: 20px 0 7px;
+  font: 600 64px/1 var(--serif);
 }
 .desk-resume__role {
-  font-size: 15px;
-  line-height: 1.35;
+  font-size: 27px;
+  line-height: 1.34;
 }
 .desk-resume__summary {
-  margin: 11px 0;
-  font: 13px/1.45 var(--serif);
-}
-.desk-resume__read {
-  margin-top: auto;
-  color: #845b37;
-  font-size: 16px;
+  margin-top: 22px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  color: #5B564F;
+  font-size: 23px;
+  line-height: 1.42;
 }
 .desk-resume .desk-resume__sublink {
-  flex: 0 0 20%;
-  padding: 8px 16px;
-  background: #e3d1b0;
-  font-size: 15px;
+  padding: 16px 36px 26px;
+  font-size: 26px;
 }
-.desk-resume button:is(:hover, :focus-visible) {
-  background-color: #fff4df;
-  color: #754b27;
-}
-.desk-resume button:focus-visible,
-.desk-monitor:focus-visible {
-  outline: 3px solid #c79750;
-  outline-offset: -3px;
+.desk-skills__groups {
+  display: grid;
+  gap: 13px;
+  margin-top: 24px;
+  font-size: 27px;
 }
 
-/* ── West Wall: Reading & Notes Sketchbook Board (CSS3D) ── */
-.notes-board {
-  width: 820px;
-  height: 376px;
-  padding: 16px 20px 18px;
+/* Studio Monitor Screen CSS3D UI */
+.pano-stage button.desk-monitor-screen {
+  pointer-events: auto;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 14px;
-  pointer-events: auto;
+  padding: 0;
+  border: 2px solid #354154;
+  border-radius: 6px;
+  background:
+    radial-gradient(circle at 86% 18%, rgba(255, 184, 102, 0.16), transparent 52%),
+    linear-gradient(165deg, #1d2433 0%, #242d3f 100%);
+  color: #f3eee4;
+  text-align: left;
+  overflow: hidden;
+  box-shadow: inset 0 0 28px rgba(255, 198, 128, 0.08);
+  transition: border-color 0.18s, box-shadow 0.18s;
 }
-.notes-board__header {
+.pano-stage button.desk-monitor-screen:is(:hover, :focus-visible) {
+  border-color: #ffb86b;
+  box-shadow: 0 0 0 3px rgba(255, 184, 107, 0.35), inset 0 0 32px rgba(255, 198, 128, 0.16);
+  outline: none;
+}
+.desk-monitor-screen__bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 7px 14px;
-  border-radius: 10px;
-  background: rgba(255, 252, 246, 0.92);
-  border: 1.5px solid rgba(27, 47, 94, 0.18);
+  padding: 12px 18px;
+  background: rgba(16, 20, 29, 0.72);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 16px;
 }
-.notes-board__eyebrow {
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  color: #5d806c;
+.desk-monitor-screen__dots {
+  display: inline-flex;
+  gap: 7px;
+}
+.desk-monitor-screen__dots i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #e58b7b;
+}
+.desk-monitor-screen__dots i:nth-child(2) { background: #e8be6b; }
+.desk-monitor-screen__dots i:nth-child(3) { background: #7ab88f; }
+.desk-monitor-screen__title {
+  color: #cad5e6;
+}
+.desk-monitor-screen__status {
+  color: #7ee2b8;
+  font-size: 14px;
   font-weight: 700;
 }
-.notes-board__header h2 {
-  margin: 2px 0 0;
-  font: var(--serif-bold) 19px/1.2 var(--serif);
-  color: var(--ink);
-}
-.notes-board__grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
+.desk-monitor-screen__body {
   flex: 1;
-  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  padding: 18px 22px 12px;
+  align-content: center;
 }
-.note-card {
-  position: relative;
+.desk-monitor-screen__row {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  padding: 18px 16px 14px;
-  border-radius: 4px 12px 6px 10px;
-  border: 1.8px solid var(--ink);
-  background:
-    repeating-linear-gradient(180deg, transparent 0 23px, rgba(114, 145, 190, 0.12) 23px 24px),
-    #fffdf7;
-  text-align: left;
-  cursor: pointer;
-  transform: rotate(var(--note-rot, 0deg));
-  box-shadow: 3px 4px 0 var(--card-shadow);
-  transition: transform 0.25s cubic-bezier(0.22, 0.8, 0.2, 1), background-color 0.2s;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.055);
+  border-left: 3px solid #ffb86b;
 }
-.note-card:hover {
-  transform: rotate(0deg) translate3d(0, -6px, 14px) scale(1.03);
-  background-color: #fff8e6;
+.desk-monitor-screen__row:nth-child(even) {
+  border-left-color: #7ec7be;
 }
-.note-card__tape {
-  position: absolute;
-  top: -8px;
-  left: 50%;
-  width: 56px;
-  height: 15px;
-  margin-left: -28px;
-  background: rgba(232, 166, 63, 0.52);
-  transform: rotate(-2deg);
+.desk-monitor-screen__row strong {
+  font-size: 20px;
+  color: #fff6e8;
 }
-.note-card__meta {
-  font-size: 10.5px;
-  color: var(--muted);
-}
-.note-card strong {
-  margin-top: 7px;
-  font: var(--serif-bold) 16.5px/1.32 var(--serif);
-  color: var(--ink);
-}
-.note-card p {
-  margin: 8px 0 auto;
-  font-size: 12px;
-  line-height: 1.56;
-  color: #2c3e66;
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
+.desk-monitor-screen__row small {
+  font-size: 14.5px;
+  color: #b7c3d6;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
-.note-card__read {
-  margin-top: 10px;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #c57c22;
+.desk-monitor-screen__footer {
+  padding: 10px 22px 13px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #ffc582;
+  background: rgba(16, 20, 29, 0.42);
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 /* ── Companion 3D Speech / Invite Callout ── */
-.companion-callout {
+.companion-callout button {
   pointer-events: auto;
 }
 .companion-bubble {
@@ -954,10 +755,6 @@ button { -webkit-tap-highlight-color: var(--clear); }
   cursor: pointer;
   box-shadow: 3px 4px 0 var(--card-shadow);
   transition: transform 0.22s ease, background-color 0.2s;
-}
-.companion-invite-pill:hover {
-  transform: translateY(-3px) scale(1.04);
-  background: #fff6e0;
 }
 .companion-invite-pill__dot,
 .compass-chat-btn__dot {
@@ -1398,31 +1195,6 @@ button { -webkit-tap-highlight-color: var(--clear); }
   border-color: #a84e30;
 }
 
-/* ── Foreground Botanical Leaves & Toast ── */
-.pano-fg-leaves {
-  position: absolute;
-  z-index: 6;
-  left: -5%;
-  right: -5%;
-  bottom: -6%;
-  width: 110%;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.55s ease;
-}
-.pano-fg-leaves[data-ready] {
-  opacity: 0.58;
-}
-.home-pano[data-period="night"] .pano-fg-leaves[data-ready] {
-  opacity: 0.34;
-  filter: brightness(0.55) saturate(0.85);
-}
-.pano-fg-leaves img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
 .pano-toast {
   position: absolute;
   z-index: 16;
@@ -1799,13 +1571,16 @@ button { -webkit-tap-highlight-color: var(--clear); }
 /* ── Mobile & Reduced Motion Adaptations ── */
 @media (max-width: 760px) {
   .pano-topbar__hint { display: none; }
+  .compass-dock { gap: 3px; padding-inline: 7px; }
+  .compass-dial { padding-right: 4px; }
   .compass-dial__deg { display: none; }
-  .compass-zone-btn { padding: 6px 9px; font-size: 12px; }
+  .compass-dial__svg { width: 32px; height: 32px; }
+  .compass-dock__zones { gap: 2px; }
+  .compass-zone-btn { padding: 6px 5px; font-size: 12px; }
   .compass-zone-btn__bearing { display: none; }
-  .compass-chat-btn { padding: 6px 10px; font-size: 12px; }
+  .compass-chat-btn { padding: 6px 8px; font-size: 12px; }
   .life-keys {
-    top: 68px;
-    bottom: auto;
+    bottom: max(75px, calc(61px + env(safe-area-inset-bottom)));
     flex-direction: row;
     flex-wrap: wrap;
     left: 10px;
@@ -1814,7 +1589,6 @@ button { -webkit-tap-highlight-color: var(--clear); }
   }
   .life-keys button { padding: 5px 8px; font-size: 11.5px; }
   .ambient-lighting__current strong { display: none; }
-  .pano-fg-leaves[data-ready] { opacity: 0.36; }
   .companion-chat {
     top: auto;
     left: 10px;
@@ -1824,16 +1598,18 @@ button { -webkit-tap-highlight-color: var(--clear); }
     height: min(54dvh, 430px);
   }
 }
+@media (max-width: 380px) {
+  .compass-dial { display: none; }
+  .compass-zone-btn, .compass-chat-btn { font-size: 11.5px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .wall-frame__surface,
-  .exp-badge,
-  .desk-resume__sheet,
-  .note-card,
+  .pano-stage button.paper-card,
+  .pano-stage .paper-card button,
+  .paper-section-link,
   .compass-zone-btn {
     transition: none;
   }
-  .ambient-radio-btn[data-playing] .ambient-radio-btn__bars i,
-  .wall-frame__surface:hover .mini-map__ripple {
+  .ambient-radio-btn[data-playing] .ambient-radio-btn__bars i {
     animation: none;
   }
 }

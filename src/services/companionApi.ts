@@ -10,7 +10,6 @@ export type CompanionRoomAction =
   | { type: 'open_exhibit'; section: CardId; entryId?: string }
   | { type: 'set_lighting'; mode: LightingMode }
   | { type: 'toggle_radio'; play?: boolean }
-  | { type: 'play_guitar' }
   | { type: 'spin_globe' }
 
 export interface ChatMessage {
@@ -53,7 +52,6 @@ export const QUICK_PROMPTS: readonly QuickPrompt[] = [
   { id: 'projects', label: '🖼 推荐一个代表项目', prompt: '墙上挂着的项目里，最推荐我先看哪一个？' },
   { id: 'experience', label: '📌 聊聊实习与工作经历', prompt: '能带我看看 Ethan 的实习和工作经历吗？' },
   { id: 'vibe', label: '🌙 切到夜晚开灯听歌', prompt: '帮我把房间调成夜晚暖灯氛围，再放点轻音乐吧！' },
-  { id: 'guitar', label: '🎸 弹一段吉他听听', prompt: '墙角那把吉他能弹一段听听吗？' },
   { id: 'contact', label: '📄 看看简历与联系方式', prompt: '我想看看完整简历和联系方式，怎么找你？' },
 ]
 
@@ -74,7 +72,7 @@ export function buildCompanionSystemPrompt(ctx: CompanionContext): string {
     `项目画廊（北墙）：\n${projectSummary}`,
     `实习与工作经历（南墙）：\n${expSummary}`,
     `日常笔记（西墙）：\n${noteSummary}`,
-    `如需在回复时联动控制 3D 房间，可在回复末尾附带动作标记，例如 [ACTION:zone=projects] [ACTION:lighting=night] [ACTION:radio=on] [ACTION:guitar] [ACTION:globe]。`,
+    `如需在回复时联动控制 3D 房间，可在回复末尾附带动作标记，例如 [ACTION:zone=projects] [ACTION:lighting=night] [ACTION:radio=on] [ACTION:globe]。`,
   ].join('\n\n')
 }
 
@@ -92,8 +90,6 @@ function parseEmbeddedActions(raw: string): { cleanText: string; actions: Compan
         actions.push({ type: 'set_lighting', mode: val })
       } else if (key === 'radio') {
         actions.push({ type: 'toggle_radio', play: val !== 'off' })
-      } else if (key === 'guitar') {
-        actions.push({ type: 'play_guitar' })
       } else if (key === 'globe') {
         actions.push({ type: 'spin_globe' })
       }
@@ -222,8 +218,8 @@ function buildMockReply(input: string, ctx: CompanionContext): CompanionReplyRes
     }
     return {
       content: wantMusic
-        ? `好呀，已经帮你把房间调成「${modeName}」，顺手拧开了书桌上的复古收音机 📻 听着轻柔的和弦慢慢逛吧～`
-        : `没问题！已经帮你切换到「${modeName}」光影啦 ✨ 你也可以随时点书桌上的方块台灯或我身边的猫咪小夜灯来换光色。`,
+        ? `好呀，已经帮你把房间调成「${modeName}」，顺手打开了环境音乐 📻 听着轻柔的和弦慢慢逛吧～`
+        : `没问题！已经帮你切换到「${modeName}」光影啦 ✨ 你也可以随时点我身边的阅读灯或猫咪来换光色。`,
       mood: 'happy',
       autoActions,
       suggestedActions: [
@@ -233,15 +229,11 @@ function buildMockReply(input: string, ctx: CompanionContext): CompanionReplyRes
     }
   }
 
-  if (/吉他|弹|音乐|和弦|guitar/.test(q)) {
+  if (/地球仪|globe/.test(q)) {
     return {
-      content: '这就给你拨一串我最喜欢的 Gmaj9 暖和弦 🎸 平时写代码卡壳的时候，靠在书架边弹几下就会安静下来。',
+      content: '地球仪在南墙的矮柜上，我带你转过去看。',
       mood: 'happy',
-      autoActions: [{ type: 'play_guitar' }],
-      suggestedActions: [
-        { label: '🎸 再弹一次和弦', action: { type: 'play_guitar' } },
-        { label: '🌍 转一下地球仪', action: { type: 'spin_globe' } },
-      ],
+      autoActions: [{ type: 'spin_globe' }],
     }
   }
 
@@ -254,7 +246,7 @@ function buildMockReply(input: string, ctx: CompanionContext): CompanionReplyRes
         ? content.projects[2]
         : content.projects[0]
     return {
-      content: `帮你把视角转向正北面的「项目画廊」啦！墙上三幅木相框里装的都是实时微缩主页——我最推荐你先试试《${picked.title}》，${picked.detail}`,
+      content: `帮你把视角转向正北面的「项目画廊」啦！墙上三张纸卡印着项目的微缩预览——我最推荐你先试试《${picked.title}》，${picked.detail}`,
       mood: 'talking',
       autoActions: [{ type: 'turn_to_zone', zone: 'projects' }],
       suggestedActions: [
@@ -267,7 +259,7 @@ function buildMockReply(input: string, ctx: CompanionContext): CompanionReplyRes
   if (/实习|工作|经历|公司|履历|哪家|experience|intern/.test(q)) {
     const latest = content.experience[0]
     return {
-      content: `带你转到背后的软木「经历墙」看看 📌 目前最近的一段是在「${latest.title}」（${latest.period}），之前还在温室实验室做过创意开发实习。点墙上的工牌卡片就能看具体产出！`,
+      content: `带你转到南面的「经历墙」看看 📌 目前最近的一段是在「${latest.title}」（${latest.period}），之前还在温室实验室做过创意开发实习。点墙上的悬挂的纸卡就能看具体产出！`,
       mood: 'talking',
       autoActions: [{ type: 'turn_to_zone', zone: 'experience' }],
       suggestedActions: [
@@ -279,7 +271,7 @@ function buildMockReply(input: string, ctx: CompanionContext): CompanionReplyRes
 
   if (/简历|联系|邮箱|求职|技能|技术栈|学校|学历|resume|cv|email|github/.test(q)) {
     return {
-      content: `看右边百叶窗下的橡木书桌！Ethan 主修数字媒体与前端工程，擅长 ${resumeProfile.skillGroups[0].items.slice(0, 3).join(' / ')} 与 Three.js 创意交互。联系邮箱是 ${resumeProfile.email}，桌上的简历夹点开就能翻阅全文～`,
+      content: `看东边窗下的木书桌！Ethan 主修数字媒体与前端工程，擅长 ${resumeProfile.skillGroups[0].items.slice(0, 3).join(' / ')} 与 Three.js 创意交互。联系邮箱是 ${resumeProfile.email}，桌上的简历卡点开就能翻阅全文～`,
       mood: 'talking',
       autoActions: [{ type: 'turn_to_zone', zone: 'resume' }],
       suggestedActions: [
@@ -292,7 +284,7 @@ function buildMockReply(input: string, ctx: CompanionContext): CompanionReplyRes
   if (/笔记|文章|博客|手记|思考|写|note/.test(q)) {
     const note = content.notes[0]
     return {
-      content: `我左手边的亚麻板就是日常的「笔记角」📓 上面贴着关于动效阻尼、视频时间轴和光影留白的开发手记，比如《${note.title}》，欢迎随时翻开读读。`,
+      content: `我身旁的西墙就是日常的「笔记角」📓 墙上的纸卡收录了关于动效阻尼、视频时间轴和光影留白的开发手记，比如《${note.title}》，欢迎随时翻开读读。`,
       mood: 'talking',
       autoActions: [{ type: 'turn_to_zone', zone: 'notes' }],
       suggestedActions: [
@@ -303,12 +295,12 @@ function buildMockReply(input: string, ctx: CompanionContext): CompanionReplyRes
 
   if (/你好|嗨|谁|介绍|名字|逛|hello|hi/.test(q)) {
     return {
-      content: `嗨，欢迎来做客！我是 ${resumeProfile.name} 的小房间分身 👋 这里四面墙藏着他的作品与日常：北墙挂着真实项目相框、东边窗下是书桌简历、南墙钉着实习与工作履历、西墙是读书笔记角。想先去哪一面看看？`,
+      content: `嗨，欢迎来做客！我是 ${resumeProfile.name} 的小房间分身 👋 这里四面墙藏着他的作品与日常：北墙挂着真实项目相框、东边窗下是书桌简历、南墙的黄铜轨上挂着实习与工作履历、西墙是读书笔记角。想先去哪一面看看？`,
       mood: 'happy',
       suggestedActions: [
         { label: '🖼 看项目画廊', action: { type: 'turn_to_zone', zone: 'projects' } },
         { label: '💼 看书桌简历', action: { type: 'turn_to_zone', zone: 'resume' } },
-        { label: '📌 看经历照片墙', action: { type: 'turn_to_zone', zone: 'experience' } },
+        { label: '📌 看经历墙', action: { type: 'turn_to_zone', zone: 'experience' } },
       ],
     }
   }
@@ -319,7 +311,7 @@ function buildMockReply(input: string, ctx: CompanionContext): CompanionReplyRes
     suggestedActions: [
       { label: '🖼 带我看项目画廊', action: { type: 'turn_to_zone', zone: 'projects' } },
       { label: '📄 翻阅个人简历', action: { type: 'open_exhibit', section: 'resume', entryId: 'resume-overview' } },
-      { label: '🎸 拨一下墙角吉他', action: { type: 'play_guitar' } },
+      { label: '🌍 转一下地球仪', action: { type: 'spin_globe' } },
     ],
   }
 }

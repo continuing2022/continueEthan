@@ -125,198 +125,136 @@ export function ProjectMiniPreview({ kind, interactive = false }: { kind?: Entry
 
 export function ProjectFrameCard({
   entry,
-  index,
   onOpen,
   onNavigateSection,
 }: {
   entry: Entry
-  index: number
   onOpen: (sel: ExhibitSelection) => void
   onNavigateSection: (section: CardId) => void
 }) {
   return (
-    <div className="wall-frame" data-frame-index={index}>
-      <button
-        type="button"
-        className="wall-frame__surface"
-        onClick={() => onOpen({ section: 'projects', entryId: entry.id })}
-        aria-label={`查看项目：${entry.title}`}
-      >
-        <div className="wall-frame__spotlight" aria-hidden="true" />
-        <div className="wall-frame__viewport">
-          <ProjectMiniPreview kind={entry.previewKind} />
-        </div>
-        <div className="wall-frame__plaque">
-          <div className="wall-frame__plaque-main">
-            <span className="wall-frame__index">0{index + 1}</span>
-            <div>
-              <strong>{entry.title}</strong>
-              <small>{entry.meta}</small>
-            </div>
-          </div>
-          <span className="wall-frame__cta" onClick={(e) => {
-            if (e.altKey) {
-              e.stopPropagation()
-              onNavigateSection('projects')
-            }
-          }}>
-            点开检视 ↗
-          </span>
-        </div>
-      </button>
-    </div>
+    <button
+      type="button"
+      className="wall-frame paper-card"
+      onClick={(event) => {
+        if (event.altKey) onNavigateSection('projects')
+        else onOpen({ section: 'projects', entryId: entry.id })
+      }}
+      aria-label={`查看项目：${entry.title}`}
+    >
+      <div className="wall-frame__viewport" aria-hidden="true">
+        <ProjectMiniPreview kind={entry.previewKind} />
+      </div>
+      <div className="wall-frame__caption">
+        <strong>{entry.title}</strong>
+        <small>{entry.meta}</small>
+      </div>
+    </button>
   )
 }
 
-export function ExperiencePinboard({
-  onOpen,
-  onNavigateSection,
-}: {
+interface ExhibitCallbacks {
   onOpen: (sel: ExhibitSelection) => void
   onNavigateSection: (section: CardId) => void
-}) {
-  const items = content.experience
+}
+
+export function ExperienceCards({ onOpen, onNavigateSection }: ExhibitCallbacks) {
   return (
-    <div className="exp-board">
-      <div className="exp-board__header">
-        <div>
-          <span className="exp-board__eyebrow">INTERNSHIP & WORK JOURNEY</span>
-          <h2>实习与工作经历墙</h2>
-        </div>
-        <button
-          type="button"
-          className="exp-board__all-btn"
-          onClick={() => onNavigateSection('experience')}
-        >
-          完整履历页 →
-        </button>
-      </div>
-
-      <div className="exp-board__rail" aria-hidden="true">
-        <span className="exp-board__line" />
-      </div>
-
-      <div className="exp-board__cards">
-        {items.map((item, idx) => (
-          <button
-            key={item.id}
-            type="button"
-            className="exp-badge"
-            style={{ '--badge-tilt': `${idx === 0 ? -1.4 : idx === 1 ? 1.1 : -0.9}deg` } as React.CSSProperties}
-            onClick={() => onOpen({ section: 'experience', entryId: item.id })}
-          >
-            <span className="exp-badge__pin" aria-hidden="true" />
-            <span className="exp-badge__period">{item.period ?? item.meta}</span>
-            <strong className="exp-badge__title">{item.title}</strong>
-            <span className="exp-badge__role">{item.role ?? '前端研发'}</span>
-            <p className="exp-badge__desc">{item.detail}</p>
-            {item.tags && (
-              <div className="exp-badge__tags">
-                {item.tags.slice(0, 3).map((tag) => (
-                  <span key={tag}>{tag}</span>
-                ))}
-              </div>
-            )}
-          </button>
+    <section className="experience-cards" aria-label="实习与工作经历">
+      <div className="paper-card-row">
+        {content.experience.slice(0, 3).map(item => (
+          <div className="experience-card-hanger" key={item.id}>
+            <button
+              type="button"
+              className="paper-card wall-paper-card"
+              onClick={() => onOpen({ section: 'experience', entryId: item.id })}
+            >
+              <span className="wall-paper-card__meta">{item.period ?? item.meta}</span>
+              <strong>{item.title}</strong>
+              {item.role && <span>{item.role}</span>}
+              <p>{item.detail}</p>
+            </button>
+          </div>
         ))}
       </div>
-    </div>
+      <button type="button" className="paper-section-link" onClick={() => onNavigateSection('experience')}>
+        完整履历 →
+      </button>
+    </section>
   )
 }
 
-export function DeskResumeSheet({
-  onOpen,
-  onNavigateSection,
-}: {
-  onOpen: (sel: ExhibitSelection) => void
-  onNavigateSection: (section: CardId) => void
-}) {
+export function DeskResumeSheet({ onOpen, onNavigateSection }: ExhibitCallbacks) {
   return (
-    <div className="desk-resume">
+    <div className="desk-resume paper-card">
       <button
         type="button"
         className="desk-resume__sheet"
         onClick={() => onOpen({ section: 'resume', entryId: 'resume-overview' })}
-        aria-label="展开桌面个人简历夹"
+        aria-label="翻阅个人简历"
       >
-        <span className="desk-resume__tag">CURRICULUM VITAE <small>OPEN · 2026</small></span>
+        <span className="desk-paper-label">个人简历</span>
         <strong className="desk-resume__name">{resumeProfile.name}</strong>
         <span className="desk-resume__role">{resumeProfile.role}</span>
         <span className="desk-resume__summary">{resumeProfile.summary}</span>
-        <strong className="desk-resume__read">点击翻阅完整简历 ↗</strong>
       </button>
-
       <button
         type="button"
         className="desk-resume__sublink"
         onClick={() => onNavigateSection('resume')}
       >
-        打开独立简历页 (/resume) →
+        完整简历 →
       </button>
     </div>
   )
 }
 
-export function DeskMonitorWidget({ onOpen }: { onOpen: (sel: ExhibitSelection) => void }) {
+export function DeskSkillsCard({ onOpen }: { onOpen: ExhibitCallbacks['onOpen'] }) {
   return (
     <button
       type="button"
-      className="desk-monitor"
+      className="desk-skills desk-monitor-screen"
       onClick={() => onOpen({ section: 'resume', entryId: 'resume-skills' })}
-      aria-label="查看技能栈与工程方向"
+      aria-label="查看显示器上的技术栈与工程方向"
     >
-      <span className="desk-monitor__bar">ethan@studio:~/skills</span>
-      <span className="desk-monitor__grid">
+      <span className="desk-monitor-screen__bar">
+        <span className="desk-monitor-screen__dots" aria-hidden="true"><i /><i /><i /></span>
+        <span className="desk-monitor-screen__title">ethan@studio:~/skills</span>
+        <span className="desk-monitor-screen__status">● LIVE</span>
+      </span>
+      <span className="desk-monitor-screen__body">
         {resumeProfile.skillGroups.map(group => (
-          <span key={group.label} title={group.items.join(' · ')}>{group.label}</span>
+          <span className="desk-monitor-screen__row" key={group.label}>
+            <strong>{group.label}</strong>
+            <small>{group.items.slice(0, 3).join(' · ')}</small>
+          </span>
         ))}
       </span>
-      <strong className="desk-monitor__hint">点击查看技术栈详情 →</strong>
+      <span className="desk-monitor-screen__footer">点击展开技术栈与工程详情 ↗</span>
     </button>
   )
 }
 
-export function NotesSketchBoard({
-  onOpen,
-  onNavigateSection,
-}: {
-  onOpen: (sel: ExhibitSelection) => void
-  onNavigateSection: (section: CardId) => void
-}) {
-  const items = content.notes
+export function NotesCards({ onOpen, onNavigateSection }: ExhibitCallbacks) {
   return (
-    <div className="notes-board">
-      <div className="notes-board__header">
-        <div>
-          <span className="notes-board__eyebrow">FIELD NOTES & SKETCHBOOK</span>
-          <h2>日常思考与开发手记</h2>
-        </div>
-        <button
-          type="button"
-          className="notes-board__all-btn"
-          onClick={() => onNavigateSection('notes')}
-        >
-          全部笔记 →
-        </button>
-      </div>
-
-      <div className="notes-board__grid">
-        {items.map((note, idx) => (
+    <section className="notes-cards" aria-label="开发手记">
+      <div className="paper-card-row">
+        {content.notes.map(note => (
           <button
-            key={note.id}
             type="button"
-            className="note-card"
-            style={{ '--note-rot': `${idx === 0 ? -1.6 : idx === 1 ? 1.2 : -0.8}deg` } as React.CSSProperties}
+            className="paper-card wall-paper-card"
+            key={note.id}
             onClick={() => onOpen({ section: 'notes', entryId: note.id })}
           >
-            <span className="note-card__tape" aria-hidden="true" />
-            <span className="note-card__meta">{note.meta}</span>
+            <span className="wall-paper-card__meta">{note.meta}</span>
             <strong>{note.title}</strong>
             <p>{note.detail}</p>
-            <span className="note-card__read">翻开阅读 ↗</span>
           </button>
         ))}
       </div>
-    </div>
+      <button type="button" className="paper-section-link" onClick={() => onNavigateSection('notes')}>
+        全部笔记 →
+      </button>
+    </section>
   )
 }

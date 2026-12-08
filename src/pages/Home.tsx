@@ -16,7 +16,6 @@ import {
 } from '../components/PanoramaRoom/PanoramaStage'
 import {
   createAmbientRadio,
-  playGuitarChord,
   playLampSwitch,
   playSoftChime,
 } from '../components/PanoramaRoom/sound'
@@ -41,19 +40,19 @@ import {
 import { content } from './content'
 
 const CYCLE_ORDER: readonly TimePeriod[] = ['morning', 'afternoon', 'night']
-const BOY_VIEW = { yaw: -118, pitch: -4.5 } as const
+const BOY_VIEW = { yaw: -114, pitch: -12 } as const
 
 function createWelcomeMessage(): ChatMessage {
   return {
     id: 'welcome-0',
     role: 'assistant',
     content:
-      '唔…醒啦 👋 欢迎来到 Ethan 的小房间！你可以问我关于他的项目、实习经历、简历联系方式，或者让我直接带你转头看墙上的画框、调灯光、弹吉他～',
+      '唔…醒啦 👋 欢迎来到 Ethan 的小房间！你可以问我关于他的项目、实习经历、简历联系方式，或者让我直接带你转头看墙上的画框、调灯光、放点轻音乐。',
     createdAt: Date.now(),
     actionLabels: [
       { label: '🖼 带我看项目画廊', action: { type: 'turn_to_zone', zone: 'projects' } },
       { label: '📄 翻阅桌面简历', action: { type: 'open_exhibit', section: 'resume', entryId: 'resume-overview' } },
-      { label: '🎸 弹一段吉他', action: { type: 'play_guitar' } },
+      { label: '🌇 午后夕照', action: { type: 'set_lighting', mode: 'afternoon' } },
     ],
   }
 }
@@ -70,11 +69,11 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
       const zone = roomZones.find((z) => z.id === returnFrom)
       if (zone) return { yaw: zone.yaw, pitch: zone.pitch }
     }
-    return { yaw: 0, pitch: 1.2 }
+    return { yaw: 0, pitch: -4 }
   }, [returnFrom])
 
   const [yaw, setYaw] = useState(initialAngles.yaw)
-  const [lightingMode, setLightingMode] = useState<LightingMode>('auto')
+  const [lightingMode, setLightingMode] = useState<LightingMode>('afternoon')
   const [clockPeriod, setClockPeriod] = useState<TimePeriod>(() => detectTimePeriod())
   const [selection, setSelection] = useState<ExhibitSelection | null>(null)
   const [webglAvailable, setWebglAvailable] = useState(true)
@@ -86,7 +85,6 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
   const [chatBusy, setChatBusy] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const [radioPlaying, setRadioPlaying] = useState(false)
-  const [leavesLoaded, setLeavesLoaded] = useState(false)
 
   const companionTimer = useRef<number | undefined>(undefined)
   const toastTimer = useRef<number | undefined>(undefined)
@@ -126,7 +124,6 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
       if (typeof forcePlay === 'boolean' && forcePlay === currently) return
       const next = radioRef.current.toggle()
       setRadioPlaying(next)
-      stageRef.current?.pulseRadio(next)
       showToast(next ? '📻 复古收音机已开启轻环境和弦' : '📻 复古收音机已静音')
     },
     [showToast],
@@ -183,12 +180,8 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
         setLightingMode(action.mode)
       } else if (action.type === 'toggle_radio') {
         setRadioState(action.play)
-      } else if (action.type === 'play_guitar') {
-        stageRef.current?.turnTo(-75, -1)
-        playGuitarChord()
-        stageRef.current?.pluckGuitar()
       } else if (action.type === 'spin_globe') {
-        stageRef.current?.turnTo(-72, 1)
+        stageRef.current?.turnTo(-168, -10)
         playSoftChime()
         stageRef.current?.spinGlobe()
       }
@@ -296,20 +289,10 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
         cycleLampMood()
         return
       }
-      if (id === 'radio') {
-        handleToggleRadio()
-        return
-      }
       if (id === 'globe') {
         playSoftChime()
         stageRef.current?.spinGlobe()
         showToast('🌍 地球仪轻轻转了一圈 · 下一站想去哪里散步？')
-        return
-      }
-      if (id === 'guitar') {
-        playGuitarChord()
-        stageRef.current?.pluckGuitar()
-        showToast('🎸 拨响了一串温暖的 Gmaj9 和弦')
         return
       }
       if (id === 'companion') {
@@ -324,26 +307,16 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
           return
         }
         doorTimer.current = window.setTimeout(() => {
-          if (lifeTuning.doorAction === 'home') {
-            const angles = stageRef.current?.getAngles()
-            if (angles) saveRoomView(angles.yaw, angles.pitch)
-            void navigate('/')
-            return
-          }
           setSelection({ section: 'resume', entryId: 'resume-overview' })
           showToast('门开了，联系方式和简历在这里')
         }, lifeTuning.door.actionDelayMs)
-        return
-      }
-      if (id === 'basketball') {
-        if (stageRef.current?.shootBasketball()) showToast('🏀 球出手了')
         return
       }
       if (id === 'skate') {
         if (stageRef.current?.rollSkate()) showToast('🛹 滑出去，又自己滚回来')
       }
     },
-    [cycleLampMood, handleToggleRadio, navigate, openCompanionChat, showToast],
+    [cycleLampMood, openCompanionChat, showToast],
   )
 
   const triggerLife = useCallback((id: LifePropId, turn: boolean) => {
@@ -413,7 +386,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
       <header className="pano-topbar">
         <div className="pano-topbar__brand">
           <SiteBrand home />
-          <span className="pano-topbar__hint">拖拽 360° 环视房间 · 点击画框或唤醒角落小男孩对话</span>
+          <span className="pano-topbar__hint">拖拽 360° 环视房间 · 点击纸卡或和小男孩对话</span>
         </div>
 
         <TimeLightingControls
@@ -472,23 +445,6 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
           </div>
         </section>
       )}
-
-      {/* Subtle foreground out-of-focus botanical leaves framing */}
-      <div
-        className="pano-fg-leaves"
-        data-ready={leavesLoaded || undefined}
-        style={{
-          transform: reduced ? undefined : `translate3d(${Math.sin((yaw * Math.PI) / 180) * -14}px, 0, 0)`,
-        }}
-        aria-hidden="true"
-      >
-        <img
-          src={sceneAsset('fg_leaves.png')}
-          alt=""
-          decoding="async"
-          onLoad={() => setLeavesLoaded(true)}
-        />
-      </div>
 
       {toast && (
         <div className="pano-toast" role="status" aria-live="polite">

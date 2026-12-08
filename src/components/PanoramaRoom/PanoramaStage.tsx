@@ -1,6 +1,6 @@
 import {
   ACESFilmicToneMapping,
-  PCFShadowMap,
+  BasicShadowMap,
   PerspectiveCamera,
   Raycaster,
   Scene,
@@ -16,6 +16,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type Ref,
 } from 'react'
 import { createPortal } from 'react-dom'
@@ -39,24 +40,22 @@ import {
   turnDistance,
 } from './panoramaMath'
 import {
-  DeskMonitorWidget,
+  DeskSkillsCard,
   DeskResumeSheet,
-  ExperiencePinboard,
-  NotesSketchBoard,
+  ExperienceCards,
+  NotesCards,
   ProjectFrameCard,
   type ExhibitSelection,
 } from './WallExhibits'
+import { experienceRail, readingSeat, roomPalette } from './roomPalette'
 
 export interface PanoramaStageHandle {
   turnTo: (yaw: number, pitch?: number) => void
   nudge: (dYaw: number, dPitch: number) => void
   spinGlobe: () => void
-  pluckGuitar: () => void
-  pulseRadio: (playing: boolean) => void
   nudgeCompanion: () => void
   setCompanionMood: (mood: CompanionMood) => void
   toggleDoor: () => boolean
-  shootBasketball: () => boolean
   rollSkate: () => boolean
   getAngles: () => { yaw: number; pitch: number }
 }
@@ -69,12 +68,12 @@ interface SlotDef {
 }
 
 const SLOT_DEFS: readonly SlotDef[] = [
-  { key: 'project-0', pos: [-1.36, 1.84, -3.725], rot: [0, 0, 0], scale: 0.0025 },
-  { key: 'project-1', pos: [0, 1.9, -3.725], rot: [0, 0, 0], scale: 0.0025 },
-  { key: 'project-2', pos: [1.36, 1.84, -3.725], rot: [0, 0, 0], scale: 0.0025 },
-  { key: 'exp-board', pos: [0, 1.84, 3.72], rot: [0, Math.PI, 0], scale: 0.0033 },
-  { key: 'notes-board', pos: [-3.72, 1.82, 0.55], rot: [0, Math.PI / 2, 0], scale: 0.00308 },
-  { key: 'companion-bubble', pos: [-2.42, 1.24, 2.08], rot: [0, 2.32, 0], scale: 0.00235 },
+  { key: 'project-0', pos: [-1.19, 1.88, -3.765], rot: [0, 0, 0], scale: 0.00235 },
+  { key: 'project-1', pos: [0, 1.88, -3.765], rot: [0, 0, 0], scale: 0.00235 },
+  { key: 'project-2', pos: [1.19, 1.88, -3.765], rot: [0, 0, 0], scale: 0.00235 },
+  { key: 'experience', pos: [0, experienceRail.height - 0.48, experienceRail.z - 0.011], rot: [0, Math.PI, 0], scale: 0.003 },
+  { key: 'notes', pos: [-3.755, 1.88, -0.64], rot: [0, Math.PI / 2, 0], scale: 0.0029 },
+  { key: 'companion-bubble', pos: [readingSeat[0] + 0.10, 1.36, readingSeat[2] - 0.045], rot: [0, 1.99, 0], scale: 0.00235 },
 ]
 
 export function PanoramaStage({
@@ -113,7 +112,6 @@ export function PanoramaStage({
   const rootRef = useRef<HTMLDivElement>(null)
   const webglHostRef = useRef<HTMLDivElement>(null)
   const cssHostRef = useRef<HTMLDivElement>(null)
-  const radioPlayingRef = useRef(false)
   const builtRef = useRef<BuiltRoomScene | null>(null)
   const [hoveredProp, setHoveredProp] = useState<{ label: string; x: number; y: number } | null>(null)
   const [isDragging, setIsDragging] = useState(false)
@@ -121,11 +119,12 @@ export function PanoramaStage({
   // Persistent DOM portals mounted inside CSS3DObjects
   const slots = useMemo(() => {
     if (typeof document === 'undefined') return []
-    const keys = [...SLOT_DEFS.map(def => def.key), 'desk-monitor', 'desk-resume']
+    const keys = [...SLOT_DEFS.map(def => def.key), 'desk-skills', 'desk-resume']
     return keys.map(key => {
       const el = document.createElement('div')
       el.className = `css3d-slot css3d-slot--${key}`
       const obj = new CSS3DObject(el)
+      el.style.pointerEvents = 'none'
       const def = SLOT_DEFS.find(slot => slot.key === key)
       if (def) {
         obj.rotation.order = 'YXZ'
@@ -198,15 +197,6 @@ export function PanoramaStage({
       builtRef.current?.spinGlobe()
       wakeLoopRef.current()
     },
-    pluckGuitar: () => {
-      builtRef.current?.pluckGuitar()
-      wakeLoopRef.current()
-    },
-    pulseRadio: (playing: boolean) => {
-      radioPlayingRef.current = playing
-      builtRef.current?.pulseRadio(playing)
-      wakeLoopRef.current()
-    },
     nudgeCompanion: () => {
       builtRef.current?.nudgeCompanion()
       wakeLoopRef.current()
@@ -220,11 +210,6 @@ export function PanoramaStage({
       wakeLoopRef.current()
       return opening
     },
-    shootBasketball: () => {
-      const started = builtRef.current?.shootBasketball() ?? false
-      wakeLoopRef.current()
-      return started
-    },
     rollSkate: () => {
       const started = builtRef.current?.rollSkate() ?? false
       wakeLoopRef.current()
@@ -237,13 +222,21 @@ export function PanoramaStage({
   }))
 
   // Keep latest callbacks in refs for event listeners
-  const callbacksRef = useRef({ onViewChange, onPropTrigger, onWebGLStatus })
-  callbacksRef.current = { onViewChange, onPropTrigger, onWebGLStatus }
+  const callbacksRef = useRef({ onViewChange, onPropTrigger, onWebGLStatus, modalOpen })
+  callbacksRef.current = { onViewChange, onPropTrigger, onWebGLStatus, modalOpen }
 
   useEffect(() => {
     builtRef.current?.setTimePeriod(period)
     wakeLoopRef.current()
   }, [period])
+
+  useEffect(() => {
+    if (modalOpen) {
+      setHoveredProp(null)
+      builtRef.current?.setHover(null)
+      wakeLoopRef.current()
+    }
+  }, [modalOpen])
 
   useEffect(() => {
     builtRef.current?.setCompanionMood(companionMood)
@@ -257,22 +250,22 @@ export function PanoramaStage({
     if (!webglHost || !cssHost || !root) return
 
     const canvas = document.createElement('canvas')
-    const gl =
-      canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' }) ||
-      canvas.getContext('webgl', { alpha: false, antialias: true })
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' })
     if (!gl) {
       callbacksRef.current.onWebGLStatus(false)
       return
     }
 
-    const renderer = new WebGLRenderer({ canvas, context: gl as WebGLRenderingContext, antialias: true })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    const compactDisplay = window.matchMedia('(any-pointer: coarse)').matches ||
+      (window.devicePixelRatio > 1 && Math.min(window.screen.width, window.screen.height) <= 820)
+    const renderer = new WebGLRenderer({ canvas, context: gl, antialias: true })
+    const displayPixelRatio = () => Math.min(window.devicePixelRatio || 1, compactDisplay ? 1.5 : 2)
+    renderer.setPixelRatio(displayPixelRatio())
     renderer.shadowMap.enabled = true
-    // In Three r187 PCFShadowMap implements soft hardware filtering; PCFSoftShadowMap was removed.
-    renderer.shadowMap.type = PCFShadowMap
+    renderer.shadowMap.type = BasicShadowMap
     renderer.outputColorSpace = SRGBColorSpace
     renderer.toneMapping = ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.04
+    renderer.toneMappingExposure = 1.02
 
     const cssRenderer = new CSS3DRenderer()
     cssRenderer.domElement.className = 'css3d-renderer-root'
@@ -280,18 +273,15 @@ export function PanoramaStage({
     const innerView = cssRenderer.domElement.firstElementChild as HTMLElement | null
     if (innerView) innerView.style.pointerEvents = 'none'
 
-    const compactDisplay = window.matchMedia('(any-pointer: coarse)').matches ||
-      (window.devicePixelRatio > 1 && Math.min(window.screen.width, window.screen.height) <= 820)
     const built = buildRoomScene(Math.min(8, renderer.capabilities.getMaxAnisotropy()),
-      compactDisplay ? 512 : 1024, reducedMotion, period, wakeLoop)
-    built.pulseRadio(radioPlayingRef.current)
+      compactDisplay ? 1024 : 2048, reducedMotion, period, wakeLoop)
     built.setCompanionMood(companionMood)
     builtRef.current = built
 
     const cssScene = new Scene()
     const deskFaces = new Map([
-      ['desk-monitor', built.monitorScreenAnchor],
-      ['desk-resume', built.resumeEaselAnchor],
+      ['desk-skills', built.skillsAnchor],
+      ['desk-resume', built.resumeAnchor],
     ])
     for (const slot of slots) {
       const surface = deskFaces.get(slot.key)
@@ -342,13 +332,12 @@ export function PanoramaStage({
       const yawRad = (effYaw * Math.PI) / 180
       const pitchRad = (effPitch * Math.PI) / 180
 
-      // Keep both ends of the 2.32 m desk inside portrait frames near the east preset.
-      // Blend the lens as the user turns so the other three walls retain their framing.
+      // On narrow screens the west wall spans both the reading nook and notes.
       const baseFov = roomVerticalFovDeg(camera.aspect, roomPanoramaLayout)
-      const deskFov = 2 * Math.atan(0.49 / camera.aspect) * 180 / Math.PI
-      const eastWeight = Math.max(0, 1 - Math.abs(turnDistance(effYaw, 90)) / 65)
-      const blend = eastWeight * eastWeight * (3 - 2 * eastWeight)
-      const fov = baseFov + Math.max(0, deskFov - baseFov) * blend
+      const westFov = 2 * Math.atan(0.66 / camera.aspect) * 180 / Math.PI
+      const westWeight = Math.max(0, 1 - Math.abs(turnDistance(effYaw, -90)) / 42)
+      const blend = westWeight * westWeight * (3 - 2 * westWeight)
+      const fov = baseFov + Math.max(0, westFov - baseFov) * blend
       if (camera.fov !== fov) {
         camera.fov = fov
         camera.updateProjectionMatrix()
@@ -398,7 +387,9 @@ export function PanoramaStage({
       camera.aspect = aspect
       camera.fov = roomVerticalFovDeg(aspect, roomPanoramaLayout)
       camera.updateProjectionMatrix()
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+      const pixelRatio = displayPixelRatio()
+      renderer.setPixelRatio(pixelRatio)
+      built.setPixelRatio(pixelRatio)
       renderer.setSize(width, height, false)
       cssRenderer.setSize(width, height)
       renderCurrentFrame(true)
@@ -408,6 +399,7 @@ export function PanoramaStage({
     let lastTime = performance.now()
     let elapsed = 0
     let ambientOnly = false
+    let propHovered = false
 
     function stepFrame(now: number) {
       rafId = 0
@@ -424,6 +416,7 @@ export function PanoramaStage({
       let moving = st.dragging
 
       if (st.springActive && !st.dragging) {
+        if (propHovered) clearHover()
         const diffYaw = st.targetYaw - st.yaw
         const diffPitch = st.targetPitch - st.pitch
         const ease = 1 - Math.exp(-7.2 * dt)
@@ -500,12 +493,13 @@ export function PanoramaStage({
       ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1
       ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1
       raycaster.setFromCamera(ndc, camera)
-      const hits = raycaster.intersectObjects(built.interactiveMeshes, false)
-      if (!hits.length) return null
-      const first = hits[0].object
-      const id = first.userData.interactiveId as InteractivePropId | undefined
-      const label = first.userData.interactiveLabel as string | undefined
-      return id && label ? { id, label } : null
+      const hits = raycaster.intersectObjects(built.raycastMeshes, false)
+      const first = hits.find(hit => {
+        const test = hit.object.userData.hitTest
+        return !test || (hit.uv && test(hit.uv.x, hit.uv.y))
+      })?.object
+      if (!first?.userData.interactiveId) return null
+      return { id: first.userData.interactiveId, label: first.userData.interactiveLabel }
     }
 
     // Pointer drag-to-look & click guard
@@ -550,25 +544,19 @@ export function PanoramaStage({
         st.pitch = clampPitch(st.pitch + dPitch)
         st.velYaw = reducedMotion ? 0 : dYaw * 42
         st.velPitch = reducedMotion ? 0 : dPitch * 28
-        setHoveredProp(null)
-        built.setLifeHover(null)
-        wakeLoop()
+        clearHover()
         return
       }
 
       // Hover check on 3D props when not over a DOM exhibit button
       const overDomInteractive = (e.target as HTMLElement | null)?.closest?.('button, a')
-      if (overDomInteractive) {
-        setHoveredProp(null)
-        built.setLifeHover(null)
+      if (overDomInteractive || e.pointerType === 'touch' || callbacksRef.current.modalOpen || !root.contains(e.target as Node)) {
+        clearHover()
       } else {
         const hit = raycastProp(e.clientX, e.clientY)
-        built.setLifeHover(hit?.id ?? null)
-        if (hit) {
-          setHoveredProp({ label: hit.label, x: e.clientX, y: e.clientY })
-        } else {
-          setHoveredProp(null)
-        }
+        built.setHover(hit?.id ?? null)
+        propHovered = Boolean(hit)
+        setHoveredProp(hit ? { label: hit.label, x: e.clientX, y: e.clientY } : null)
       }
       wakeLoop()
     }
@@ -580,7 +568,7 @@ export function PanoramaStage({
       st.dragging = false
       st.dragPointerId = -1
       setIsDragging(false)
-      if (wasDrag) {
+      if (wasDrag || e.type === 'pointercancel') {
         st.suppressClickUntil = performance.now() + 180
       } else {
         const overDomInteractive = (e.target as HTMLElement | null)?.closest?.('button, a')
@@ -589,6 +577,13 @@ export function PanoramaStage({
           if (hit) callbacksRef.current.onPropTrigger(hit.id)
         }
       }
+      wakeLoop()
+    }
+
+    const clearHover = () => {
+      propHovered = false
+      setHoveredProp(null)
+      built.setHover(null)
       wakeLoop()
     }
 
@@ -604,6 +599,7 @@ export function PanoramaStage({
     const onWheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaX) < 1 && Math.abs(e.deltaY) < 1) return
       e.preventDefault()
+      clearHover()
       const st = motionState.current
       st.springActive = false
       const primaryHorizontal = Math.abs(e.deltaX) >= Math.abs(e.deltaY)
@@ -618,6 +614,7 @@ export function PanoramaStage({
     const observer = new ResizeObserver(resize)
     observer.observe(root)
     root.addEventListener('pointerdown', onPointerDown)
+    root.addEventListener('pointerleave', clearHover)
     window.addEventListener('pointermove', onPointerMove, { passive: true })
     window.addEventListener('pointerup', finishPointer)
     window.addEventListener('pointercancel', finishPointer)
@@ -635,6 +632,7 @@ export function PanoramaStage({
       wakeLoopRef.current = () => {}
       builtRef.current = null
       root.removeEventListener('pointerdown', onPointerDown)
+      root.removeEventListener('pointerleave', clearHover)
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerup', finishPointer)
       window.removeEventListener('pointercancel', finishPointer)
@@ -653,6 +651,7 @@ export function PanoramaStage({
     <div
       ref={rootRef}
       className="pano-stage"
+      style={{ '--room-highlight': roomPalette.highlight, '--room-ink': roomPalette.ink } as CSSProperties}
       data-dragging={isDragging || undefined}
       data-prop-hover={hoveredProp ? 'true' : undefined}
       aria-hidden={modalOpen || undefined}
@@ -676,7 +675,6 @@ export function PanoramaStage({
           ? createPortal(
               <ProjectFrameCard
                 entry={proj}
-                index={idx}
                 onOpen={onSelectExhibit}
                 onNavigateSection={onNavigateSection}
               />,
@@ -691,19 +689,19 @@ export function PanoramaStage({
           slotMap.get('desk-resume')!,
         )}
 
-      {slotMap.get('desk-monitor') &&
-        createPortal(<DeskMonitorWidget onOpen={onSelectExhibit} />, slotMap.get('desk-monitor')!)}
+      {slotMap.get('desk-skills') &&
+        createPortal(<DeskSkillsCard onOpen={onSelectExhibit} />, slotMap.get('desk-skills')!)}
 
-      {slotMap.get('exp-board') &&
+      {slotMap.get('experience') &&
         createPortal(
-          <ExperiencePinboard onOpen={onSelectExhibit} onNavigateSection={onNavigateSection} />,
-          slotMap.get('exp-board')!,
+          <ExperienceCards onOpen={onSelectExhibit} onNavigateSection={onNavigateSection} />,
+          slotMap.get('experience')!,
         )}
 
-      {slotMap.get('notes-board') &&
+      {slotMap.get('notes') &&
         createPortal(
-          <NotesSketchBoard onOpen={onSelectExhibit} onNavigateSection={onNavigateSection} />,
-          slotMap.get('notes-board')!,
+          <NotesCards onOpen={onSelectExhibit} onNavigateSection={onNavigateSection} />,
+          slotMap.get('notes')!,
         )}
 
       {slotMap.get('companion-bubble') &&
