@@ -2,6 +2,7 @@ import {
   ACESFilmicToneMapping,
   BasicShadowMap,
   PerspectiveCamera,
+  Plane,
   Raycaster,
   Scene,
   SRGBColorSpace,
@@ -42,12 +43,13 @@ import {
 import {
   DeskSkillsCard,
   DeskResumeSheet,
-  ExperienceCards,
+  ExperienceProjection,
   NotesCards,
   ProjectFrameCard,
   type ExhibitSelection,
 } from './WallExhibits'
-import { experienceRail, readingSeat, roomPalette } from './roomPalette'
+import { experienceProjection, readingSeat, roomPalette } from './roomPalette'
+import type { CurtainSide } from './createWindowCurtains'
 
 export interface PanoramaStageHandle {
   turnTo: (yaw: number, pitch?: number) => void
@@ -68,10 +70,10 @@ interface SlotDef {
 }
 
 const SLOT_DEFS: readonly SlotDef[] = [
-  { key: 'project-0', pos: [-1.19, 1.88, -3.765], rot: [0, 0, 0], scale: 0.00235 },
-  { key: 'project-1', pos: [0, 1.88, -3.765], rot: [0, 0, 0], scale: 0.00235 },
-  { key: 'project-2', pos: [1.19, 1.88, -3.765], rot: [0, 0, 0], scale: 0.00235 },
-  { key: 'experience', pos: [0, experienceRail.height - 0.48, experienceRail.z - 0.011], rot: [0, Math.PI, 0], scale: 0.003 },
+  { key: 'project-0', pos: [-1.08, 1.56, -3.765], rot: [0, 0, 0], scale: 0.002 },
+  { key: 'project-1', pos: [0, 1.56, -3.765], rot: [0, 0, 0], scale: 0.002 },
+  { key: 'project-2', pos: [1.08, 1.56, -3.765], rot: [0, 0, 0], scale: 0.002 },
+  { key: 'experience', pos: experienceProjection.center, rot: [0, Math.PI, 0], scale: experienceProjection.scale },
   { key: 'notes', pos: [-3.755, 1.88, -0.64], rot: [0, Math.PI / 2, 0], scale: 0.0029 },
   { key: 'companion-bubble', pos: [readingSeat[0] + 0.10, 1.36, readingSeat[2] - 0.045], rot: [0, 1.99, 0], scale: 0.00235 },
 ]
@@ -113,8 +115,9 @@ export function PanoramaStage({
   const webglHostRef = useRef<HTMLDivElement>(null)
   const cssHostRef = useRef<HTMLDivElement>(null)
   const builtRef = useRef<BuiltRoomScene | null>(null)
-  const [hoveredProp, setHoveredProp] = useState<{ label: string; x: number; y: number } | null>(null)
+  const [hoveredProp, setHoveredProp] = useState<(PropHit & { x: number; y: number }) | null>(null)
   const [isDragging, setIsDragging] = useState(false)
+  const [curtainDragging, setCurtainDragging] = useState(false)
 
   // Persistent DOM portals mounted inside CSS3DObjects
   const slots = useMemo(() => {
@@ -123,6 +126,10 @@ export function PanoramaStage({
     return keys.map(key => {
       const el = document.createElement('div')
       el.className = `css3d-slot css3d-slot--${key}`
+      if (key === 'experience') {
+        el.style.width = `${experienceProjection.width}px`
+        el.style.height = `${experienceProjection.height}px`
+      }
       const obj = new CSS3DObject(el)
       el.style.pointerEvents = 'none'
       const def = SLOT_DEFS.find(slot => slot.key === key)
@@ -486,18 +493,30 @@ export function PanoramaStage({
     // 3D Prop Raycasting
     const raycaster = new Raycaster()
     const ndc = new Vector2()
-    function raycastProp(clientX: number, clientY: number): PropHit | null {
+    const curtainPlane = new Plane(new Vector3(1, 0, 0), -built.curtains.planeX)
+    const curtainPoint = new Vector3()
+    let curtainDrag: { pointerId: number; side: CurtainSide; startZ: number; opening: number } | null = null
+
+    function setPointerRay(clientX: number, clientY: number) {
       if (!root) return null
       const rect = root.getBoundingClientRect()
       if (!rect.width || !rect.height) return null
       ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1
       ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1
       raycaster.setFromCamera(ndc, camera)
+      return raycaster.ray
+    }
+
+    function raycastProp(clientX: number, clientY: number): PropHit | null {
+      if (!setPointerRay(clientX, clientY)) return null
       const hits = raycaster.intersectObjects(built.raycastMeshes, false)
       const first = hits.find(hit => {
         const test = hit.object.userData.hitTest
         return !test || (hit.uv && test(hit.uv.x, hit.uv.y))
       })?.object
+      if (first?.userData.curtainSide) {
+        return { curtain: first.userData.curtainSide, label: '窗帘 · 左右拖动' }
+      }
       if (!first?.userData.interactiveId) return null
       return { id: first.userData.interactiveId, label: first.userData.interactiveLabel }
     }
@@ -506,6 +525,24 @@ export function PanoramaStage({
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return
       const st = motionState.current
+      if (st.dragging || curtainDrag || callbacksRef.current.modalOpen) return
+      const target = e.target as HTMLElement | null
+      if (target?.closest('.pano-curtain-key')) return
+      const side = target?.closest('button, a') ? undefined : raycastProp(e.clientX, e.clientY)?.curtain
+      const start = side && raycaster.ray.intersectPlane(curtainPlane, curtainPoint)
+      if (side && start) {
+        curtainDrag = { pointerId: e.pointerId, side, startZ: start.z, opening: built.curtains.getOpening(side) }
+        root.setPointerCapture(e.pointerId)
+        st.springActive = false
+        st.velYaw = 0
+        st.velPitch = 0
+        st.targetParallaxX = st.parallaxX
+        st.targetParallaxY = st.parallaxY
+        setCurtainDragging(true)
+        clearHover()
+        return
+      }
+
       st.dragging = true
       st.springActive = false
       st.dragPointerId = e.pointerId
@@ -517,6 +554,18 @@ export function PanoramaStage({
     }
 
     const onPointerMove = (e: PointerEvent) => {
+      if (curtainDrag) {
+        if (e.pointerId !== curtainDrag.pointerId) return
+        const point = setPointerRay(e.clientX, e.clientY)?.intersectPlane(curtainPlane, curtainPoint)
+        if (point) {
+          const direction = curtainDrag.side === 'left' ? -1 : 1
+          const delta = direction * (point.z - curtainDrag.startZ) / built.curtains.travel
+          built.curtains.setOpening(curtainDrag.side, curtainDrag.opening + delta)
+          wakeLoop()
+        }
+        return
+      }
+
       const st = motionState.current
       const rect = root.getBoundingClientRect()
       if (rect.width && rect.height) {
@@ -556,13 +605,19 @@ export function PanoramaStage({
         const hit = raycastProp(e.clientX, e.clientY)
         built.setHover(hit?.id ?? null)
         propHovered = Boolean(hit)
-        setHoveredProp(hit ? { label: hit.label, x: e.clientX, y: e.clientY } : null)
+        setHoveredProp(hit ? { ...hit, x: e.clientX, y: e.clientY } : null)
       }
       wakeLoop()
     }
 
     const finishPointer = (e: PointerEvent) => {
       const st = motionState.current
+      if (curtainDrag?.pointerId === e.pointerId) {
+        curtainDrag = null
+        setCurtainDragging(false)
+        st.suppressClickUntil = performance.now() + 180
+        return
+      }
       if (!st.dragging || e.pointerId !== st.dragPointerId) return
       const wasDrag = st.travel >= 6
       st.dragging = false
@@ -574,7 +629,7 @@ export function PanoramaStage({
         const overDomInteractive = (e.target as HTMLElement | null)?.closest?.('button, a')
         if (!overDomInteractive) {
           const hit = raycastProp(e.clientX, e.clientY)
-          if (hit) callbacksRef.current.onPropTrigger(hit.id)
+          if (hit?.id) callbacksRef.current.onPropTrigger(hit.id)
         }
       }
       wakeLoop()
@@ -599,6 +654,7 @@ export function PanoramaStage({
     const onWheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaX) < 1 && Math.abs(e.deltaY) < 1) return
       e.preventDefault()
+      if (curtainDrag) return
       clearHover()
       const st = motionState.current
       st.springActive = false
@@ -615,6 +671,7 @@ export function PanoramaStage({
     observer.observe(root)
     root.addEventListener('pointerdown', onPointerDown)
     root.addEventListener('pointerleave', clearHover)
+    root.addEventListener('lostpointercapture', finishPointer)
     window.addEventListener('pointermove', onPointerMove, { passive: true })
     window.addEventListener('pointerup', finishPointer)
     window.addEventListener('pointercancel', finishPointer)
@@ -633,6 +690,7 @@ export function PanoramaStage({
       builtRef.current = null
       root.removeEventListener('pointerdown', onPointerDown)
       root.removeEventListener('pointerleave', clearHover)
+      root.removeEventListener('lostpointercapture', finishPointer)
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerup', finishPointer)
       window.removeEventListener('pointercancel', finishPointer)
@@ -652,12 +710,24 @@ export function PanoramaStage({
       ref={rootRef}
       className="pano-stage"
       style={{ '--room-highlight': roomPalette.highlight, '--room-ink': roomPalette.ink } as CSSProperties}
-      data-dragging={isDragging || undefined}
-      data-prop-hover={hoveredProp ? 'true' : undefined}
+      data-dragging={isDragging || curtainDragging || undefined}
+      data-prop-hover={hoveredProp?.id ? 'true' : undefined}
+      data-curtain-hover={hoveredProp?.curtain || undefined}
       aria-hidden={modalOpen || undefined}
     >
       <div ref={webglHostRef} className="pano-stage__webgl" />
       <div ref={cssHostRef} className="pano-stage__css3d" />
+      <button
+        type="button"
+        className="pano-curtain-key"
+        tabIndex={modalOpen ? -1 : 0}
+        onClick={() => {
+          builtRef.current?.curtains.toggle()
+          wakeLoopRef.current()
+        }}
+      >
+        打开或合上窗帘
+      </button>
 
       {hoveredProp && !isDragging && (
         <div
@@ -694,7 +764,7 @@ export function PanoramaStage({
 
       {slotMap.get('experience') &&
         createPortal(
-          <ExperienceCards onOpen={onSelectExhibit} onNavigateSection={onNavigateSection} />,
+          <ExperienceProjection onOpen={onSelectExhibit} onNavigateSection={onNavigateSection} />,
           slotMap.get('experience')!,
         )}
 

@@ -70,7 +70,7 @@ export function buildCompanionSystemPrompt(ctx: CompanionContext): string {
     `当前房间光影：${ctx.currentPeriod}，复古收音机状态：${ctx.radioPlaying ? '播放中' : '关闭'}。`,
     `主人档案：${resumeProfile.name}，${resumeProfile.role}，${resumeProfile.summary}。邮箱：${resumeProfile.email}，GitHub：${resumeProfile.github}。`,
     `项目画廊（北墙）：\n${projectSummary}`,
-    `实习与工作经历（南墙）：\n${expSummary}`,
+    `实习与工作经历（南墙投影）：\n${expSummary}`,
     `日常笔记（西墙）：\n${noteSummary}`,
     `如需在回复时联动控制 3D 房间，可在回复末尾附带动作标记，例如 [ACTION:zone=projects] [ACTION:lighting=night] [ACTION:radio=on] [ACTION:globe]。`,
   ].join('\n\n')
@@ -259,7 +259,7 @@ function buildMockReply(input: string, ctx: CompanionContext): CompanionReplyRes
   if (/实习|工作|经历|公司|履历|哪家|experience|intern/.test(q)) {
     const latest = content.experience[0]
     return {
-      content: `带你转到南面的「经历墙」看看 📌 目前最近的一段是在「${latest.title}」（${latest.period}），之前还在温室实验室做过创意开发实习。点墙上的悬挂的纸卡就能看具体产出！`,
+      content: `带你转到南面的「经历墙」看看 📌 目前最近的一段是在「${latest.title}」（${latest.period}），之前还在温室实验室做过创意开发实习。点投影上的条目就能看具体产出！`,
       mood: 'talking',
       autoActions: [{ type: 'turn_to_zone', zone: 'experience' }],
       suggestedActions: [
@@ -295,7 +295,7 @@ function buildMockReply(input: string, ctx: CompanionContext): CompanionReplyRes
 
   if (/你好|嗨|谁|介绍|名字|逛|hello|hi/.test(q)) {
     return {
-      content: `嗨，欢迎来做客！我是 ${resumeProfile.name} 的小房间分身 👋 这里四面墙藏着他的作品与日常：北墙挂着真实项目相框、东边窗下是书桌简历、南墙的黄铜轨上挂着实习与工作履历、西墙是读书笔记角。想先去哪一面看看？`,
+      content: `嗨，欢迎来做客！我是 ${resumeProfile.name} 的小房间分身 👋 这里四面墙藏着他的作品与日常：北墙挂着真实项目相框、东边窗下是书桌简历、南墙投映着实习与工作履历、西墙是读书笔记角。想先去哪一面看看？`,
       mood: 'happy',
       suggestedActions: [
         { label: '🖼 看项目画廊', action: { type: 'turn_to_zone', zone: 'projects' } },

@@ -39,7 +39,7 @@ export const roomZones: readonly RoomZone[] = [
     bearing: 'S',
     yaw: 180,
     pitch: -3.5,
-    hint: '南墙黄铜轨 · 实习与工作经历',
+    hint: '南墙投影 · 实习与工作经历',
   },
   {
     id: 'notes',

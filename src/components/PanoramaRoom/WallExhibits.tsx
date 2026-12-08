@@ -158,28 +158,35 @@ interface ExhibitCallbacks {
   onNavigateSection: (section: CardId) => void
 }
 
-export function ExperienceCards({ onOpen, onNavigateSection }: ExhibitCallbacks) {
+export function ExperienceProjection({ onOpen, onNavigateSection }: ExhibitCallbacks) {
   return (
-    <section className="experience-cards" aria-label="实习与工作经历">
-      <div className="paper-card-row">
+    <section className="experience-projection" aria-labelledby="experience-projection-title">
+      <header className="experience-projection__heading">
+        <h2 id="experience-projection-title">工作与实习</h2>
+        <button type="button" className="experience-projection__link" onClick={() => onNavigateSection('experience')}>
+          完整履历 <span aria-hidden="true">↗</span>
+        </button>
+      </header>
+      <ul className="experience-projection__entries">
         {content.experience.slice(0, 3).map(item => (
-          <div className="experience-card-hanger" key={item.id}>
+          <li key={item.id}>
             <button
               type="button"
-              className="paper-card wall-paper-card"
+              className="experience-projection__entry"
               onClick={() => onOpen({ section: 'experience', entryId: item.id })}
+              aria-label={`查看经历：${item.title}`}
             >
-              <span className="wall-paper-card__meta">{item.period ?? item.meta}</span>
-              <strong>{item.title}</strong>
-              {item.role && <span>{item.role}</span>}
-              <p>{item.detail}</p>
+              <span className="experience-projection__period">{item.period ?? item.meta}</span>
+              <span className="experience-projection__copy">
+                <strong>{item.title}</strong>
+                {item.role && <span className="experience-projection__role">{item.role}</span>}
+                <span className="experience-projection__summary">{item.detail}</span>
+              </span>
+              <span className="experience-projection__arrow" aria-hidden="true">→</span>
             </button>
-          </div>
+          </li>
         ))}
-      </div>
-      <button type="button" className="paper-section-link" onClick={() => onNavigateSection('experience')}>
-        完整履历 →
-      </button>
+      </ul>
     </section>
   )
 }

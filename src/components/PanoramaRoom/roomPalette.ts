@@ -4,6 +4,8 @@ export const roomPalette = {
   floor: '#E4C196',
   wood: '#9A6A44',
   upholstery: '#2F6B63',
+  sofa: '#58AE95',
+  sofaShade: '#469A82',
   highlight: '#E0693C',
   sun: '#FFF0D2',
   sky: '#A8CBEA',
@@ -14,8 +16,9 @@ export const roomPalette = {
 
 export const readingSeat = [-2.67, 0, 1.18] as const
 
-export const experienceRail = {
-  width: 3.36,
-  height: 2.38,
-  z: 3.74,
+export const experienceProjection = {
+  center: [0, 1.99, 3.784],
+  width: 1020,
+  height: 430,
+  scale: 0.003,
 } as const

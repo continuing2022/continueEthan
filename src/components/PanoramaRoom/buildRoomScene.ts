@@ -1,5 +1,5 @@
 import {
-  AmbientLight, BoxGeometry, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide,
+  AmbientLight, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide,
   Group, HemisphereLight, InstancedMesh, Mesh, MeshToonMaterial, Object3D, PlaneGeometry,
   PointLight, Scene, SRGBColorSpace, Texture,
 } from 'three'
@@ -10,22 +10,25 @@ import { mountLifeProps } from './life/mountLife'
 import type { LifePropId } from './life/params'
 import { lightingThemes, type TimePeriod } from '../../config/roomZones'
 import type { CompanionMood } from '../../services/companionApi'
-import { experienceRail, readingSeat, roomPalette } from './roomPalette'
+import { readingSeat, roomPalette } from './roomPalette'
 import { roomModel } from './roomModel'
 import { cloneToonFinish, createRoomToon } from './roomToon'
 import { createGlobeTexture, createWindowBackdropTexture } from './textures'
 import { createShinkaiDecor } from './createShinkaiDecor'
+import { createSofaGallery } from './createSofaGallery'
+import { createExperienceProjector } from './createExperienceProjector'
+import { createWindowCurtains, type CurtainSide } from './createWindowCurtains'
 
 export type InteractivePropId = 'lamp' | 'cat-lamp' | 'globe' | 'companion' | LifePropId
 
-export interface PropHit {
-  id: InteractivePropId
-  label: string
-}
+export type PropHit = { label: string } & (
+  { id: InteractivePropId; curtain?: never } | { id?: never; curtain: CurtainSide }
+)
 
 export interface BuiltRoomScene {
   scene: Scene
   raycastMeshes: Mesh[]
+  curtains: Pick<ReturnType<typeof createWindowCurtains>, 'planeX' | 'travel' | 'getOpening' | 'setOpening' | 'toggle'>
   setPixelRatio: (ratio: number) => void
   skillsAnchor: DeskSurfaceAnchor
   resumeAnchor: DeskSurfaceAnchor
@@ -97,7 +100,6 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   const floorMat = finish(roomPalette.floor, { style: 'floor' })
   const baseboardMat = finish(roomPalette.baseboard)
   const woodMat = finish(roomPalette.wood)
-  const brassMat = finish(roomPalette.brass)
 
   const floor = new Mesh(track(new PlaneGeometry(W, D)), floorMat)
   floor.name = 'room-floor'
@@ -148,6 +150,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   const winH = winYMax - winYMin
   const winZ = (winZMin + winZMax) / 2
   const winY = (winYMin + winYMax) / 2
+  const windowRect = { x: halfW, zMin: winZMin, zMax: winZMax, yMin: winYMin, yMax: winYMax }
   for (const [width, height, y, z] of [
     [D, winYMin, winYMin / 2, 0],
     [D, H - winYMax, (H + winYMax) / 2, 0],
@@ -199,7 +202,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   const desk = createDeskSetup(track, finish, maxAnisotropy)
   shadowFurniture(furniture.root)
   shadowFurniture(desk.root)
-  scene.add(furniture.root, desk.root)
+  scene.add(furniture.root, desk.root, createSofaGallery(track, finish, maxAnisotropy))
 
   const life = mountLifeProps(track, finish, reducedMotion)
   scene.add(life.root)
@@ -209,15 +212,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   tagInteractive(life.door, 'door', '出门逛逛')
   tagInteractive(life.skate, 'skate', '滑一下')
 
-  const rail = new Mesh(track(new CylinderGeometry(0.009, 0.009, experienceRail.width, 16)), brassMat)
-  rail.rotation.z = Math.PI / 2
-  rail.position.set(0, experienceRail.height, experienceRail.z)
-  scene.add(rail)
-  for (const x of [-1.56, 1.56]) {
-    const mount = new Mesh(track(new BoxGeometry(0.021, 0.024, 0.062)), brassMat)
-    mount.position.set(x, experienceRail.height, (experienceRail.z + halfD) / 2)
-    scene.add(mount)
-  }
+  scene.add(createExperienceProjector(track, finish))
 
   const companionGroup = new Group()
   companionGroup.position.set(readingSeat[0], 0.65, readingSeat[2])
@@ -337,8 +332,9 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   Object.assign(sun.shadow.camera, { left: -5.6, right: 5.6, top: 5.0, bottom: -5.0, near: 0.1, far: 15 })
   sun.shadow.camera.updateProjectionMatrix()
 
-  const decor = createShinkaiDecor(track, finish, { x: halfW, zMin: winZMin, zMax: winZMax, yMin: winYMin, yMax: winYMax }, sun.position, sun.target.position)
-  scene.add(decor.root)
+  const decor = createShinkaiDecor(track, finish, windowRect, sun.position, sun.target.position)
+  const curtains = createWindowCurtains(track, finish, windowRect, maxAnisotropy)
+  scene.add(decor.root, curtains.root)
 
   const companionLight = track(new PointLight('#FFE2B8', 0.55, 2.4, 2))
   companionLight.position.set(readingSeat[0] + 0.30, 1.78, readingSeat[2])
@@ -389,7 +385,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     dustMat.color.lerp(tint.set(theme.dustColor), step)
     dustMat.opacity = blend(dustMat.opacity, theme.dustOpacity, step)
     decor.rayMat.color.lerp(tint.set(theme.rayColor), step)
-    decor.curtainMat.color.lerp(tint.set(theme.id === 'afternoon' ? '#FCE7D6' : '#EAF3FB'), step)
+    curtains.material.color.lerp(tint.set(theme.id === 'night' ? '#9FA2B9' : '#FFF8EF'), step)
     currentRayOpacity = blend(currentRayOpacity, theme.rayOpacity, step)
     decor.setDaylight(toon.daylight.value, currentRayOpacity)
   }
@@ -417,6 +413,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   return {
     scene,
     raycastMeshes,
+    curtains,
     setPixelRatio: (ratio) => { toon.pixelRatio.value = ratio },
     skillsAnchor: desk.skillsAnchor,
     resumeAnchor: desk.resumeAnchor,
@@ -487,6 +484,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
       if (!reducedMotion) {
         updateDust(elapsed)
         decor.tick(elapsed)
+        curtains.tick(elapsed)
       }
       return active
     },

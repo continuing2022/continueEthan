@@ -1,14 +1,16 @@
 import {
-  BoxGeometry, CatmullRomCurve3, Group, LatheGeometry, MeshToonMaterial, Object3D,
+  CatmullRomCurve3, Group, LatheGeometry, MeshToonMaterial, Object3D,
   PointLight, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3, type Texture,
 } from 'three'
+import { createBedding } from './createBedding'
+import { textileTexture } from './textilePatterns'
 import { roomModel, type Track, type XYZ } from './roomModel'
 import { readingSeat, roomPalette } from './roomPalette'
 import type { RoomFinish } from './roomToon'
 
 type Finish = MeshToonMaterial
 
-export function createFurniture(track: Track, finish: RoomFinish, globeMap: Texture, _maxAnisotropy = 8) {
+export function createFurniture(track: Track, finish: RoomFinish, globeMap: Texture, maxAnisotropy = 8) {
   const root = new Group()
   const { group, mesh, box, rounded, rod, oval, cylinder } = roomModel(track, finish)
   const wood = finish(roomPalette.wood)
@@ -57,37 +59,62 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
   }
 
   function makeSofa() {
+    // Chunky tufted sofa (reference: modular black leather sofa) built from a grid of plump pads,
+    // so the toon outline draws the tuft seams naturally.
     const sofa = group(root, [0, 0, -3.13])
-    const armPaint = finish(roomPalette.upholstery, { style: 'glint' })
-    for (const x of [-1.04, 1.04]) for (const z of [-0.31, 0.31]) {
-      foot(sofa, [x * 1.02, 0, z * 1.04], [x, 0.115, z], 0.032, 0.046, wood)
+    const leather = finish(roomPalette.sofa)
+    const leatherDeep = finish(roomPalette.sofaShade)
+    box(sofa, [2.62, 0.17, 0.94], [0, 0.135, 0], leatherDeep, 0.06)
+    for (const x of [-1.2, 1.2]) for (const z of [-0.36, 0.36]) {
+      cylinder(sofa, 0.026, 0.022, 0.05, [x, 0.025, z], wood)
     }
-    box(sofa, [2.44, 0.25, 0.89], [0, 0.224, 0], upholstery, 0.116)
-    box(sofa, [2.22, 0.052, 0.75], [0, 0.12, 0], wood, 0.023)
-    box(sofa, [2.15, 0.45, 0.16], [0, 0.55, -0.33], upholstery, 0.072)
-    for (const x of [-0.52, 0.52]) {
-      box(sofa, [1.008, 0.24, 0.78], [x, 0.397, 0.05], upholstery, 0.115)
-      const back = box(sofa, [1.018, 0.46, 0.295], [x, 0.605, -0.251], upholstery, 0.139)
-      back.rotation.x = -0.12
+    box(sofa, [2.04, 0.62, 0.16], [0, 0.52, -0.39], leatherDeep, 0.06)
+
+    const cols = 6
+    const innerW = 2.04
+    const padW = innerW / cols
+    for (let c = 0; c < cols; c++) {
+      const x = -innerW / 2 + padW * (c + 0.5) + (c < 3 ? -0.006 : 0.006)
+      for (const [z, d] of [[-0.12, 0.34], [0.22, 0.34]] as const) {
+        box(sofa, [padW - 0.012, 0.17, d - 0.012], [x, 0.3, z + 0.04], leather, 0.075)
+      }
+      for (const [y, back] of [[0.5, -0.27], [0.74, -0.3]] as const) {
+        const pad = box(sofa, [padW - 0.012, 0.25, 0.2], [x, y, back], leather, 0.085)
+        pad.rotation.x = -0.1
+      }
     }
-    for (const x of [-1.17, 1.17]) {
-      box(sofa, [0.32, 0.425, 0.9], [x, 0.428, 0.014], armPaint, 0.15)
+    for (const side of [-1, 1]) {
+      box(sofa, [0.29, 0.58, 0.94], [side * 1.165, 0.34, 0], leather, 0.13)
+      box(sofa, [0.3, 0.16, 0.94], [side * 1.165, 0.61, 0], leather, 0.08)
     }
 
-    // Pinch each corner into the piped edge, leaving a fuller central face.
+    // Squircle throw pillows: one red-striped, one cream.
     const pillowGeo = track(new SphereGeometry(1, 32, 24))
     const points = pillowGeo.getAttribute('position')
+    const uv = pillowGeo.getAttribute('uv')
     const squircle = (v: number, exponent: number) => Math.sign(v) * Math.abs(v) ** exponent
     for (let i = 0; i < points.count; i++) {
       const x = squircle(points.getX(i), 0.73)
       const y = squircle(points.getY(i), 0.73)
       const z = squircle(points.getZ(i), 0.85) * (1 - 0.7 * Math.abs(x * y))
       points.setXYZ(i, x * (1 - 0.08 * y * y), y * (1 - 0.07 * x * x), z)
+      uv.setXY(i, x * 0.5 + 0.5, y * 0.5 + 0.5)
     }
     pillowGeo.computeVertexNormals()
-    const cushion = mesh(sofa, pillowGeo, oat, [-0.76, 0.585, 0.015])
-    cushion.scale.set(0.236, 0.169, 0.126)
-    cushion.rotation.set(-0.21, 0.16, 0.20)
+    const stripes = finish('#FFFFFF', {
+      map: track(textileTexture(256, 64, maxAnisotropy, ctx => {
+        ctx.fillStyle = '#FFF4DE'
+        ctx.fillRect(0, 0, 256, 64)
+        ctx.fillStyle = '#DF5549'
+        for (let i = 8; i < 256; i += 42) ctx.fillRect(i, 0, 20, 64)
+      })),
+    })
+    const striped = mesh(sofa, pillowGeo, stripes, [-0.72, 0.6, -0.1])
+    striped.scale.set(0.2, 0.19, 0.09)
+    striped.rotation.set(-0.18, 0.2, 0.12)
+    const cream = mesh(sofa, pillowGeo, finish('#F6C66B'), [0.74, 0.6, -0.1])
+    cream.scale.set(0.2, 0.19, 0.09)
+    cream.rotation.set(-0.18, -0.2, -0.1)
   }
 
   function makeFloorLamp() {
@@ -170,92 +197,108 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
   }
 
   function makeBed() {
-    // 1.8m × 1.5m cozy wooden bed tucked into the south-east corner (clear of window, desk, and credenza)
-    const bed = group(root, [2.93, 0, 2.79], Math.PI)
-    const sheetMat = finish('#FAF3E6')
-    const quiltMat = finish('#4B7A73')
-    const shadeMat = finish('#F4D9A9', { style: 'glint' })
+    // Low-profile warm oak Japanese platform bed with a thick shelf-box headboard in the south-east corner
+    const bed = group(root, [2.94, 0, 2.78], Math.PI)
+    const oak = finish('#C89058')
+    const oakLight = finish('#D7A068')
+    const oakDeep = finish('#A9723F')
+    const sheetMat = finish('#FAF4E6', { emissive: '#FFF5E4', emissiveIntensity: 0.07 })
 
-    // Tapered wooden legs & 1.52m × 1.82m rounded platform frame
-    for (const x of [-0.68, 0.68]) {
-      for (const z of [-0.82, 0.82]) {
-        foot(bed, [x * 1.02, 0, z * 1.01], [x, 0.15, z], 0.024, 0.036, wood)
+    // Recessed low wooden plinth + rounded honey-oak platform rails (low cozy silhouette)
+    box(bed, [1.40, 0.065, 1.66], [0, 0.033, 0.07], oakDeep, 0.012)
+    for (const x of [-0.69, 0.69]) {
+      for (const z of [-0.74, 0.88]) {
+        box(bed, [0.09, 0.065, 0.09], [x, 0.033, z], oakDeep, 0.014)
       }
     }
-    box(bed, [1.52, 0.14, 1.82], [0, 0.21, 0], wood, 0.028)
+    box(bed, [1.54, 0.135, 1.78], [0, 0.122, 0.07], oak, 0.026)
+    box(bed, [1.48, 0.024, 1.72], [0, 0.188, 0.07], oakDeep, 0.01)
 
-    // Warm wooden headboard against the south wall
-    box(bed, [1.54, 0.72, 0.075], [0, 0.58, -0.875], wood, 0.028)
-    box(bed, [1.36, 0.44, 0.025], [0, 0.59, -0.832], finish('#B07D54'), 0.014)
-
-    // Plush 1.46m × 1.76m mattress
-    box(bed, [1.46, 0.21, 1.76], [0, 0.365, 0.01], sheetMat, 0.065)
-
-    // Puffy duvet covering the lower two-thirds + crisp folded top-sheet collar
-    box(bed, [1.5, 0.2, 1.24], [0, 0.395, 0.28], quiltMat, 0.078)
-    box(bed, [1.49, 0.055, 0.22], [0, 0.482, -0.28], sheetMat, 0.024)
-
-    // Foot throw blanket parametrically wrapped around the duvet's rounded shoulders
-    const runnerGeo = track(new BoxGeometry(2, 0.022, 0.36, 44, 1, 4))
-    const rPos = runnerGeo.getAttribute('position')
-    const x0 = 0.75 - 0.078
-    const y0 = 0.495 - 0.078
-    for (let i = 0; i < rPos.count; i++) {
-      const u = rPos.getX(i)
-      const ry = rPos.getY(i)
-      const au = Math.abs(u)
-      if (au <= 0.72) {
-        rPos.setXYZ(i, (u / 0.72) * x0, 0.495 + 0.014 + ry, rPos.getZ(i))
-      } else {
-        const theta = ((au - 0.72) / 0.28) * (Math.PI * 0.52)
-        const rb = 0.078 + 0.014 + ry
-        rPos.setXYZ(i, Math.sign(u) * (x0 + Math.sin(theta) * rb), y0 + Math.cos(theta) * rb, rPos.getZ(i))
-      }
+    // Thick box-shelf headboard flush against the south wall with an overhanging display ledge
+    box(bed, [1.56, 0.77, 0.172], [0, 0.385, -0.896], oak, 0.022)
+    box(bed, [1.44, 0.50, 0.024], [0, 0.44, -0.808], oakDeep, 0.012)
+    for (const i of [-2, -1, 0, 1, 2]) {
+      box(bed, [0.265, 0.46, 0.016], [i * 0.282, 0.44, -0.802], oak, 0.008)
     }
-    runnerGeo.computeVertexNormals()
-    mesh(bed, runnerGeo, terra, [0, 0, 0.56])
+    box(bed, [1.58, 0.034, 0.192], [0, 0.784, -0.892], oakLight, 0.012)
 
-    // Sculpted squircle sleeping pillows + small accent cushion
-    const pillowGeo = track(new SphereGeometry(1, 32, 24))
-    const pts = pillowGeo.getAttribute('position')
-    const squircle = (v: number, exp: number) => Math.sign(v) * Math.abs(v) ** exp
-    for (let i = 0; i < pts.count; i++) {
-      const px = squircle(pts.getX(i), 0.68)
-      const py = squircle(pts.getY(i), 0.72)
-      const pz = squircle(pts.getZ(i), 0.84) * (1 - 0.65 * Math.abs(px * py))
-      pts.setXYZ(i, px * (1 - 0.07 * py * py), py * (1 - 0.06 * px * px), pz)
+    // Plush 1.46m × 1.71m warm-ivory fitted-sheet mattress sitting low in the oak frame
+    box(bed, [1.46, 0.22, 1.71], [0, 0.282, 0.065], sheetMat, 0.068)
+
+    // Cute mini figurines & plush accents arranged along the headboard display ledge
+    const dinoGreen = finish('#6FB07F')
+    const toyRed = finish('#DF4E42')
+    const toyBlue = finish('#4B88C8')
+    const toyYellow = finish('#F4C246')
+    const toyCream = finish('#FFF2DC')
+
+    // Little green Waniyama-san / frog collectible on the far left of the ledge
+    const frog = group(bed, [-0.67, 0.801, -0.845], 0.22)
+    oval(frog, [0.028, 0.026, 0.026], [0, 0.024, 0], dinoGreen)
+    oval(frog, [0.022, 0.016, 0.018], [0, 0.018, 0.012], toyCream)
+    for (const s of [-1, 1]) oval(frog, [0.009, 0.01, 0.009], [s * 0.014, 0.046, 0.006], dinoGreen)
+
+    // Tiny Action-Kamen hero figurine beside the leaning comic cards
+    const hero = group(bed, [-0.14, 0.801, -0.838], -0.15)
+    cylinder(hero, 0.016, 0.018, 0.036, [0, 0.018, 0], toyBlue)
+    oval(hero, [0.019, 0.018, 0.018], [0, 0.048, 0], toyCream)
+    oval(hero, [0.02, 0.012, 0.019], [0, 0.056, -0.002], toyBlue)
+    oval(hero, [0.006, 0.008, 0.005], [0.008, 0.063, 0.012], toyRed)
+
+    // Chubby blue-and-red monster plush sitting on the right side of the headboard shelf
+    const plush = group(bed, [0.46, 0.801, -0.875], -0.18)
+    oval(plush, [0.072, 0.062, 0.056], [0, 0.058, 0], toyBlue)
+    oval(plush, [0.048, 0.038, 0.024], [0, 0.048, 0.042], toyRed)
+    oval(plush, [0.034, 0.024, 0.016], [0, 0.076, 0.045], toyCream)
+    for (const s of [-1, 1]) {
+      oval(plush, [0.022, 0.024, 0.02], [s * 0.048, 0.105, -0.004], toyBlue)
+      oval(plush, [0.024, 0.018, 0.024], [s * 0.055, 0.02, 0.026], toyBlue)
+      oval(plush, [0.009, 0.009, 0.006], [s * 0.022, 0.085, 0.05], toyCream)
     }
-    pillowGeo.computeVertexNormals()
+    oval(plush, [0.014, 0.01, 0.008], [0, 0.104, 0.042], toyYellow)
 
-    for (const side of [-1, 1]) {
-      const pillow = mesh(bed, pillowGeo, oat, [side * 0.36, 0.525, -0.63])
-      pillow.scale.set(0.28, 0.13, 0.19)
-      pillow.rotation.set(0.32, side * -0.05, side * -0.04)
+    createBedding(bed, track, finish, maxAnisotropy)
+
+    // Matching warm-oak nightstand with upper drawer & open lower storage cubby
+    const stand = group(root, [1.88, 0, 3.53], Math.PI)
+    const postPositions = [[-0.205, -0.165], [0.205, -0.165], [-0.205, 0.165], [0.205, 0.165]] as const
+    for (const [px, pz] of postPositions) {
+      box(stand, [0.038, 0.46, 0.038], [px, 0.23, pz], oak, 0.007)
     }
-    const bolster = mesh(bed, pillowGeo, terra, [0, 0.52, -0.46])
-    bolster.scale.set(0.2, 0.105, 0.12)
-    bolster.rotation.set(0.22, 0.06, 0)
-
-    // Matching compact wooden nightstand & warm bedside lamp beside the headboard
-    const stand = group(root, [1.86, 0, 3.47], Math.PI)
-    for (const x of [-0.16, 0.16]) {
-      for (const z of [-0.13, 0.13]) {
-        foot(stand, [x * 1.06, 0, z * 1.06], [x, 0.2, z], 0.015, 0.024, wood)
-      }
+    // Lower cubby floor, side panels, back panel, and upper drawer housing
+    box(stand, [0.43, 0.024, 0.35], [0, 0.068, 0], oak, 0.006)
+    box(stand, [0.43, 0.19, 0.02], [0, 0.365, -0.168], oakDeep, 0.006)
+    for (const sx of [-0.206, 0.206]) {
+      box(stand, [0.024, 0.21, 0.33], [sx, 0.36, 0], oak, 0.006)
     }
-    box(stand, [0.42, 0.27, 0.36], [0, 0.33, 0], wood, 0.018)
-    box(stand, [0.36, 0.18, 0.022], [0, 0.33, 0.176], finish('#B07D54'), 0.008)
-    oval(stand, [0.013, 0.013, 0.016], [0, 0.33, 0.195], brass)
+    box(stand, [0.43, 0.024, 0.35], [0, 0.268, 0], oak, 0.006)
+    box(stand, [0.44, 0.175, 0.34], [0, 0.368, -0.004], oak, 0.012)
+    box(stand, [0.385, 0.142, 0.022], [0, 0.368, 0.172], oakLight, 0.008)
+    box(stand, [0.11, 0.018, 0.018], [0, 0.405, 0.184], oakDeep, 0.006)
+    box(stand, [0.476, 0.03, 0.392], [0, 0.472, 0], oakLight, 0.01)
 
-    cylinder(stand, 0.068, 0.082, 0.095, [0, 0.512, 0], oat)
-    cylinder(stand, 0.014, 0.016, 0.07, [0, 0.585, 0], brass)
-    const miniShadeProfile = [
-      [0, -0.065], [0.115, -0.065], [0.124, -0.052], [0.104, 0.048], [0.078, 0.068], [0, 0.068],
-    ].map(([r, y]) => new Vector2(r, y))
-    mesh(stand, track(new LatheGeometry(miniShadeProfile, 28)), shadeMat, [0, 0.655, 0])
+    // Tidy storage basket & stacked comic books tucked inside the open lower cubby
+    box(stand, [0.21, 0.105, 0.24], [-0.07, 0.132, 0.01], finish('#8FB379'), 0.016)
+    box(stand, [0.19, 0.024, 0.22], [-0.07, 0.188, 0.01], finish('#F3E8D0'), 0.008)
+    box(stand, [0.13, 0.026, 0.18], [0.115, 0.094, 0.02], toyYellow, 0.005)
+    box(stand, [0.125, 0.024, 0.175], [0.112, 0.119, 0.025], toyRed, 0.005)
 
-    const bedsideLight = track(new PointLight('#FFC184', 1.1, 2.8, 1.7))
-    bedsideLight.position.set(0, 0.62, 0.08)
+    // Glowing warm round orb lamp + tiny bedside trinkets on top of the nightstand
+    cylinder(stand, 0.056, 0.068, 0.024, [-0.03, 0.498, -0.02], toyYellow)
+    cylinder(stand, 0.024, 0.032, 0.022, [-0.03, 0.518, -0.02], oak)
+    const orbMat = finish('#FFF3BE', { style: 'flat' })
+    oval(stand, [0.106, 0.098, 0.106], [-0.03, 0.608, -0.02], orbMat)
+
+    // Two tiny bedside ceramic trinkets in front of the orb lamp
+    const daruma = group(stand, [0.12, 0.487, 0.085], -0.3)
+    oval(daruma, [0.026, 0.028, 0.025], [0, 0.026, 0], toyRed)
+    oval(daruma, [0.017, 0.013, 0.01], [0, 0.031, 0.018], toyCream)
+    const miniCat = group(stand, [-0.14, 0.487, 0.105], 0.28)
+    oval(miniCat, [0.028, 0.024, 0.026], [0, 0.023, 0], finish('#DCE5EE'))
+    oval(miniCat, [0.016, 0.012, 0.012], [0, 0.04, 0.008], toyRed)
+
+    const bedsideLight = track(new PointLight('#FFC87C', 1.3, 3.5, 1.55))
+    bedsideLight.position.set(-0.03, 0.64, 0.06)
     stand.add(bedsideLight)
     return bedsideLight
   }

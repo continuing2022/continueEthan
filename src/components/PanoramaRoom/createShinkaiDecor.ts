@@ -14,8 +14,8 @@ export interface WindowRect {
 }
 
 /**
- * Shinkai-style window dressing: volumetric god rays, breathing sheer curtains,
- * a glass furin wind chime and a few sill plants.
+ * Shinkai-style window dressing: volumetric god rays, a glass furin wind chime
+ * and a few sill plants.
  */
 export function createShinkaiDecor(track: Track, finish: RoomFinish, win: WindowRect, sunFrom: Vector3, sunTo: Vector3) {
   const root = new Group()
@@ -72,24 +72,6 @@ export function createShinkaiDecor(track: Track, finish: RoomFinish, win: Window
     root.add(ray)
   }
 
-  // ---------- Sheer curtains ----------
-  const curtainMat = finish('#EAF3FB', { style: 'flat', transparent: true, opacity: 0.5, side: DoubleSide, depthWrite: false })
-  const curtainH = win.yMax - win.yMin + 0.55
-  const curtains: Array<{ mesh: Mesh, base: Float32Array, phase: number }> = []
-  for (const [z, phase] of [[win.zMin - 0.08, 0], [win.zMax + 0.08, 1.7]] as const) {
-    const geo = track(new PlaneGeometry(0.62, curtainH, 14, 10))
-    const mesh = new Mesh(geo, curtainMat)
-    mesh.rotation.y = -Math.PI / 2
-    mesh.position.set(win.x - 0.12, (win.yMin + win.yMax) / 2 + 0.05, z)
-    mesh.renderOrder = 4
-    root.add(mesh)
-    curtains.push({ mesh, base: (geo.attributes.position.array as Float32Array).slice(), phase })
-  }
-  const rod = new Mesh(track(new CylinderGeometry(0.012, 0.012, win.zMax - win.zMin + 1.0, 12)), finish('#E8DCC8'))
-  rod.rotation.x = Math.PI / 2
-  rod.position.set(win.x - 0.12, win.yMax + 0.32, winZ)
-  root.add(rod)
-
   // ---------- Furin wind chime ----------
   const furin = new Group()
   furin.position.set(win.x - 0.2, win.yMax + 0.3, winZ + 0.55)
@@ -144,13 +126,11 @@ export function createShinkaiDecor(track: Track, finish: RoomFinish, win: Window
   return {
     root,
     rayMat,
-    curtainMat,
     setDaylight(value: number, rayOpacity = baseRayOpacity) {
       rayStrength = value
       baseRayOpacity = rayOpacity
       rayMat.opacity = baseRayOpacity * value
       for (const { mesh } of rays) mesh.visible = value > 0.05 && baseRayOpacity > 0.03
-      curtainMat.opacity = 0.32 + 0.2 * value
     },
     setSunDirection(from: Vector3, to: Vector3) {
       rayDir.copy(to).sub(from).normalize()
@@ -162,16 +142,6 @@ export function createShinkaiDecor(track: Track, finish: RoomFinish, win: Window
     },
     tick(elapsed: number) {
       const breeze = 0.5 + 0.5 * Math.sin(elapsed * 0.45)
-      for (const { mesh, base, phase } of curtains) {
-        const pos = mesh.geometry.attributes.position
-        const arr = pos.array as Float32Array
-        for (let i = 0; i < arr.length; i += 3) {
-          const x = base[i], y = base[i + 1]
-          const fall = (curtainH / 2 - y) / curtainH // 0 at top, 1 at bottom
-          arr[i + 2] = Math.sin(x * 9 + elapsed * 1.3 + phase) * 0.025 * (0.4 + fall) + fall * fall * 0.12 * breeze
-        }
-        pos.needsUpdate = true
-      }
       furin.rotation.z = Math.sin(elapsed * 1.6) * 0.06 * (0.3 + breeze)
       furin.rotation.x = Math.sin(elapsed * 1.1 + 1) * 0.04
       paperPivot.rotation.x = Math.sin(elapsed * 2.3) * 0.35 * (0.3 + breeze)
