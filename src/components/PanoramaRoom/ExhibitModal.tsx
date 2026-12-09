@@ -105,6 +105,29 @@ function InteractiveProjectStage({ entry }: { entry: Entry }) {
   )
 }
 
+const draftKey = 'continue-diary-2026-12'
+
+function DecemberDraft() {
+  const [text, setText] = useState(() => {
+    try { return localStorage.getItem(draftKey) ?? '' } catch { return '' }
+  })
+  const [storageFailed, setStorageFailed] = useState(false)
+  return (
+    <label className="diary-draft">
+      这个月，写点什么？
+      <textarea value={text} onChange={event => {
+        const value = event.target.value
+        setText(value)
+        try {
+          localStorage.setItem(draftKey, value)
+          setStorageFailed(false)
+        } catch { setStorageFailed(true) }
+      }} />
+      <small role="status">{storageFailed ? '浏览器无法保存，请在关闭前复制草稿。' : '草稿自动保存在当前浏览器。'}</small>
+    </label>
+  )
+}
+
 export function ExhibitModal({
   selection,
   onSelect,
@@ -209,7 +232,7 @@ export function ExhibitModal({
     >
       <div
         ref={modalRef}
-        className="exhibit-modal"
+        className={section === 'notes' ? 'exhibit-modal diary-reader' : 'exhibit-modal'}
         role="dialog"
         aria-modal="true"
         aria-labelledby="exhibit-modal-title"
@@ -217,8 +240,8 @@ export function ExhibitModal({
         <header className="exhibit-modal__header">
           <div>
             <span className="exhibit-modal__section">{sectionMeta.title} · {sectionMeta.caption}</span>
-            <h2 id="exhibit-modal-title">{activeEntry.title}</h2>
-            <p className="exhibit-modal__meta">{activeEntry.meta}</p>
+            <h2 id="exhibit-modal-title">{selection.draft ? '新笔记' : activeEntry.title}</h2>
+            <p className="exhibit-modal__meta">{selection.draft ? '2026.12' : activeEntry.meta}</p>
           </div>
           <button
             ref={closeBtnRef}
@@ -231,7 +254,7 @@ export function ExhibitModal({
           </button>
         </header>
 
-        {/* Item Switcher Tabs within this room zone */}
+        {selection.draft ? <DecemberDraft /> : <>
         <div className="exhibit-modal__tabs" role="tablist" aria-label={`${sectionMeta.title}条目切换`}>
           {list.map((item, idx) => {
             const selected = item.id === activeEntry.id
@@ -323,6 +346,7 @@ export function ExhibitModal({
             打开完整「{sectionMeta.title}」页面 →
           </button>
         </footer>
+        </>}
       </div>
     </div>
   )

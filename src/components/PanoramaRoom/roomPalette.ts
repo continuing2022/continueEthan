@@ -14,7 +14,8 @@ export const roomPalette = {
   ink: '#4B3F45',
 } as const
 
-export const readingSeat = [-2.67, 0, 1.18] as const
+export const readingSeat = [-2.81, 0, 2.32] as const
+export const readingLamp = [readingSeat[0] - 0.55, 0, readingSeat[2] - 0.25] as const
 
 export const experienceProjection = {
   center: [0, 1.99, 3.784],

@@ -4,6 +4,7 @@ import { content, resumeProfile, type Entry } from '../../pages/content'
 export interface ExhibitSelection {
   section: CardId
   entryId?: string
+  draft?: boolean
 }
 
 export function ProjectMiniPreview({
@@ -225,78 +226,88 @@ export function ExperienceProjection({ onOpen, onNavigateSection }: ExhibitCallb
   )
 }
 
-export function DeskResumeSheet({ onOpen, onNavigateSection }: ExhibitCallbacks) {
+export function DeskResumeSheet({ onNavigateSection }: Pick<ExhibitCallbacks, 'onNavigateSection'>) {
   return (
-    <div className="desk-resume paper-card">
-      <button
-        type="button"
-        className="desk-resume__sheet"
-        onClick={() => onOpen({ section: 'resume', entryId: 'resume-overview' })}
-        aria-label="翻阅个人简历"
-      >
-        <span className="desk-paper-label">个人简历</span>
-        <strong className="desk-resume__name">{resumeProfile.name}</strong>
-        <span className="desk-resume__role">{resumeProfile.role}</span>
-        <span className="desk-resume__summary">{resumeProfile.summary}</span>
-      </button>
-      <button
-        type="button"
-        className="desk-resume__sublink"
-        onClick={() => onNavigateSection('resume')}
-      >
-        完整简历 →
-      </button>
-    </div>
-  )
-}
-
-export function DeskSkillsCard({ onOpen }: { onOpen: ExhibitCallbacks['onOpen'] }) {
-  return (
-    <button
-      type="button"
-      className="desk-skills desk-monitor-screen"
-      onClick={() => onOpen({ section: 'resume', entryId: 'resume-skills' })}
-      aria-label="查看显示器上的技术栈与工程方向"
-    >
-      <span className="desk-monitor-screen__bar">
-        <span className="desk-monitor-screen__dots" aria-hidden="true"><i /><i /><i /></span>
-        <span className="desk-monitor-screen__title">ethan@studio:~/skills</span>
-        <span className="desk-monitor-screen__status">● LIVE</span>
-      </span>
-      <span className="desk-monitor-screen__body">
-        {resumeProfile.skillGroups.map(group => (
-          <span className="desk-monitor-screen__row" key={group.label}>
-            <strong>{group.label}</strong>
-            <small>{group.items.slice(0, 3).join(' · ')}</small>
-          </span>
-        ))}
-      </span>
-      <span className="desk-monitor-screen__footer">点击展开技术栈与工程详情 ↗</span>
+    <button type="button" className="desk-surface desk-sheet" onClick={() => onNavigateSection('resume')} aria-label="查看完整简历">
+      <span className="desk-sheet__heading">一页简历</span>
+      <strong className="desk-sheet__name">{resumeProfile.name}</strong>
+      <span className="desk-sheet__intro">[一句话介绍]</span>
+      <span className="desk-sheet__row"><b>经历</b>[公司/学校·年份]</span>
+      <span className="desk-sheet__row"><b>项目</b>{content.projects[0].title}等 {content.projects.length} 项</span>
+      <span className="desk-sheet__row"><b>技能</b>React · TypeScript</span>
+      <span className="desk-sheet__link">查看完整简历 →</span>
     </button>
   )
 }
 
-export function NotesCards({ onOpen, onNavigateSection }: ExhibitCallbacks) {
+export function DeskProjectPanel({ onOpen }: Pick<ExhibitCallbacks, 'onOpen'>) {
   return (
-    <section className="notes-cards" aria-label="开发手记">
-      <div className="paper-card-row">
-        {content.notes.map(note => (
-          <button
-            type="button"
-            className="paper-card wall-paper-card"
-            key={note.id}
-            onClick={() => onOpen({ section: 'notes', entryId: note.id })}
-            aria-label={`阅读笔记：${note.title}`}
-          >
-            <span className="wall-paper-card__meta">{note.period ?? note.meta}</span>
-            <strong>{note.title}</strong>
-            <span className="wall-paper-card__cta" aria-hidden="true">翻开阅读 →</span>
+    <section className="desk-surface desk-panel" aria-label="项目面板">
+      <nav aria-label="书桌菜单">
+        <strong>~/ethan</strong>
+        <button type="button" onClick={() => onOpen({ section: 'projects' })}>项目</button>
+        <button type="button" onClick={() => onOpen({ section: 'resume' })}>简历</button>
+        <button type="button" onClick={() => onOpen({ section: 'notes' })}>笔记</button>
+      </nav>
+      <div className="desk-panel__list">
+        <h2>项目面板</h2>
+        {content.projects.map(entry => (
+          <button type="button" key={entry.id} className="desk-project" onClick={() => onOpen({ section: 'projects', entryId: entry.id })}>
+            <span aria-hidden="true" className={`desk-project__art desk-project__art--${entry.previewKind}`} />
+            <span><strong>{entry.title}</strong><small>{entry.tags?.slice(0, 2).join(' · ')}</small></span>
+            <span aria-hidden="true">↗</span>
           </button>
         ))}
       </div>
-      <button type="button" className="paper-section-link" onClick={() => onNavigateSection('notes')}>
-        全部笔记 →
-      </button>
+    </section>
+  )
+}
+
+export function NotesCards({ onOpen, onNavigateSection, portrait }: ExhibitCallbacks & { portrait: boolean }) {
+  const pages = [null, ...content.notes]
+  const rows = portrait ? [pages.slice(0, 3), pages.slice(3)] : [pages]
+  return (
+    <section className="notes-cards" aria-label="开发手记" data-portrait={portrait || undefined}>
+      {rows.map((row, rowIndex) => (
+        <div className="diary-row" key={rowIndex}>
+          <svg className="diary-cord" viewBox="0 0 960 54" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M 6 8 Q 480 61 954 8" fill="none" stroke="currentColor" strokeWidth="3.5" />
+            <circle cx="6" cy="8" r="5" /><circle cx="954" cy="8" r="5" />
+          </svg>
+          {rowIndex === 0 && (
+            <button type="button" className="paper-section-link" onClick={() => onNavigateSection('notes')}>
+              全部笔记 →
+            </button>
+          )}
+          <div className="diary-pages">
+            {row.map((note, index) => {
+              const t = (index + 0.5) / row.length
+              return (
+                <button
+                  type="button"
+                  className="diary-page"
+                  data-empty={!note || undefined}
+                  key={note?.id ?? 'december'}
+                  style={{ top: 106 * t * (1 - t) - 2 }}
+                  onClick={() => onOpen(note ? { section: 'notes', entryId: note.id } : { section: 'notes', draft: true })}
+                  aria-label={note ? `阅读笔记：${note.title}` : '十二月新笔记'}
+                >
+                  <span className="diary-page__date">{note?.period ?? '2026.12'}</span>
+                  <strong>{note?.title ?? '这个月，写点什么？'}</strong>
+                  <span className="diary-page__action">{note ? '翻开阅读 →' : '＋ 新笔记'}</span>
+                </button>
+              )
+            })}
+          </div>
+          <ol className="diary-months" aria-label="月份时间轴">
+            {row.map(note => (
+              <li key={note?.id ?? 'december'} aria-current={!note ? 'date' : undefined}>
+                {note ? note.period?.slice(-2) : '12'}
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
     </section>
   )
 }

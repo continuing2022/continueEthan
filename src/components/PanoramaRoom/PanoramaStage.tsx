@@ -41,7 +41,7 @@ import {
   turnDistance,
 } from './panoramaMath'
 import {
-  DeskSkillsCard,
+  DeskProjectPanel,
   DeskResumeSheet,
   ExperienceProjection,
   NotesCards,
@@ -49,6 +49,7 @@ import {
   type ExhibitSelection,
 } from './WallExhibits'
 import { experienceProjection, readingSeat, roomPalette } from './roomPalette'
+import { deskDrawers } from './createDeskSetup'
 import type { CurtainSide } from './createWindowCurtains'
 
 export interface PanoramaStageHandle {
@@ -75,7 +76,7 @@ const SLOT_DEFS: readonly SlotDef[] = [
   { key: 'project-1', pos: [0, 1.55, -3.765], rot: [0, 0, 0], scale: 0.0024 },
   { key: 'project-2', pos: [1.12, 1.55, -3.765], rot: [0, 0, 0], scale: 0.0024 },
   { key: 'experience', pos: experienceProjection.center, rot: [0, Math.PI, 0], scale: experienceProjection.scale },
-  { key: 'notes', pos: [-3.755, 1.90, -0.64], rot: [0, Math.PI / 2, 0], scale: 0.00315 },
+  { key: 'notes', pos: [-3.755, 1.64, -0.39], rot: [0, Math.PI / 2, 0], scale: 0.00365 },
   { key: 'companion-bubble', pos: [readingSeat[0] + 0.04, 1.38, readingSeat[2] + 0.18], rot: [0, 1.99, 0], scale: 0.0024 },
 ]
 
@@ -107,7 +108,7 @@ export function PanoramaStage({
   modalOpen: boolean
   stageRef?: Ref<PanoramaStageHandle>
   onViewChange: (yaw: number, pitch: number) => void
-  onSelectExhibit: (sel: ExhibitSelection) => void
+  onSelectExhibit: (sel: ExhibitSelection, turnToSection?: boolean) => void
   onNavigateSection: (section: CardId, entryId?: string) => void
   onPropTrigger: (id: InteractivePropId) => void
   onToggleCurtains: () => void
@@ -120,12 +121,13 @@ export function PanoramaStage({
   const builtRef = useRef<BuiltRoomScene | null>(null)
   const [hoveredProp, setHoveredProp] = useState<(PropHit & { x: number; y: number }) | null>(null)
   const [isDragging, setIsDragging] = useState(false)
+  const [diaryPortrait, setDiaryPortrait] = useState(false)
   const [curtainDragging, setCurtainDragging] = useState(false)
 
   // Persistent DOM portals mounted inside CSS3DObjects
   const slots = useMemo(() => {
     if (typeof document === 'undefined') return []
-    const keys = [...SLOT_DEFS.map(def => def.key), 'desk-skills', 'desk-resume']
+    const keys = [...SLOT_DEFS.map(def => def.key), 'desk-projects', 'desk-resume', ...deskDrawers.map(({ section }) => `drawer-${section}`)]
     return keys.map(key => {
       const el = document.createElement('div')
       el.className = `css3d-slot css3d-slot--${key}`
@@ -298,16 +300,18 @@ export function PanoramaStage({
     builtRef.current = built
 
     const cssScene = new Scene()
-    const deskFaces = new Map([
-      ['desk-skills', built.skillsAnchor],
-      ['desk-resume', built.resumeAnchor],
-    ])
+    const deskCorners = new Map<string, Vector3[]>()
     for (const slot of slots) {
-      const surface = deskFaces.get(slot.key)
+      const surface = built.deskSurfaces.get(slot.key)
       if (surface) {
         // Both renderers use the same physical plane. Lay out the portal in millimetres.
         surface.face.updateWorldMatrix(true, false)
         surface.face.matrixWorld.decompose(slot.obj.position, slot.obj.quaternion, slot.obj.scale)
+        // A wall sheet can be partly visible on a phone while its centre is off-screen.
+        const corners = [-1, 1].flatMap(x => [-1, 1].map(y =>
+          new Vector3(x * surface.width / 2, y * surface.height / 2, 0).applyMatrix4(surface.face.matrixWorld),
+        ))
+        deskCorners.set(slot.key, corners)
         slot.obj.scale.multiplyScalar(0.001)
         slot.el.style.width = `${surface.width * 1000}px`
         slot.el.style.height = `${surface.height * 1000}px`
@@ -325,6 +329,7 @@ export function PanoramaStage({
     const camForward = new Vector3()
     const toSlot = new Vector3()
     const slotNdc = new Vector3()
+    const slotCornerNdc = new Vector3()
     let lastNotifiedYaw = Number.NaN
     let lastNotifiedPitch = Number.NaN
     let saveTimer: number | undefined
@@ -353,7 +358,7 @@ export function PanoramaStage({
 
       // On narrow screens the west wall spans both the reading nook and notes.
       const baseFov = roomVerticalFovDeg(camera.aspect, roomPanoramaLayout)
-      const westFov = 2 * Math.atan(0.66 / camera.aspect) * 180 / Math.PI
+      const westFov = 2 * Math.atan(0.84 / camera.aspect) * 180 / Math.PI
       const westWeight = Math.max(0, 1 - Math.abs(turnDistance(effYaw, -90)) / 42)
       const blend = westWeight * westWeight * (3 - 2 * westWeight)
       const fov = baseFov + Math.max(0, westFov - baseFov) * blend
@@ -377,12 +382,16 @@ export function PanoramaStage({
         toSlot.subVectors(s.obj.position, camera.position).normalize()
         const dot = toSlot.dot(camForward)
         slotNdc.copy(s.obj.position).project(camera)
-        const inViewFrustum = dot > 0.18 && Math.abs(slotNdc.x) < 1.65 && Math.abs(slotNdc.y) < 1.65
+        const corners = deskCorners.get(s.key)
+        const visibleCorner = dot > 0.34 && corners?.some(point => {
+          slotCornerNdc.copy(point).project(camera)
+          return Math.abs(slotCornerNdc.x) < 1 && Math.abs(slotCornerNdc.y) < 1 && Math.abs(slotCornerNdc.z) < 1
+        })
+        const inViewFrustum = visibleCorner || dot > 0.18 && Math.abs(slotNdc.x) < 1.65 && Math.abs(slotNdc.y) < 1.65
         const isOnScreen =
           !callbacksRef.current.modalOpen &&
           dot > 0.34 &&
-          Math.abs(slotNdc.x) <= 1.06 &&
-          Math.abs(slotNdc.y) <= 1.06
+          (visibleCorner || (Math.abs(slotNdc.x) <= 1.06 && Math.abs(slotNdc.y) <= 1.06))
         s.obj.visible = inViewFrustum
         s.el.style.visibility = inViewFrustum ? 'visible' : 'hidden'
         s.el.inert = !isOnScreen
@@ -408,6 +417,8 @@ export function PanoramaStage({
     }
     renderNowRef.current = renderCurrentFrame
 
+    const diarySlot = slots.find(slot => slot.key === 'notes')
+    const diaryLayout = SLOT_DEFS.find(slot => slot.key === 'notes')!
     let firstFrame = true
     function resize() {
       if (!root) return
@@ -415,6 +426,16 @@ export function PanoramaStage({
       const height = root.clientHeight
       if (!width || !height) return
       const aspect = width / height
+      if (diarySlot) {
+        const portrait = width <= 600 && aspect < 1
+        setDiaryPortrait(portrait)
+        diarySlot.obj.scale.setScalar(portrait ? 0.0056 : diaryLayout.scale)
+        diarySlot.obj.position.set(...diaryLayout.pos)
+        if (portrait) {
+          diarySlot.obj.position.y = 1.68
+          diarySlot.obj.position.z = -0.29
+        }
+      }
       camera.aspect = aspect
       camera.fov = roomVerticalFovDeg(aspect, roomPanoramaLayout)
       camera.updateProjectionMatrix()
@@ -558,7 +579,7 @@ export function PanoramaStage({
       if (st.dragging || curtainDrag || callbacksRef.current.modalOpen) return
       const target = e.target as HTMLElement | null
       if (target?.closest('.pano-curtain-key')) return
-      const side = target?.closest('button, a') ? undefined : raycastProp(e.clientX, e.clientY)?.curtain
+      const side = target?.closest('button, a, .desk-surface') ? undefined : raycastProp(e.clientX, e.clientY)?.curtain
       const start = side && raycaster.ray.intersectPlane(curtainPlane, curtainPoint)
       if (side && start) {
         curtainDrag = { pointerId: e.pointerId, side, startZ: start.z, opening: built.curtains.getOpening(side) }
@@ -628,7 +649,7 @@ export function PanoramaStage({
       }
 
       // Hover check on 3D props when not over a DOM exhibit button
-      const overDomInteractive = (e.target as HTMLElement | null)?.closest?.('button, a')
+      const overDomInteractive = (e.target as HTMLElement | null)?.closest?.('button, a, .desk-surface')
       if (overDomInteractive || e.pointerType === 'touch' || callbacksRef.current.modalOpen || !root.contains(e.target as Node)) {
         clearHover()
       } else {
@@ -656,7 +677,7 @@ export function PanoramaStage({
       if (wasDrag || e.type === 'pointercancel') {
         st.suppressClickUntil = performance.now() + 180
       } else {
-        const overDomInteractive = (e.target as HTMLElement | null)?.closest?.('button, a')
+        const overDomInteractive = (e.target as HTMLElement | null)?.closest?.('button, a, .desk-surface')
         if (!overDomInteractive) {
           const hit = raycastProp(e.clientX, e.clientY)
           if (hit?.id) callbacksRef.current.onPropTrigger(hit.id)
@@ -734,6 +755,7 @@ export function PanoramaStage({
     }
   }, [reducedMotion, slots])
 
+  const openDeskExhibit = (selection: ExhibitSelection) => onSelectExhibit(selection, false)
   const slotMap = useMemo(() => new Map(slots.map((s) => [s.key, s.el])), [slots])
 
   return (
@@ -784,12 +806,21 @@ export function PanoramaStage({
 
       {slotMap.get('desk-resume') &&
         createPortal(
-          <DeskResumeSheet onOpen={onSelectExhibit} onNavigateSection={onNavigateSection} />,
+          <DeskResumeSheet onNavigateSection={onNavigateSection} />,
           slotMap.get('desk-resume')!,
         )}
 
-      {slotMap.get('desk-skills') &&
-        createPortal(<DeskSkillsCard onOpen={onSelectExhibit} />, slotMap.get('desk-skills')!)}
+      {slotMap.get('desk-projects') &&
+        createPortal(<DeskProjectPanel onOpen={openDeskExhibit} />, slotMap.get('desk-projects')!)}
+
+      {deskDrawers.map(({ label, section }) => {
+        const host = slotMap.get(`drawer-${section}`)
+        return host && createPortal(
+          <button type="button" className="desk-surface desk-drawer" aria-label={`打开${label}抽屉`} onClick={() => openDeskExhibit({ section })}>
+            <span>{label}</span>
+          </button>, host, section,
+        )
+      })}
 
       {slotMap.get('experience') &&
         createPortal(
@@ -799,7 +830,7 @@ export function PanoramaStage({
 
       {slotMap.get('notes') &&
         createPortal(
-          <NotesCards onOpen={onSelectExhibit} onNavigateSection={onNavigateSection} />,
+          <NotesCards portrait={diaryPortrait} onOpen={onSelectExhibit} onNavigateSection={onNavigateSection} />,
           slotMap.get('notes')!,
         )}
 

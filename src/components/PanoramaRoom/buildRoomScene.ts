@@ -1,7 +1,7 @@
 import {
   AdditiveBlending, AmbientLight, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide,
   Group, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshToonMaterial, Object3D, PlaneGeometry,
-  PointLight, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Texture,
+  PointLight, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Texture, Vector3,
 } from 'three'
 import { configureShadow, shadowFurniture } from './roomShadows'
 import { createFurniture } from './createFurniture'
@@ -10,7 +10,7 @@ import { mountLifeProps } from './life/mountLife'
 import type { LifePropId } from './life/params'
 import { lightingThemes, type TimePeriod } from '../../config/roomZones'
 import type { CompanionMood } from '../../services/companionApi'
-import { readingSeat, roomPalette } from './roomPalette'
+import { readingLamp, readingSeat, roomPalette } from './roomPalette'
 import { roomModel } from './roomModel'
 import { cloneToonFinish, createRoomToon } from './roomToon'
 import { createGlobeTexture, createWindowBackdropTexture } from './textures'
@@ -30,8 +30,7 @@ export interface BuiltRoomScene {
   raycastMeshes: Mesh[]
   curtains: Pick<ReturnType<typeof createWindowCurtains>, 'planeX' | 'travel' | 'getOpening' | 'setOpening' | 'toggle'>
   setPixelRatio: (ratio: number) => void
-  skillsAnchor: DeskSurfaceAnchor
-  resumeAnchor: DeskSurfaceAnchor
+  deskSurfaces: ReadonlyMap<string, DeskSurfaceAnchor>
   setTimePeriod: (period: TimePeriod) => void
   setCompanionMood: (mood: CompanionMood) => void
   spinGlobe: () => void
@@ -185,11 +184,12 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   scene.add(windowFrame)
 
   const rugBinding = new Mesh(track(new CylinderGeometry(0.96, 0.96, 0.016, 80)), finish('#C1A382'))
-  rugBinding.position.set(-2.65, 0.009, 1.3)
+  rugBinding.position.set(readingSeat[0] + 0.02, 0.009, readingSeat[2] + 0.12)
   rugBinding.receiveShadow = true
   const rug = new Mesh(track(new CircleGeometry(0.919, 80)), finish('#E9CEAA'))
   rug.rotation.x = -Math.PI / 2
-  rug.position.set(-2.65, 0.018, 1.3)
+  rug.position.copy(rugBinding.position)
+  rug.position.y = 0.018
   rug.receiveShadow = true
   scene.add(rugBinding, rug)
 
@@ -197,7 +197,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   const desk = createDeskSetup(track, finish, maxAnisotropy)
   shadowFurniture(furniture.root)
   shadowFurniture(desk.root)
-  scene.add(furniture.root, desk.root, createSofaGallery(track, finish, maxAnisotropy))
+  scene.add(furniture.root, desk.root, desk.wallSheet, createSofaGallery(track, finish, maxAnisotropy))
 
   // Soft floor contact shadows grounding major furniture & door threshold
   const shadowCanvas = document.createElement('canvas')
@@ -236,11 +236,11 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   addContactShadow(0, 0.004, 3.32, 2.74, 0.78, 0, 0.30)          // Credenza
   addContactShadow(2.80, 0.004, 2.60, 2.04, 2.34, 0, 0.32)       // Bed
   addContactShadow(1.59, 0.004, 3.53, 0.64, 0.56, 0, 0.26)       // Nightstand
-  addContactShadow(3.15, 0.004, -0.15, 1.14, 2.52, 0, 0.28)      // Study desk
+  addContactShadow(3.07, 0.004, -0.15, 1.37, 3.02, 0, 0.28)      // Study desk
   addContactShadow(2.06, 0.004, -0.52, 0.68, 0.68, 1.18, 0.24)   // Desk chair
-  addContactShadow(3.23, 0.004, -1.42, 0.52, 0.36, 0.06, 0.24)   // PC tower
+  addContactShadow(3.17, 0.004, -1.67, 0.62, 0.43, 0.06, 0.24)   // PC tower
   addContactShadow(readingSeat[0], 0.020, readingSeat[2], 1.32, 1.24, 0, 0.24) // Reading cushion
-  addContactShadow(-3.22, 0.020, 0.93, 0.54, 0.54, 0, 0.26)      // Floor lamp base
+  addContactShadow(readingLamp[0], 0.020, readingLamp[2], 0.54, 0.54, 0, 0.26)      // Floor lamp base
   addContactShadow(3.08, 0.004, -3.72, 1.02, 0.22, 0, 0.22)      // Door threshold
 
   const life = mountLifeProps(track, finish, reducedMotion)
@@ -418,10 +418,11 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     return mat
   }
 
-  const floorLampHalo = addLampHalo([-3.22, 1.46, 0.93], 0.95)
+  const floorLampHalo = addLampHalo([readingLamp[0], 1.46, readingLamp[2]], 2.9)
   const sofaLampHalo = addLampHalo([-1.82, 1.72, -3.52], 0.68)
   const bedsideHalo = addLampHalo([1.62, 0.62, 3.55], 0.62)
-  const deskLampHalo = addLampHalo([3.26, 1.12, 0.66], 0.56)
+  const lampPosition = desk.deskLampLight.getWorldPosition(new Vector3())
+  const deskLampHalo = addLampHalo([lampPosition.x, lampPosition.y, lampPosition.z], 0.67)
 
   // Track daytime-boost emissive fabrics (bedding, rug, plushies) & gallery art prints so night feels genuinely dark
   const dayEmissiveMats: Array<{ mat: MeshToonMaterial; base: number }> = []
@@ -528,7 +529,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     sofaFillLight.intensity = blend(sofaFillLight.intensity, isNight ? 2.4 : 0, step)
 
     const targetHalo = isNight ? 1 : theme.id === 'afternoon' ? 0.24 : 0
-    floorLampHalo.opacity = blend(floorLampHalo.opacity, 0.52 * targetHalo, step)
+    floorLampHalo.opacity = blend(floorLampHalo.opacity, 0.07 + 0.24 * targetHalo, step)
     sofaLampHalo.opacity = blend(sofaLampHalo.opacity, 0.48 * targetHalo, step)
     bedsideHalo.opacity = blend(bedsideHalo.opacity, 0.56 * targetHalo, step)
     deskLampHalo.opacity = blend(deskLampHalo.opacity, 0.44 * targetHalo, step)
@@ -563,8 +564,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     raycastMeshes,
     curtains,
     setPixelRatio: (ratio) => { toon.pixelRatio.value = ratio },
-    skillsAnchor: desk.skillsAnchor,
-    resumeAnchor: desk.resumeAnchor,
+    deskSurfaces: desk.surfaces,
     setTimePeriod,
     setCompanionMood(mood: CompanionMood) {
       companionMood = mood

@@ -6,7 +6,7 @@ import { createLounge } from './createLounge'
 import { createBedding } from './createBedding'
 import { createLoungePlushies } from './createLoungePlushies'
 import { roomModel, type Track, type XYZ } from './roomModel'
-import { readingSeat, roomPalette } from './roomPalette'
+import { readingLamp, readingSeat, roomPalette } from './roomPalette'
 import type { RoomFinish } from './roomToon'
 
 type Finish = MeshToonMaterial
@@ -93,7 +93,7 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
   }
 
   function makeFloorLamp() {
-    const lamp = group(root, [-3.22, 0, 0.93])
+    const lamp = group(root, [...readingLamp])
     cylinder(lamp, 0.195, 0.213, 0.045, [0, 0.023, 0], wood)
     cylinder(lamp, 0.12, 0.138, 0.021, [0, 0.055, 0], brass)
     cylinder(lamp, 0.019, 0.028, 1.27, [0, 0.700, 0], wood)
@@ -155,13 +155,35 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     return { globe, globeSphere }
   }
 
+  function makeNotebookShelf() {
+    const shelf = group(root, [-3.64, 2.04, 2.68], Math.PI / 2)
+    box(shelf, [0.94, 0.046, 0.29], [0, 0, 0], wood)
+    for (const x of [-0.33, 0.33]) {
+      rod(shelf, [x, -0.16, -0.13], [x, -0.018, 0.085], 0.014, brass)
+    }
+    const covers = [upholstery, terra]
+    covers.forEach((cover, i) => {
+      const book = group(shelf, [-0.17 + i * 0.022, 0.027 + i * 0.05, 0], 0.05 - i * 0.17)
+      box(book, [0.34, 0.03, 0.19], [0, 0.021, 0], oat)
+      for (const y of [0.004, 0.042]) box(book, [0.35, 0.008, 0.20], [0, y, 0], cover, 0.003)
+    })
+    cylinder(shelf, 0.087, 0.064, 0.14, [0.24, 0.094, 0], terra)
+    const leaves = finish('#527E57')
+    for (let i = 0; i < 7; i++) {
+      const stem = group(shelf, [0.24, 0.16, 0], i * 2.4)
+      const height = 0.10 + (i % 3) * 0.025
+      rod(stem, [0, 0, 0], [0.055, height, 0], 0.004, leaves)
+      oval(stem, [0.035, 0.065, 0.018], [0.065, height, 0], leaves).rotation.z = -0.65
+    }
+  }
+
   function makeReadingNook() {
     const seat = group(root, [...readingSeat])
     oval(seat, [0.59, 0.11, 0.55], [0, 0.103, 0], oat)
     const welt = ring(seat, 0.559, 0.008, [0, 0.109, 0], oat)
     welt.rotation.x = Math.PI / 2
     welt.scale.y = 0.95
-    const cat = group(root, [-2.83, 0.026, 1.93], 1.94)
+    const cat = group(root, [readingSeat[0] - 0.16, 0.026, readingSeat[2] + 0.75], 1.94)
     const catMat = finish('#FFF1D5')
     oval(cat, [0.114, 0.113, 0.111], [0, 0.112, -0.006], catMat)
     oval(cat, [0.107, 0.088, 0.086], [0, 0.232, 0.022], catMat)
@@ -292,6 +314,7 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
   createLoungePlushies(root, sofa, track, finish, maxAnisotropy)
   const { globe, globeSphere } = makeGlobe(makeCredenza())
   const floorLamp = makeFloorLamp()
+  makeNotebookShelf()
   const cat = makeReadingNook()
   const bedsideLamp = makeBed()
   return { root, floorLamp, globe, globeSphere, cat, bedsideLamp, sofaLamp }

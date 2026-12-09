@@ -30,7 +30,7 @@ export const roomZones: readonly RoomZone[] = [
     bearing: 'E',
     yaw: 90,
     pitch: -5.5,
-    hint: '窗畔书桌 · 简历与技术栈',
+    hint: '窗畔书桌 · 项目与一页简历',
   },
   {
     id: 'experience',
@@ -46,7 +46,7 @@ export const roomZones: readonly RoomZone[] = [
     label: '笔记角',
     shortLabel: '笔记角',
     bearing: 'W',
-    yaw: -94,
+    yaw: -97,
     pitch: -5.5,
     hint: '西墙阅读角 · 开发手记与陪伴小人',
   },

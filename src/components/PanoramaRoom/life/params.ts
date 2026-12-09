@@ -8,7 +8,7 @@ export const lifeKeys = [
 export const lifeTuning = {
   views: {
     door: { yaw: 38, pitch: -1 },
-    skate: { yaw: -129, pitch: -34 },
+    skate: { yaw: -139, pitch: -18 },
   },
   door: {
     position: [3.08, 0, -3.762] as [number, number, number],
@@ -18,8 +18,8 @@ export const lifeTuning = {
     actionDelayMs: 860,
   },
   skate: {
-    position: [-2.10, 0, 2.24] as [number, number, number],
-    yaw: 1.88,
+    position: [-2.94, 0, 3.43] as [number, number, number],
+    yaw: 1.58,
     distance: 0.45,
     duration: 0.82,
   },

@@ -14,10 +14,17 @@ export interface DeskSurfaceAnchor {
   height: number
 }
 
+export const deskDrawers = [
+  { section: 'projects', label: '项目' },
+  { section: 'resume', label: '简历' },
+  { section: 'notes', label: '灵感' },
+] as const
+
 export function createDeskSetup(track: Track, finish: RoomFinish, maxAnisotropy = 8) {
   const root = new Group()
   // The desk's local +Z faces inward from the east window.
-  root.position.set(3.15, 0, -0.15)
+  root.position.set(3.07, 0, -0.15)
+  root.scale.setScalar(1.2)
   root.rotation.y = -Math.PI / 2
   const { group, mesh, rounded, box, cylinder, rod, oval } = roomModel(track, finish)
 
@@ -44,11 +51,19 @@ export function createDeskSetup(track: Track, finish: RoomFinish, maxAnisotropy 
   rod(root, [-0.99, 0.62, -0.33], [0.82, 0.62, -0.33], 0.024, wood)
   box(root, [0.49, 0.65, 0.68], [0.82, 0.397, 0], wood, 0.022)
   box(root, [0.44, 0.074, 0.58], [0.82, 0.037, 0], graphite)
-  for (let i = 0; i < 3; i++) {
-    const y = 0.18 + i * 0.211
-    box(root, [0.46, 0.195, 0.026], [0.82, y, 0.35], oak, 0.009)
-    box(root, [0.111, 0.012, 0.021], [0.82, y + 0.025, 0.372], brass)
+  const surfaces = new Map<string, DeskSurfaceAnchor>()
+  function addSurface(key: string, parent: Object3D, width: number, height: number, position: XYZ, material: MeshToonMaterial) {
+    const face = mesh(parent, track(new PlaneGeometry(width, height)), material, position)
+    face.userData.noOutline = true
+    surfaces.set(key, { face, width, height })
   }
+
+  deskDrawers.forEach(({ section }, index) => {
+    const y = 0.602 - index * 0.211
+    box(root, [0.46, 0.195, 0.026], [0.82, y, 0.35], oak, 0.009)
+    box(root, [0.13, 0.014, 0.023], [0.82, y - 0.052, 0.373], brass)
+    addSurface(`drawer-${section}`, root, 0.45, 0.185, [0.82, y, 0.364], oak)
+  })
 
   // Hanging studio headphones under the front-left desk lip
   rod(root, [-0.88, 0.735, 0.39], [-0.88, 0.735, 0.475], 0.011, brass)
@@ -109,7 +124,7 @@ export function createDeskSetup(track: Track, finish: RoomFinish, maxAnisotropy 
   }
 
   // Open laptop computer angled on the left side of the desk
-  const laptop = group(top, [-0.79, 0, 0.085], 0.34)
+  const laptop = group(top, [-0.89, 0, 0.09], 0.34)
   box(laptop, [0.375, 0.016, 0.255], [0, 0.008, 0], alloy, 0.006)
   box(laptop, [0.335, 0.004, 0.125], [0, 0.017, -0.036], graphite, 0.002)
   buildKeyboard(group(laptop, [0, 0.019, -0.036]), 0.022, 0.004, false)
@@ -124,25 +139,23 @@ export function createDeskSetup(track: Track, finish: RoomFinish, maxAnisotropy 
   const laptopScreen = mesh(lid, track(new PlaneGeometry(0.352, 0.212)), laptopScreenMat, [0, 0.12, 0.0065])
   laptopScreen.userData.noOutline = true
 
-  // 27-inch primary studio monitor hosting the interactive CSS3D skills screen
-  const monitor = group(top, [-0.21, 0, -0.235], 0.04)
+  // Project display, with its interactive surface registered to the bezel.
+  const monitor = group(top, [-0.085, 0, -0.245], 0.04)
   box(monitor, [0.235, 0.016, 0.16], [0, 0.008, 0.01], alloy, 0.005)
   box(monitor, [0.048, 0.23, 0.032], [0, 0.125, -0.012], alloy, 0.006)
-  const bezel = group(monitor, [0, 0.322, 0.016])
+  const bezel = group(monitor, [0, 0.468, 0.016])
   bezel.rotation.x = -0.055
-  const screenW = 0.608
-  const screenH = 0.348
+  const screenW = 1.17
+  const screenH = 0.65
   const monitorFrame = box(bezel, [screenW + 0.036, screenH + 0.038, 0.026], [0, 0, 0], graphite, 0.011)
   monitorFrame.userData.paperBacking = true
   const screenBackingMat = finish('#1E2534', { style: 'flat' })
-  const skillsFace = mesh(bezel, track(new PlaneGeometry(screenW, screenH)), screenBackingMat, [0, 0.003, 0.014])
-  const skillsAnchor: DeskSurfaceAnchor = { face: skillsFace, width: screenW, height: screenH }
+  addSurface('desk-projects', bezel, screenW, screenH, [0, 0.003, 0.014], screenBackingMat)
 
-  // Monitor power LED + two curled reminder sticky notes on bottom bezel
-  const monLed = box(bezel, [0.01, 0.003, 0.003], [0.275, -0.18, 0.014], finish('#7EE2B8', { style: 'flat' }), 0.001)
+  const monLed = box(bezel, [0.012, 0.004, 0.003], [screenW / 2 - 0.035, -screenH / 2 - 0.009, 0.014], finish('#7EE2B8', { style: 'flat' }), 0.001)
   monLed.userData.noOutline = true
   for (const [i, tint] of (['#F5C776', '#A2CCA8'] as const).entries()) {
-    const note = group(bezel, [-0.245 + i * 0.06, -0.178, 0.016])
+    const note = group(bezel, [-screenW / 2 + 0.05 + i * 0.06, -screenH / 2 - 0.008, 0.016])
     note.rotation.z = i ? -0.08 : 0.05
     const noteGeo = track(new PlaneGeometry(0.048, 0.045, 3, 4))
     const pos = noteGeo.getAttribute('position')
@@ -166,26 +179,23 @@ export function createDeskSetup(track: Track, finish: RoomFinish, maxAnisotropy 
   oval(mouse, [0.036, 0.022, 0.058], [0, 0.012, 0], alloy)
   oval(mouse, [0.0045, 0.006, 0.011], [0, 0.032, -0.016], rubber)
 
-  // Wooden easel stand on the right-center for the physical paper Resume sheet
-  function paperStand(x: number, width: number, height: number, yaw: number): DeskSurfaceAnchor {
-    const stand = group(top, [x, 0.006, -0.155], yaw)
-    const sheet = group(stand, [0, 0.012, 0])
-    sheet.rotation.x = -0.39
-    const backing = box(sheet, [width, height, 0.008], [0, height / 2, 0], paper, 0.003)
-    backing.userData.paperBacking = true
-    rod(stand, [0, 0.008, -0.15], [0, height * 0.64, -0.11], 0.008, brass)
-    box(stand, [width * 0.74, 0.022, 0.07], [0, 0.008, 0], wood, 0.005)
-    const face = mesh(sheet, track(new PlaneGeometry(width, height)), paper, [0, height / 2, 0.005])
-    return { face, width, height }
-  }
-  const resumeAnchor = paperStand(0.43, 0.41, 0.48, -0.08)
+  // Mount the sheet on the solid wall past the right curtain, independently of the desk.
+  const wallSheet = new Group()
+  wallSheet.position.set(3.785, 1.73, 2.07)
+  wallSheet.rotation.order = 'YXZ'
+  wallSheet.rotation.set(0, -Math.PI / 2, -2 * Math.PI / 180)
+  const sheetW = 0.85
+  const sheetH = 1.05
+  const backing = box(wallSheet, [sheetW, sheetH, 0.006], [0, 0, 0], paper, 0.002)
+  backing.userData.paperBacking = true
+  addSurface('desk-resume', wallSheet, sheetW, sheetH, [0, 0, 0.004], paper)
 
-  // Hardcover notebook & brass pen in front of the resume easel
-  const journal = group(top, [0.58, 0, 0.21], 0.16)
+  // Hardcover notebook & brass pen
+  const journal = group(top, [0.65, 0, 0.22], 0.16)
   box(journal, [0.165, 0.022, 0.22], [0, 0.011, 0], paper, 0.004)
   for (const y of [0.003, 0.023]) box(journal, [0.172, 0.005, 0.226], [0, y, 0], leather, 0.002)
   box(journal, [0.012, 0.027, 0.228], [0.046, 0.013, 0], brass, 0.002)
-  const pen = group(top, [0.73, 0.007, 0.23], -0.22)
+  const pen = group(top, [0.79, 0.007, 0.23], -0.22)
   rod(pen, [0, 0, -0.075], [0, 0, 0.06], 0.0055, graphite)
   cylinder(pen, 0.001, 0.0055, 0.018, [0, 0, 0.069], brass).rotation.x = Math.PI / 2
 
@@ -225,7 +235,7 @@ export function createDeskSetup(track: Track, finish: RoomFinish, maxAnisotropy 
   }
 
   // Warm ceramic coffee mug with brush glint beside the desk mat
-  const cup = group(top, [-0.53, 0.008, 0.25], 0.35)
+  const cup = group(top, [0.39, 0, 0.11], 0.35)
   cylinder(cup, 0.072, 0.074, 0.008, [0, 0.004, 0], wood)
   const profile = [
     [0, 0], [0.043, 0], [0.05, 0.012], [0.056, 0.106], [0.05, 0.108],
@@ -248,5 +258,5 @@ export function createDeskSetup(track: Track, finish: RoomFinish, maxAnisotropy 
   const cupGlint = mesh(cup, glintShape, finish('#FFFFFF', { style: 'flat' }), [0, 0, 0])
   cupGlint.userData.noOutline = true
 
-  return { root, resumeAnchor, skillsAnchor, cupGlint, deskLampLight, deskLampShadeMat, deskLampBulbMat: bulbMat }
+  return { root, wallSheet, surfaces, cupGlint, deskLampLight, deskLampShadeMat, deskLampBulbMat: bulbMat }
 }

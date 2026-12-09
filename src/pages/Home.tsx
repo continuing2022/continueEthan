@@ -50,7 +50,7 @@ class RoomStageBoundary extends Component<{ onUnavailable: () => void; children:
 }
 
 const CYCLE_ORDER: readonly TimePeriod[] = ['morning', 'afternoon', 'night']
-const BOY_VIEW = { yaw: -114, pitch: -12 } as const
+const BOY_VIEW = { yaw: -129, pitch: -13 } as const
 const LIGHTING_STORAGE_KEY = 'continue-lighting-mode-v1'
 const TOUCH_HINT_DISMISSED_KEY = 'continue-touch-hint-v1'
 
@@ -226,10 +226,10 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
     [focusCompanion, webglAvailable],
   )
 
-  const handleOpenExhibit = useCallback((sel: ExhibitSelection) => {
+  const handleOpenExhibit = useCallback((sel: ExhibitSelection, turnToSection = true) => {
     playSoftChime()
     const zone = roomZones.find((z) => z.id === sel.section)
-    if (zone && webglAvailable) {
+    if (turnToSection && zone && webglAvailable) {
       stageRef.current?.turnTo(zone.yaw, zone.pitch)
     }
     setSelection(sel)
