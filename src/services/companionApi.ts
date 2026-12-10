@@ -1,6 +1,6 @@
 import type { CardId } from '../config/cards'
 import type { LightingMode, TimePeriod } from '../config/roomZones'
-import { content, resumeProfile } from '../pages/content'
+import { content, resumeProfile, type Entry } from '../pages/content'
 
 export type CompanionMood = 'sleeping' | 'waking' | 'idle' | 'thinking' | 'talking' | 'happy'
 
@@ -22,6 +22,7 @@ export interface ChatMessage {
 }
 
 export interface CompanionContext {
+  notes: Entry[]
   currentPeriod: TimePeriod
   currentYaw: number
   radioPlaying: boolean
@@ -61,17 +62,17 @@ export const QUICK_PROMPTS: readonly QuickPrompt[] = [
  */
 export function buildCompanionSystemPrompt(ctx: CompanionContext): string {
   const projectSummary = content.projects.map((p) => `- 《${p.title}》(${p.meta})：${p.detail}`).join('\n')
-  const expSummary = content.experience.map((e) => `- ${e.title} (${e.period ?? e.meta})：${e.detail}`).join('\n')
-  const noteSummary = content.notes.map((n) => `- 《${n.title}》：${n.detail}`).join('\n')
+  const expSummary = content.experience.map((e) => `- ${e.title} (${e.meta})：${e.detail}`).join('\n')
+  const noteSummary = ctx.notes.slice(0, 5).map((n) => `- 《${n.title}》：${n.detail}`).join('\n')
 
   return [
     `你是住在这间 3D 清新小房间里的卷发小男孩（${resumeProfile.name} 的数字分身与房间小管家）。`,
     `语气温暖、自然、真诚、有一点点文艺与少年感，每次回答控制在 2～4 句以内，简洁好读。`,
     `当前房间光影：${ctx.currentPeriod}，复古收音机状态：${ctx.radioPlaying ? '播放中' : '关闭'}。`,
     `主人档案：${resumeProfile.name}，${resumeProfile.role}，${resumeProfile.summary}。${resumeProfile.email ? `邮箱：${resumeProfile.email}，` : ''}GitHub：${resumeProfile.github}。`,
-    `项目画廊（北墙）：\n${projectSummary}`,
-    `实习与工作经历（南墙投影）：\n${expSummary}`,
-    `日常笔记（西墙）：\n${noteSummary}`,
+    `项目投影（南墙）：\n${projectSummary}`,
+    `实习与工作经历（西墙时间轴）：\n${expSummary}`,
+    `日常笔记（北墙）：\n${noteSummary}`,
     `如需在回复时联动控制 3D 房间，可在回复末尾附带动作标记，例如 [ACTION:zone=projects] [ACTION:lighting=night] [ACTION:radio=on] [ACTION:globe]。`,
   ].join('\n\n')
 }
@@ -237,35 +238,29 @@ function buildMockReply(input: string, ctx: CompanionContext): CompanionReplyRes
     }
   }
 
-  if (/项目|作品|画框|雨后|书架|计时器|project/.test(q)) {
-    const matchShelf = /书架/.test(q)
-    const matchTimer = /计时/.test(q)
-    const picked = matchShelf
-      ? content.projects[1]
-      : matchTimer
-        ? content.projects[2]
-        : content.projects[0]
+  if (/项目|作品|投影|project|foliora|dailo|foodnote/.test(q)) {
+    const picked = content.projects.find(project => q.includes(project.id)) ?? content.projects[0]
     return {
-      content: `帮你把视角转向正北面的「项目画廊」啦！墙上三张纸卡印着项目的微缩预览——我最推荐你先试试《${picked.title}》，${picked.detail}`,
+      content: `带你看看南墙的项目投影。《${picked.title}》等三个项目的操作录屏会自动循环播放。`,
       mood: 'talking',
       autoActions: [{ type: 'turn_to_zone', zone: 'projects' }],
-      suggestedActions: [
-        { label: `🖼 打开《${picked.title}》详情`, action: { type: 'open_exhibit', section: 'projects', entryId: picked.id } },
-        { label: '📚 打开《一页书架》', action: { type: 'open_exhibit', section: 'projects', entryId: 'page-shelf' } },
-      ],
+      suggestedActions: content.projects.map(project => ({
+        label: `查看 ${project.title}`,
+        action: { type: 'open_exhibit', section: 'projects', entryId: project.id },
+      })),
     }
   }
 
   if (/实习|工作|经历|公司|履历|哪家|experience|intern/.test(q)) {
     const latest = content.experience[0]
     return {
-      content: `带你转到南面的「经历墙」看看 📌 目前最近的一段是在「${latest.title}」（${latest.period}），之前还在温室实验室做过创意开发实习。点投影上的条目就能看具体产出！`,
+      content: `带你转到西面的「经历墙」看看 📌 最近一段是「${latest.title}」的${latest.role}经历（${latest.period}）。${latest.detail} 点时间轴上的条目可以看详情。`,
       mood: 'talking',
       autoActions: [{ type: 'turn_to_zone', zone: 'experience' }],
-      suggestedActions: [
-        { label: '📌 查看月台工作室经历', action: { type: 'open_exhibit', section: 'experience', entryId: latest.id } },
-        { label: '🌱 查看温室实验室实习', action: { type: 'open_exhibit', section: 'experience', entryId: 'greenhouse-lab' } },
-      ],
+      suggestedActions: content.experience.map((entry) => ({
+        label: `查看${entry.shortTitle ?? entry.title}经历`,
+        action: { type: 'open_exhibit', section: 'experience', entryId: entry.id },
+      })),
     }
   }
 
@@ -285,23 +280,23 @@ function buildMockReply(input: string, ctx: CompanionContext): CompanionReplyRes
   }
 
   if (/笔记|文章|博客|手记|思考|写|note/.test(q)) {
-    const note = content.notes[0]
+    const note = ctx.notes[0]
     return {
-      content: `我身旁的西墙就是日常的「笔记角」📓 墙上的纸卡收录了关于动效阻尼、视频时间轴和光影留白的开发手记，比如《${note.title}》，欢迎随时翻开读读。`,
+      content: note ? `北墙上挂着最近更新的笔记 📓，第一篇是《${note.title}》。要翻开看看吗？` : '北墙是 Ethan 的笔记墙，点「全部笔记」可以查看公开目录。',
       mood: 'talking',
       autoActions: [{ type: 'turn_to_zone', zone: 'notes' }],
-      suggestedActions: [
+      suggestedActions: note ? [
         { label: `📓 阅读《${note.title}》`, action: { type: 'open_exhibit', section: 'notes', entryId: note.id } },
-      ],
+      ] : [],
     }
   }
 
   if (/你好|嗨|谁|介绍|名字|逛|hello|hi/.test(q)) {
     return {
-      content: `嗨，欢迎来做客！我是 ${resumeProfile.name} 的小房间分身 👋 这里四面墙藏着他的作品与日常：北墙挂着真实项目相框、东边窗下是书桌简历、南墙投映着实习与工作履历、西墙是读书笔记角。想先去哪一面看看？`,
+      content: `嗨，欢迎来做客！我是 ${resumeProfile.name} 的小房间分身 👋 这里四面墙藏着他的作品与日常：北墙是笔记相框、东边窗下是书桌简历、南墙放映项目录屏、西墙是工作与实习时间轴。想先去哪一面看看？`,
       mood: 'happy',
       suggestedActions: [
-        { label: '🖼 看项目画廊', action: { type: 'turn_to_zone', zone: 'projects' } },
+        { label: '🖼 看项目投影', action: { type: 'turn_to_zone', zone: 'projects' } },
         { label: '💼 看书桌简历', action: { type: 'turn_to_zone', zone: 'resume' } },
         { label: '📌 看经历墙', action: { type: 'turn_to_zone', zone: 'experience' } },
       ],
@@ -309,10 +304,10 @@ function buildMockReply(input: string, ctx: CompanionContext): CompanionReplyRes
   }
 
   return {
-    content: `记下你的问题啦！我可以随时带你逛「项目画廊」「书桌简历」「经历墙」「笔记角」，也可以帮你调灯光、放轻音乐或转一下地球仪 ✨`,
+    content: `记下你的问题啦！我可以随时带你逛「项目投影」「书桌简历」「经历墙」「笔记墙」，也可以帮你调灯光、放轻音乐或转一下地球仪 ✨`,
     mood: 'talking',
     suggestedActions: [
-      { label: '🖼 带我看项目画廊', action: { type: 'turn_to_zone', zone: 'projects' } },
+      { label: '🖼 带我看项目投影', action: { type: 'turn_to_zone', zone: 'projects' } },
       { label: '📄 翻阅个人简历', action: { type: 'open_exhibit', section: 'resume', entryId: 'resume-overview' } },
       { label: '🌍 转一下地球仪', action: { type: 'spin_globe' } },
     ],

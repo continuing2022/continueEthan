@@ -1,5 +1,4 @@
 import { CircleGeometry, LatheGeometry, PlaneGeometry, SpotLight, TorusGeometry, Vector2, type Object3D } from 'three'
-import { paintCharacterFace } from './createBedding'
 import { roomModel, type Track } from './roomModel'
 import type { RoomFinish } from './roomToon'
 import { paintConfetti, textileTexture } from './textilePatterns'
@@ -79,12 +78,9 @@ export function createLounge(parent: Object3D, track: Track, finish: RoomFinish,
         ctx.strokeStyle = '#59473C'
         ctx.lineWidth = 3
         ctx.strokeRect(10, y, 172, 114)
-        ctx.save()
-        ctx.translate(row === 0 ? 17 : 62, y + 10)
-        ctx.scale(0.48, 0.49)
-        paintCharacterFace(ctx, (side === -1) === (row === 0) ? 'shin-chan' : 'shiro')
-        ctx.restore()
-        paintConfetti(ctx, row === 0 ? 151 : 38, y + 31, 23, 3)
+        for (let mark = 0; mark < 4; mark++) {
+          paintConfetti(ctx, 37 + 38 * mark, y + 43 + (mark % 2) * 31, 23, (side === -1 ? 0 : 1) + mark)
+        }
       }
     }))
     const art = mesh(page, track(new PlaneGeometry(0.182, 0.252)),
@@ -98,9 +94,12 @@ export function createLounge(parent: Object3D, track: Track, finish: RoomFinish,
     ctx.fillStyle = '#E8BD66'
     ctx.fillRect(0, 0, 512, 192)
     for (let i = 0; i < 7; i++) paintConfetti(ctx, 30 + i * 72, 44 + i % 2 * 85, 23, i)
-    ctx.translate(191, 28)
-    ctx.scale(0.54, 0.65)
-    paintCharacterFace(ctx, 'shiro')
+    ctx.strokeStyle = '#FFFAF0'
+    ctx.lineWidth = 7
+    ctx.beginPath()
+    ctx.moveTo(0, 149)
+    ctx.lineTo(512, 149)
+    ctx.stroke()
   }))
   const mug = cylinder(cup, 0.063, 0.052, 0.13, [0, 0.065, 0], finish('#FFFFFF', { map: decal }))
   mug.rotation.y = Math.PI

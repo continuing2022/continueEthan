@@ -13,10 +13,10 @@ import type { CompanionMood } from '../../services/companionApi'
 import { readingLamp, readingSeat, roomPalette } from './roomPalette'
 import { roomModel } from './roomModel'
 import { cloneToonFinish, createRoomToon } from './roomToon'
-import { createGlobeTexture, createWindowBackdropTexture } from './textures'
+import { createGlobeTexture, createWallpaperTexture, createWindowBackdropTexture } from './textures'
 import { createShinkaiDecor } from './createShinkaiDecor'
-import { createSofaGallery } from './createSofaGallery'
-import { createExperienceProjector } from './createExperienceProjector'
+import { createPhotoGallery } from './createPhotoGallery'
+import { createProjector } from './createProjector'
 import { createWindowCurtains, type CurtainSide } from './createWindowCurtains'
 
 export type InteractivePropId = 'lamp' | 'cat-lamp' | 'globe' | 'companion' | LifePropId
@@ -31,6 +31,7 @@ export interface BuiltRoomScene {
   curtains: Pick<ReturnType<typeof createWindowCurtains>, 'planeX' | 'travel' | 'getOpening' | 'setOpening' | 'toggle'>
   setPixelRatio: (ratio: number) => void
   deskSurfaces: ReadonlyMap<string, DeskSurfaceAnchor>
+  setCompactExhibits: (compact: boolean) => void
   setTimePeriod: (period: TimePeriod) => void
   setCompanionMood: (mood: CompanionMood) => void
   spinGlobe: () => void
@@ -98,7 +99,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     if (id) for (const material of hoverMaterials.get(id)!.values()) material.emissiveIntensity = 0.22
   }
 
-  const wallMat = finish(roomPalette.wall, { style: 'wall' })
+  const wallMat = finish('#FFFFFF', { style: 'wallpaper', map: track(createWallpaperTexture(maxAnisotropy)) })
   const floorMat = finish(roomPalette.floor, { style: 'floor' })
   const baseboardMat = finish(roomPalette.baseboard, { style: 'wall' })
   const woodMat = finish(roomPalette.wood)
@@ -109,14 +110,24 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   floor.receiveShadow = true
   scene.add(floor)
 
-  const ceiling = new Mesh(track(new PlaneGeometry(W, D)), wallMat)
+  const ceiling = new Mesh(track(new PlaneGeometry(W, D)), finish('#FFF6DC', { style: 'wallpaper' }))
   ceiling.rotation.x = Math.PI / 2
   ceiling.position.y = H
   ceiling.receiveShadow = true
   scene.add(ceiling)
 
   function wall(width: number, height: number, x: number, y: number, z: number, yaw: number) {
-    const surface = new Mesh(track(new PlaneGeometry(width, height)), wallMat)
+    const geometry = track(new PlaneGeometry(width, height))
+    const uv = geometry.getAttribute('uv')
+    const horizontalCenter = x * Math.cos(yaw) - z * Math.sin(yaw)
+    const dotSpacing = 0.195
+    for (let index = 0; index < uv.count; index++) {
+      uv.setXY(index,
+        (horizontalCenter + (uv.getX(index) - 0.5) * width) / dotSpacing,
+        (y + (uv.getY(index) - 0.5) * height) / dotSpacing,
+      )
+    }
+    const surface = new Mesh(geometry, wallMat)
     surface.rotation.y = yaw
     surface.position.set(x, y, z)
     surface.receiveShadow = true
@@ -197,7 +208,8 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   const desk = createDeskSetup(track, finish, maxAnisotropy)
   shadowFurniture(furniture.root)
   shadowFurniture(desk.root)
-  scene.add(furniture.root, desk.root, desk.wallSheet, createSofaGallery(track, finish, maxAnisotropy))
+  const photoGallery = createPhotoGallery(track, finish, maxAnisotropy, wake)
+  scene.add(furniture.root, desk.root, desk.wallSheet, photoGallery.root)
 
   // Soft floor contact shadows grounding major furniture & door threshold
   const shadowCanvas = document.createElement('canvas')
@@ -251,7 +263,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   tagInteractive(life.door, 'door', '开门联系')
   tagInteractive(life.skate, 'skate', '滑一下')
 
-  scene.add(createExperienceProjector(track, finish))
+  scene.add(createProjector(track, finish))
 
   const companionGroup = new Group()
   companionGroup.position.set(readingSeat[0], 0.65, readingSeat[2])
@@ -565,6 +577,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     curtains,
     setPixelRatio: (ratio) => { toon.pixelRatio.value = ratio },
     deskSurfaces: desk.surfaces,
+    setCompactExhibits: photoGallery.setCompact,
     setTimePeriod,
     setCompanionMood(mood: CompanionMood) {
       companionMood = mood

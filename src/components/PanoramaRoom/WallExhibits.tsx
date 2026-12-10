@@ -1,5 +1,6 @@
+import { useEffect, useRef, useState } from 'react'
 import type { CardId } from '../../config/cards'
-import { content, resumeProfile, type Entry } from '../../pages/content'
+import { content, resumeProfile } from '../../pages/content'
 
 export interface ExhibitSelection {
   section: CardId
@@ -7,221 +8,44 @@ export interface ExhibitSelection {
   draft?: boolean
 }
 
-export function ProjectMiniPreview({
-  kind,
-  interactive = false,
-  variant = 'wall',
-}: {
-  kind?: Entry['previewKind']
-  interactive?: boolean
-  variant?: 'wall' | 'modal'
-}) {
-  const showHeader = variant === 'modal'
-
-  if (kind === 'shelf') {
-    return (
-      <div
-        className="mini-site mini-site--shelf"
-        data-interactive={interactive || undefined}
-        data-variant={variant}
-      >
-        {showHeader && (
-          <div className="mini-site__chrome">
-            <span className="mini-site__badge">一页书架 · 交互预览</span>
-            <span className="mini-site__pill">12 本在读</span>
-          </div>
-        )}
-        <div className="mini-shelf__body">
-          <div className="mini-shelf__row">
-            {[
-              { c: '#4c7cb0', h: 60, t: '设计心理学' },
-              { c: '#d88652', h: 68, t: '散步去' },
-              { c: '#5f9a7c', h: 56, t: '阴翳礼赞' },
-              { c: '#dfba68', h: 64, t: '造物有灵' },
-              { c: '#7e73ad', h: 62, t: '色彩互动学' },
-              { c: '#c76c68', h: 54, t: '慢读集' },
-            ].map((b, idx) => (
-              <div
-                key={b.t}
-                className="mini-shelf__spine"
-                style={{ '--spine-bg': b.c, '--spine-h': `${b.h}px`, '--spine-i': idx } as React.CSSProperties}
-                title={b.t}
-              >
-                <span>{b.t.slice(0, 2)}</span>
-              </div>
-            ))}
-          </div>
-          <div className="mini-shelf__plank" />
-          <div className="mini-shelf__quote">
-            <p>“留一点空白给下午四点的阳光。”</p>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  if (kind === 'timer') {
-    return (
-      <div
-        className="mini-site mini-site--timer"
-        data-interactive={interactive || undefined}
-        data-variant={variant}
-      >
-        {showHeader && (
-          <div className="mini-site__chrome">
-            <span className="mini-site__badge">留白计时器 · 交互预览</span>
-            <span className="mini-site__pill">雨滴泛音</span>
-          </div>
-        )}
-        <div className="mini-timer__body">
-          <svg className="mini-timer__dial" viewBox="0 0 120 120" aria-hidden="true">
-            <circle cx="60" cy="60" r="44" fill="none" stroke="rgba(27,47,94,0.12)" strokeWidth="6" />
-            <circle
-              className="mini-timer__arc"
-              cx="60"
-              cy="60"
-              r="44"
-              fill="none"
-              stroke="#5d9b7e"
-              strokeWidth="6"
-              strokeLinecap="round"
-              strokeDasharray="210 280"
-              transform="rotate(-90 60 60)"
-            />
-            <circle cx="60" cy="16" r="4.5" fill="#e8a63f" />
-            <text x="60" y="58" textAnchor="middle" className="mini-timer__time">24:30</text>
-            <text x="60" y="77" textAnchor="middle" className="mini-timer__sub">专注呼吸中</text>
-          </svg>
-          {showHeader && (
-            <div className="mini-timer__tags">
-              <span>木风铃</span>
-              <span>换气留白 30s</span>
-            </div>
-          )}
-        </div>
-      </div>
-    )
-  }
-
-  // Default: 'map' — After-Rain Soundwalk Atlas
-  return (
-    <div
-      className="mini-site mini-site--map"
-      data-interactive={interactive || undefined}
-      data-variant={variant}
-    >
-      {showHeader && (
-        <div className="mini-site__chrome">
-          <span className="mini-site__badge">雨后地图 · 交互预览</span>
-          <span className="mini-site__pill">3 个声场</span>
-        </div>
-      )}
-      <div className="mini-map__body">
-        <svg className="mini-map__svg" viewBox="0 0 260 124" aria-hidden="true">
-          <path d="M-10,95 Q65,65 130,84 T270,58" fill="none" stroke="rgba(74,134,184,0.22)" strokeWidth="14" />
-          <path
-            className="mini-map__trail"
-            d="M24,96 C68,42 118,102 162,56 S218,38 238,52"
-            fill="none"
-            stroke="#2f6699"
-            strokeWidth="2.8"
-            strokeDasharray="5 4"
-          />
-          {[
-            { x: 48, y: 78, label: '梧桐雨檐' },
-            { x: 136, y: 74, label: '旧书店前' },
-            { x: 210, y: 44, label: '河岸晚风' },
-          ].map((pt, i) => (
-            <g key={pt.label} className="mini-map__pin" style={{ '--pin-delay': `${i * 0.45}s` } as React.CSSProperties}>
-              <circle className="mini-map__ripple" cx={pt.x} cy={pt.y} r="13" fill="rgba(74,134,184,0.22)" />
-              <circle cx={pt.x} cy={pt.y} r="5.5" fill="#e8a63f" stroke="#1b2f5e" strokeWidth="1.8" />
-              <text x={pt.x} y={pt.y - 11} textAnchor="middle" fontSize="12" fill="#1b2f5e" fontWeight="700">
-                {pt.label}
-              </text>
-            </g>
-          ))}
-        </svg>
-        {showHeader && (
-          <div className="mini-map__wave">
-            <i /><i /><i /><i /><i /><i />
-            <span>正在播放：梧桐街角雨后采样</span>
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-export function ProjectFrameCard({
-  entry,
-  onOpen,
-  onNavigateSection,
-}: {
-  entry: Entry
-  onOpen: (sel: ExhibitSelection) => void
-  onNavigateSection: (section: CardId, entryId?: string) => void
-}) {
-  const shortMeta = entry.tags?.slice(0, 2).join(' · ') ?? entry.meta
-  return (
-    <button
-      type="button"
-      className="wall-frame paper-card"
-      onClick={(event) => {
-        if (event.altKey) onNavigateSection('projects', entry.id)
-        else onOpen({ section: 'projects', entryId: entry.id })
-      }}
-      aria-label={`查看项目：${entry.title}`}
-    >
-      <div className="wall-frame__viewport" aria-hidden="true">
-        <ProjectMiniPreview kind={entry.previewKind} variant="wall" />
-      </div>
-      <div className="wall-frame__caption">
-        <div className="wall-frame__title-row">
-          <strong>{entry.title}</strong>
-          <span className="wall-frame__cta" aria-hidden="true">
-            <span className="wall-frame__cta-text">查看</span> ↗
-          </span>
-        </div>
-        <small>{shortMeta}</small>
-      </div>
-    </button>
-  )
-}
-
 interface ExhibitCallbacks {
   onOpen: (sel: ExhibitSelection) => void
   onNavigateSection: (section: CardId, entryId?: string) => void
 }
 
-export function ExperienceProjection({ onOpen, onNavigateSection }: ExhibitCallbacks) {
+const timelineEntries = content.experience.slice(0, 3).reverse()
+
+export function ExperienceTimeline({ onOpen, onNavigateSection }: ExhibitCallbacks) {
   return (
-    <section className="experience-projection" aria-labelledby="experience-projection-title">
-      <header className="experience-projection__heading">
-        <h2 id="experience-projection-title">工作与实习</h2>
-        <button type="button" className="experience-projection__link" onClick={() => onNavigateSection('experience')}>
-          完整履历 <span aria-hidden="true">↗</span>
-        </button>
-      </header>
-      <ul className="experience-projection__entries">
-        {content.experience.slice(0, 3).map(item => (
-          <li key={item.id}>
+    <section className="experience-timeline" aria-labelledby="experience-timeline-title">
+      <svg className="experience-timeline__cord" viewBox="0 0 960 54" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M 6 8 Q 480 55 954 8" fill="none" stroke="currentColor" strokeWidth="4" />
+        <circle cx="6" cy="8" r="5" /><circle cx="954" cy="8" r="5" />
+      </svg>
+      <ol className="experience-timeline__entries" aria-label="经历起止月份">
+        {timelineEntries.map(item => (
+          <li key={item.id} data-current={item.current || undefined}>
             <button
               type="button"
-              className="experience-projection__entry"
+              className="experience-timeline__entry sticker-edge"
               onClick={() => onOpen({ section: 'experience', entryId: item.id })}
               aria-label={`查看经历：${item.title}`}
+              aria-describedby={`experience-period-${item.id}`}
             >
-              <span className="experience-projection__period">{item.period ?? item.meta}</span>
-              <span className="experience-projection__copy">
-                <strong>{item.title}</strong>
-                {item.role && <span className="experience-projection__role">{item.role}</span>}
-                <span className="experience-projection__summary">{item.detail}</span>
-              </span>
-              <span className="experience-projection__arrow" aria-hidden="true">→</span>
+              <span className="experience-timeline__period" id={`experience-period-${item.id}`}>{item.period ?? item.meta}</span>
+              {item.current && <span className="sticker-pill experience-timeline__current">现在</span>}
+              <strong>{item.shortTitle ?? item.title}</strong>
+              <span className="sticker-pill experience-timeline__role">{item.role}</span>
+              <span className="experience-timeline__summary">{item.detail}</span>
             </button>
+            <span className="experience-timeline__star" aria-hidden="true" />
           </li>
         ))}
-      </ul>
+      </ol>
+      <footer className="experience-timeline__footer">
+        <h2 id="experience-timeline-title">实习与工作</h2>
+        <button type="button" className="sticker-action sticker-edge" onClick={() => onNavigateSection('experience')}>完整履历 ↗</button>
+      </footer>
     </section>
   )
 }
@@ -240,74 +64,271 @@ export function DeskResumeSheet({ onNavigateSection }: Pick<ExhibitCallbacks, 'o
   )
 }
 
-export function DeskProjectPanel({ onOpen }: Pick<ExhibitCallbacks, 'onOpen'>) {
+export const DESK_GAME_URL = 'https://continuing2022.github.io/Stomplike/'
+export const DESK_GAME_TITLE = '跃迁王国：星辉闯关'
+
+export function DeskProjectPanel({
+  onOpen,
+  gameActive,
+  gameFocused,
+  suspendInlineGame,
+  onGameActiveChange,
+  onGameFocusChange,
+  onOpenFallbackFullscreen,
+  onNativeFullscreenChange,
+}: {
+  onOpen: (sel: ExhibitSelection) => void
+  gameActive: boolean
+  gameFocused: boolean
+  suspendInlineGame: boolean
+  onGameActiveChange: (active: boolean) => void
+  onGameFocusChange: (focused: boolean) => void
+  onOpenFallbackFullscreen: () => void
+  onNativeFullscreenChange: (active: boolean) => void
+}) {
+  const stageRef = useRef<HTMLDivElement>(null)
+  const iframeRef = useRef<HTMLIFrameElement>(null)
+  const [gameLoaded, setGameLoaded] = useState(false)
+  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false)
+
+  useEffect(() => {
+    const onFsChange = () => {
+      const active = Boolean(stageRef.current && document.fullscreenElement === stageRef.current)
+      setIsNativeFullscreen(active)
+      onNativeFullscreenChange(active)
+      if (active) {
+        window.requestAnimationFrame(() => iframeRef.current?.focus())
+      }
+    }
+    document.addEventListener('fullscreenchange', onFsChange)
+    return () => document.removeEventListener('fullscreenchange', onFsChange)
+  }, [onNativeFullscreenChange])
+
+  useEffect(() => {
+    if (!gameActive) {
+      setGameLoaded(false)
+      if (stageRef.current && document.fullscreenElement === stageRef.current) {
+        void document.exitFullscreen?.().catch(() => {})
+      }
+    }
+  }, [gameActive])
+
+  async function handleEnterFullscreen() {
+    const el = stageRef.current
+    if (el && typeof el.requestFullscreen === 'function') {
+      try {
+        await el.requestFullscreen()
+        window.requestAnimationFrame(() => iframeRef.current?.focus())
+        return
+      } catch {
+        // Fall through to full-viewport overlay fallback when Fullscreen API is unavailable
+      }
+    }
+    onOpenFallbackFullscreen()
+  }
+
+  function handleExitNativeFullscreen() {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen?.().catch(() => {})
+    }
+  }
+
   return (
-    <section className="desk-surface desk-panel" aria-label="项目面板">
+    <section
+      className="desk-surface desk-panel"
+      aria-label={gameActive ? '游戏面板' : '项目面板'}
+      data-mode={gameActive ? 'game' : 'projects'}
+    >
       <nav aria-label="书桌菜单">
         <strong>~/ethan</strong>
-        <button type="button" onClick={() => onOpen({ section: 'projects' })}>项目</button>
+        <button
+          type="button"
+          data-active={!gameActive || undefined}
+          aria-current={!gameActive ? 'page' : undefined}
+          onClick={() => {
+            if (gameActive) {
+              onGameActiveChange(false)
+              onGameFocusChange(false)
+            } else {
+              onOpen({ section: 'projects' })
+            }
+          }}
+        >
+          项目
+        </button>
         <button type="button" onClick={() => onOpen({ section: 'resume' })}>简历</button>
         <button type="button" onClick={() => onOpen({ section: 'notes' })}>笔记</button>
+        <button
+          type="button"
+          data-active={gameActive || undefined}
+          aria-current={gameActive ? 'page' : undefined}
+          onClick={() => {
+            onGameActiveChange(true)
+            onGameFocusChange(true)
+            window.requestAnimationFrame(() => iframeRef.current?.focus())
+          }}
+        >
+          游戏
+        </button>
       </nav>
-      <div className="desk-panel__list">
-        <h2>项目面板</h2>
-        {content.projects.map(entry => (
-          <button type="button" key={entry.id} className="desk-project" onClick={() => onOpen({ section: 'projects', entryId: entry.id })}>
-            <span aria-hidden="true" className={`desk-project__art desk-project__art--${entry.previewKind}`} />
-            <span><strong>{entry.title}</strong><small>{entry.tags?.slice(0, 2).join(' · ')}</small></span>
-            <span aria-hidden="true">↗</span>
-          </button>
-        ))}
-      </div>
+
+      {gameActive ? (
+        <div className="desk-game">
+          <header className="desk-game__bar">
+            <div className="desk-game__meta">
+              <h2>星辉闯关</h2>
+              <span>屏幕内直接开玩 · A/D 移动 · Space 跳跃</span>
+            </div>
+            <div className="desk-game__actions">
+              <button
+                type="button"
+                className="desk-game__btn"
+                onClick={() => onGameFocusChange(!gameFocused)}
+                title={gameFocused ? '拉远回到房间全景视角' : '拉近聚焦显示屏'}
+              >
+                {gameFocused ? '拉远视角' : '聚焦屏幕'}
+              </button>
+              <button
+                type="button"
+                className="desk-game__btn desk-game__btn--primary"
+                onClick={() => void handleEnterFullscreen()}
+                title="全屏游玩（按 ESC 退出）"
+              >
+                ⛶ 全屏游玩
+              </button>
+            </div>
+          </header>
+
+          <div
+            ref={stageRef}
+            className="desk-game__stage"
+            data-fullscreen={isNativeFullscreen || undefined}
+          >
+            {isNativeFullscreen && (
+              <div className="desk-game__fs-bar">
+                <span className="desk-game__fs-title">🎮 {DESK_GAME_TITLE}</span>
+                <div className="desk-game__fs-right">
+                  <span className="desk-game__fs-hint">按 <kbd>ESC</kbd> 退出全屏</span>
+                  <button
+                    type="button"
+                    className="desk-game__fs-exit"
+                    onClick={handleExitNativeFullscreen}
+                  >
+                    退出全屏
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="desk-game__viewport">
+              {!suspendInlineGame ? (
+                <>
+                  {!gameLoaded && (
+                    <div className="desk-game__loading" role="status" aria-live="polite">
+                      正在载入《{DESK_GAME_TITLE}》…
+                    </div>
+                  )}
+                  <iframe
+                    ref={iframeRef}
+                    className="desk-game__frame"
+                    src={DESK_GAME_URL}
+                    title={DESK_GAME_TITLE}
+                    allow="autoplay; fullscreen; gamepad"
+                    allowFullScreen
+                    onLoad={() => {
+                      setGameLoaded(true)
+                      iframeRef.current?.focus()
+                    }}
+                  />
+                </>
+              ) : (
+                <div className="desk-game__loading">全屏游玩中…</div>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="desk-panel__list">
+          <h2>项目面板</h2>
+          {content.projects.map(entry => (
+            <button type="button" key={entry.id} className="desk-project" onClick={() => onOpen({ section: 'projects', entryId: entry.id })}>
+              <span aria-hidden="true" className="desk-project__art" style={{ backgroundColor: entry.accent }} />
+              <span><strong>{entry.title}</strong><small>{entry.tags?.slice(0, 2).join(' · ')}</small></span>
+              <span aria-hidden="true">↗</span>
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   )
 }
 
-export function NotesCards({ onOpen, onNavigateSection, portrait }: ExhibitCallbacks & { portrait: boolean }) {
-  const pages = [null, ...content.notes]
-  const rows = portrait ? [pages.slice(0, 3), pages.slice(3)] : [pages]
+export function GameFullscreenOverlay({
+  open,
+  onClose,
+}: {
+  open: boolean
+  onClose: () => void
+}) {
+  const iframeRef = useRef<HTMLIFrameElement>(null)
+  const [loaded, setLoaded] = useState(false)
+
+  useEffect(() => {
+    if (!open) {
+      setLoaded(false)
+      return
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
+  if (!open) return null
+
   return (
-    <section className="notes-cards" aria-label="开发手记" data-portrait={portrait || undefined}>
-      {rows.map((row, rowIndex) => (
-        <div className="diary-row" key={rowIndex}>
-          <svg className="diary-cord" viewBox="0 0 960 54" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M 6 8 Q 480 61 954 8" fill="none" stroke="currentColor" strokeWidth="3.5" />
-            <circle cx="6" cy="8" r="5" /><circle cx="954" cy="8" r="5" />
-          </svg>
-          {rowIndex === 0 && (
-            <button type="button" className="paper-section-link" onClick={() => onNavigateSection('notes')}>
-              全部笔记 →
-            </button>
-          )}
-          <div className="diary-pages">
-            {row.map((note, index) => {
-              const t = (index + 0.5) / row.length
-              return (
-                <button
-                  type="button"
-                  className="diary-page"
-                  data-empty={!note || undefined}
-                  key={note?.id ?? 'december'}
-                  style={{ top: 106 * t * (1 - t) - 2 }}
-                  onClick={() => onOpen(note ? { section: 'notes', entryId: note.id } : { section: 'notes', draft: true })}
-                  aria-label={note ? `阅读笔记：${note.title}` : '十二月新笔记'}
-                >
-                  <span className="diary-page__date">{note?.period ?? '2026.12'}</span>
-                  <strong>{note?.title ?? '这个月，写点什么？'}</strong>
-                  <span className="diary-page__action">{note ? '翻开阅读 →' : '＋ 新笔记'}</span>
-                </button>
-              )
-            })}
-          </div>
-          <ol className="diary-months" aria-label="月份时间轴">
-            {row.map(note => (
-              <li key={note?.id ?? 'december'} aria-current={!note ? 'date' : undefined}>
-                {note ? note.period?.slice(-2) : '12'}
-              </li>
-            ))}
-          </ol>
+    <div
+      className="game-fullscreen-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={DESK_GAME_TITLE}
+    >
+      <div className="desk-game__fs-bar">
+        <span className="desk-game__fs-title">🎮 {DESK_GAME_TITLE}</span>
+        <div className="desk-game__fs-right">
+          <span className="desk-game__fs-hint">按 <kbd>ESC</kbd> 退出全屏</span>
+          <button
+            type="button"
+            className="desk-game__fs-exit"
+            onClick={onClose}
+          >
+            退出全屏
+          </button>
         </div>
-      ))}
-    </section>
+      </div>
+      <div className="desk-game__viewport">
+        {!loaded && (
+          <div className="desk-game__loading" role="status" aria-live="polite">
+            正在载入《{DESK_GAME_TITLE}》…
+          </div>
+        )}
+        <iframe
+          ref={iframeRef}
+          className="desk-game__frame"
+          src={DESK_GAME_URL}
+          title={DESK_GAME_TITLE}
+          allow="autoplay; fullscreen; gamepad"
+          allowFullScreen
+          onLoad={() => {
+            setLoaded(true)
+            iframeRef.current?.focus()
+          }}
+        />
+      </div>
+    </div>
   )
 }

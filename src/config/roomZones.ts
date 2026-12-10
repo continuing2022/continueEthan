@@ -15,13 +15,13 @@ export interface RoomZone {
 
 export const roomZones: readonly RoomZone[] = [
   {
-    id: 'projects',
-    label: '项目画廊',
-    shortLabel: '项目画廊',
+    id: 'notes',
+    label: '笔记墙',
+    shortLabel: '笔记墙',
     bearing: 'N',
     yaw: 0,
-    pitch: -5.2,
-    hint: '北墙纸卡 · 三个项目预览',
+    pitch: 7,
+    hint: '沙发墙 · 软木板上的笔记',
   },
   {
     id: 'resume',
@@ -33,22 +33,22 @@ export const roomZones: readonly RoomZone[] = [
     hint: '窗畔书桌 · 项目与一页简历',
   },
   {
-    id: 'experience',
-    label: '经历墙',
-    shortLabel: '经历墙',
+    id: 'projects',
+    label: '项目放映',
+    shortLabel: '项目放映',
     bearing: 'S',
     yaw: 180,
-    pitch: -3.5,
-    hint: '南墙投影 · 实习与工作经历',
+    pitch: 7,
+    hint: '床头墙 · 项目演示放映',
   },
   {
-    id: 'notes',
-    label: '笔记角',
-    shortLabel: '笔记角',
+    id: 'experience',
+    label: '实习与工作',
+    shortLabel: '实习与工作',
     bearing: 'W',
-    yaw: -97,
-    pitch: -5.5,
-    hint: '西墙阅读角 · 开发手记与陪伴小人',
+    yaw: -90,
+    pitch: 5,
+    hint: '落地灯墙 · 实习与工作时间轴',
   },
 ] as const
 

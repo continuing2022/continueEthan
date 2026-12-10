@@ -140,13 +140,13 @@ export function createDeskSetup(track: Track, finish: RoomFinish, maxAnisotropy 
   laptopScreen.userData.noOutline = true
 
   // Project display, with its interactive surface registered to the bezel.
-  const monitor = group(top, [-0.085, 0, -0.245], 0.04)
-  box(monitor, [0.235, 0.016, 0.16], [0, 0.008, 0.01], alloy, 0.005)
-  box(monitor, [0.048, 0.23, 0.032], [0, 0.125, -0.012], alloy, 0.006)
-  const bezel = group(monitor, [0, 0.468, 0.016])
+  const monitor = group(top, [-0.045, 0, -0.245], 0.04)
+  box(monitor, [0.25, 0.016, 0.165], [0, 0.008, 0.01], alloy, 0.005)
+  box(monitor, [0.05, 0.25, 0.032], [0, 0.135, -0.012], alloy, 0.006)
+  const bezel = group(monitor, [0, 0.535, 0.016])
   bezel.rotation.x = -0.055
-  const screenW = 1.17
-  const screenH = 0.65
+  const screenW = 1.38
+  const screenH = 0.78
   const monitorFrame = box(bezel, [screenW + 0.036, screenH + 0.038, 0.026], [0, 0, 0], graphite, 0.011)
   monitorFrame.userData.paperBacking = true
   const screenBackingMat = finish('#1E2534', { style: 'flat' })

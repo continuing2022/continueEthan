@@ -1,10 +1,10 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial } from 'three'
 import { roomModel, type Track } from './roomModel'
-import { experienceProjection, roomPalette } from './roomPalette'
+import { projectProjection, roomPalette } from './roomPalette'
 import { shadowFurniture } from './roomShadows'
 import type { RoomFinish } from './roomToon'
 
-export function createExperienceProjector(track: Track, finish: RoomFinish) {
+export function createProjector(track: Track, finish: RoomFinish) {
   const { group, box, cylinder } = roomModel(track, finish)
   const root = new Group()
   const projector = group(root, [0, 0.738, 3.18])
@@ -22,7 +22,7 @@ export function createExperienceProjector(track: Track, finish: RoomFinish) {
   }
   shadowFurniture(projector)
 
-  const { center: [x, y, z], width, height, scale } = experienceProjection
+  const { center: [x, y, z], width, height, scale } = projectProjection
   const halfWidth = width * scale / 2
   const halfHeight = height * scale / 2
   const beamGeometry = track(new BufferGeometry())

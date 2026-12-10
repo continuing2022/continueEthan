@@ -5,7 +5,7 @@ import {
 import type { Track, WindowRect } from './roomModel'
 import { roomPalette } from './roomPalette'
 
-type FinishOptions = MeshToonMaterialParameters & { style?: 'wall' | 'floor' | 'glint' | 'flat' }
+type FinishOptions = MeshToonMaterialParameters & { style?: 'wall' | 'wallpaper' | 'floor' | 'glint' | 'flat' }
 export type RoomFinish = (color: string, options?: FinishOptions) => MeshToonMaterial
 
 // Shinkai palette: shadows lean cool twilight-blue/violet, light leans warm golden cream.
@@ -108,7 +108,7 @@ export function createRoomToon(track: Track, window: WindowRect) {
       shader.uniforms.roomSunSlope = sunSlope
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <gradientmap_pars_fragment>', `
-          ${style === 'wall' ? wallIrradiance : '#include <gradientmap_pars_fragment>'}
+          ${style === 'wall' || style === 'wallpaper' ? wallIrradiance : '#include <gradientmap_pars_fragment>'}
           uniform float roomDaylight;
           uniform float roomPixelRatio;
           uniform vec3 roomPurple;
@@ -132,6 +132,7 @@ export function createRoomToon(track: Track, window: WindowRect) {
             vec3 purpleInk = roomPurple * min( 1.0, surfaceLuma / dot( roomPurple, lumaWeights ) );
             paperLight = mix( paperLight, purpleInk, ( 1.0 - inLight ) * 0.08 * roomDaylight );
             paperLight = mix( paperLight, roomGold, inLight * 0.12 * roomDaylight );
+            ${style === 'wallpaper' ? 'paperLight = mix( paperLight, diffuseColor.rgb, 0.56 * roomDaylight );' : ''}
             ${style === 'floor' ? `
               vec2 screen = gl_FragCoord.xy / roomPixelRatio;
               float dotRadius = length( mod( screen, 6.0 ) - 3.0 );

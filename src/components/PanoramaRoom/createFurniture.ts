@@ -141,6 +141,32 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     return group(cabinet, [0.73, 0.738, 0])
   }
 
+  function addProjectionProps() {
+    const red = finish('#E8473B')
+    const yellow = finish('#F7C531')
+    const cream = finish('#FFFAF0')
+    const carton = group(root, [-1.58, 0, 3.43], Math.PI + 0.18)
+    box(carton, [0.33, 0.40, 0.22], [0, 0.20, 0], red, 0.018)
+    box(carton, [0.34, 0.027, 0.23], [0, 0.40, 0], cream, 0.01)
+    box(carton, [0.24, 0.15, 0.008], [0, 0.24, 0.112], yellow, 0.004)
+    for (const [x, y] of [[-0.042, 0.236], [0.035, 0.255]] as const) {
+      oval(carton, [0.034, 0.030, 0.007], [x, y, 0.118], wood)
+      oval(carton, [0.007, 0.007, 0.006], [x + 0.008, y + 0.007, 0.124], cream)
+    }
+
+    const slippers = group(root, [-1.96, 0, 3.50], Math.PI - 0.24)
+    const sole = finish('#AD4938')
+    for (const [x, z, angle] of [[-0.094, -0.04, -0.13], [0.086, 0.02, 0.11]] as const) {
+      const shoe = group(slippers, [x, 0, z], angle)
+      box(shoe, [0.146, 0.028, 0.285], [0, 0.014, 0], sole, 0.014)
+      oval(shoe, [0.063, 0.023, 0.134], [0, 0.03, 0], cream)
+      oval(shoe, [0.071, 0.068, 0.086], [0, 0.044, 0.060], red)
+    }
+
+    const floorCushion = box(root, [0.49, 0.15, 0.35], [-2.36, 0.078, 3.30], finish(roomPalette.sofa), 0.072)
+    floorCushion.rotation.y = -0.22
+  }
+
   function makeGlobe(support: Object3D) {
     const globe = group(support, [0, 0, 0])
     cylinder(globe, 0.084, 0.111, 0.027, [0, 0.014, 0], wood)
@@ -313,6 +339,7 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
   sofaLamp.shade.userData.lampEmissive = true
   createLoungePlushies(root, sofa, track, finish, maxAnisotropy)
   const { globe, globeSphere } = makeGlobe(makeCredenza())
+  addProjectionProps()
   const floorLamp = makeFloorLamp()
   makeNotebookShelf()
   const cat = makeReadingNook()

@@ -7,6 +7,7 @@ import {
   SRGBColorSpace,
 } from 'three'
 import type { TimePeriod } from '../../config/roomZones'
+import { roomPalette } from './roomPalette'
 
 function makeCanvas(width: number, height: number) {
   const canvas = document.createElement('canvas')
@@ -32,6 +33,20 @@ function finalizeTexture(canvas: HTMLCanvasElement, repeatX = 1, repeatY = 1, an
   }
   tex.needsUpdate = true
   return tex
+}
+
+export function createWallpaperTexture(anisotropy: number) {
+  const { canvas, ctx } = makeCanvas(128, 128)
+  ctx.fillStyle = roomPalette.wall
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.fillStyle = roomPalette.wallpaperDot
+  ctx.beginPath()
+  ctx.ellipse(64, 64, 11, 10, -0.18, 0, 2 * Math.PI)
+  ctx.fill()
+  const texture = finalizeTexture(canvas, 1, 1, anisotropy)
+  texture.wrapS = RepeatWrapping
+  texture.wrapT = RepeatWrapping
+  return texture
 }
 
 // Deterministic pseudo-random for reproducible painterly strokes

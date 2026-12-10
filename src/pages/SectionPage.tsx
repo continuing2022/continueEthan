@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { motion as animate } from 'framer-motion'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ProjectMiniPreview } from '../components/PanoramaRoom/WallExhibits'
+import { ProjectVideo } from '../components/PanoramaRoom/ProjectVideo'
 import { SiteBrand } from '../components/Theme/Theme'
 import { cardList, cards, type CardId } from '../config/cards'
 import { motion } from '../config/motion'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { content, resumeProfile } from './content'
+import { NotesStatus, PublishedNoteBody, usePublishedNotes } from '../components/PublishedNotes'
 
 export function SectionPage({ id }: { id: CardId }) {
   const card = cards[id]
+  const { notes } = usePublishedNotes()
   const [leaving, setLeaving] = useState(false)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -17,6 +19,7 @@ export function SectionPage({ id }: { id: CardId }) {
   const location = useLocation()
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
   const highlightedId = location.hash ? decodeURIComponent(location.hash.slice(1)) : ''
+  const entries = id === 'notes' ? notes : content[id]
 
   useEffect(() => {
     if (highlightedId) {
@@ -36,7 +39,7 @@ export function SectionPage({ id }: { id: CardId }) {
       window.scrollTo(0, 0)
     }
     heading.current?.focus({ preventScroll: true })
-  }, [id, highlightedId, reduced])
+  }, [id, highlightedId, reduced, entries])
 
   function back(event: MouseEvent<HTMLAnchorElement>) {
     if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
@@ -109,8 +112,9 @@ export function SectionPage({ id }: { id: CardId }) {
           </section>
         )}
 
+        {id === 'notes' && <NotesStatus />}
         <ul className="section-list">
-          {content[id].map((entry) => {
+          {entries.map((entry) => {
             const isHighlighted = highlightedId === entry.id
             const isExpanded = expandedId === entry.id || !entry.highlights?.length
             return (
@@ -122,9 +126,9 @@ export function SectionPage({ id }: { id: CardId }) {
                 data-highlighted={isHighlighted || undefined}
                 style={{ '--entry-accent': entry.accent ?? '#58ae95' } as React.CSSProperties}
               >
-                {id === 'projects' && entry.previewKind && (
-                  <div className="section-item__preview" aria-hidden="true">
-                    <ProjectMiniPreview kind={entry.previewKind} interactive variant="modal" />
+                {id === 'projects' && entry.recording && (
+                  <div className="section-item__preview">
+                    <ProjectVideo entry={entry} />
                   </div>
                 )}
 
@@ -132,7 +136,7 @@ export function SectionPage({ id }: { id: CardId }) {
                   <div className="section-item__top">
                     <p className="section-meta">{entry.meta}</p>
                     <a
-                      href={`#${entry.id}`}
+                      href={`#${encodeURIComponent(entry.id)}`}
                       className="section-item__anchor"
                       aria-label={`定位到「${entry.title}」`}
                     >
@@ -141,6 +145,13 @@ export function SectionPage({ id }: { id: CardId }) {
                   </div>
                   <h2>{entry.title}</h2>
                   <p className="section-item__detail">{entry.detail}</p>
+                  {id === 'notes' && <>
+                    <button type="button" className="section-item__toggle" aria-expanded={expandedId === entry.id}
+                      onClick={() => setExpandedId(expandedId === entry.id ? null : entry.id)}>
+                      {expandedId === entry.id ? '收起正文' : '阅读全文'}
+                    </button>
+                    {expandedId === entry.id && <PublishedNoteBody key={entry.id} entry={entry} />}
+                  </>}
 
                   {entry.highlights && entry.highlights.length > 0 && (
                     <div className="section-item__more">
@@ -160,6 +171,12 @@ export function SectionPage({ id }: { id: CardId }) {
                         </ul>
                       )}
                     </div>
+                  )}
+
+                  {entry.linkUrl && (
+                    <a className="project-repository" href={entry.linkUrl} target="_blank" rel="noreferrer">
+                      {entry.linkLabel}
+                    </a>
                   )}
 
                   {entry.tags && entry.tags.length > 0 && (

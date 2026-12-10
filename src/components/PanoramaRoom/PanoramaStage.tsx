@@ -3,6 +3,7 @@ import {
   PCFShadowMap,
   PerspectiveCamera,
   Plane,
+  Quaternion,
   Raycaster,
   Scene,
   SRGBColorSpace,
@@ -23,7 +24,6 @@ import {
 import { createPortal } from 'react-dom'
 import type { CardId } from '../../config/cards'
 import type { TimePeriod } from '../../config/roomZones'
-import { content } from '../../pages/content'
 import type { CompanionMood } from '../../services/companionApi'
 import {
   buildRoomScene,
@@ -43,14 +43,15 @@ import {
 import {
   DeskProjectPanel,
   DeskResumeSheet,
-  ExperienceProjection,
-  NotesCards,
-  ProjectFrameCard,
+  ExperienceTimeline,
   type ExhibitSelection,
 } from './WallExhibits'
-import { experienceProjection, readingSeat, roomPalette } from './roomPalette'
+import { NotesWall } from './NotesWall'
+import { ProjectProjection } from './ProjectProjection'
+import { experienceWallLayout, projectProjection, readingSeat, roomPalette } from './roomPalette'
 import { deskDrawers } from './createDeskSetup'
 import type { CurtainSide } from './createWindowCurtains'
+import './wallExhibits.css'
 
 export interface PanoramaStageHandle {
   turnTo: (yaw: number, pitch?: number) => void
@@ -71,12 +72,14 @@ interface SlotDef {
   scale: number
 }
 
+const notesWall: SlotDef = { key: 'notes', pos: [0, 2.00, -3.777], rot: [0, 0, 0], scale: 0.003 }
+const experienceWall: SlotDef = {
+  key: 'experience', pos: experienceWallLayout.center, rot: [0, Math.PI / 2, 0], scale: experienceWallLayout.scale,
+}
 const SLOT_DEFS: readonly SlotDef[] = [
-  { key: 'project-0', pos: [-1.12, 1.55, -3.765], rot: [0, 0, 0], scale: 0.0024 },
-  { key: 'project-1', pos: [0, 1.55, -3.765], rot: [0, 0, 0], scale: 0.0024 },
-  { key: 'project-2', pos: [1.12, 1.55, -3.765], rot: [0, 0, 0], scale: 0.0024 },
-  { key: 'experience', pos: experienceProjection.center, rot: [0, Math.PI, 0], scale: experienceProjection.scale },
-  { key: 'notes', pos: [-3.755, 1.64, -0.39], rot: [0, Math.PI / 2, 0], scale: 0.00365 },
+  notesWall,
+  { key: 'projection', pos: projectProjection.center, rot: [0, Math.PI, 0], scale: projectProjection.scale },
+  experienceWall,
   { key: 'companion-bubble', pos: [readingSeat[0] + 0.04, 1.38, readingSeat[2] + 0.18], rot: [0, 1.99, 0], scale: 0.0024 },
 ]
 
@@ -89,6 +92,9 @@ export function PanoramaStage({
   companionMood,
   chatOpen,
   modalOpen,
+  gameActive,
+  gameFocused,
+  suspendInlineGame,
   stageRef,
   onViewChange,
   onSelectExhibit,
@@ -96,6 +102,10 @@ export function PanoramaStage({
   onPropTrigger,
   onToggleCurtains,
   onOpenChat,
+  onGameActiveChange,
+  onGameFocusChange,
+  onOpenGameFallbackFullscreen,
+  onGameNativeFullscreenChange,
   onWebGLStatus,
 }: {
   initialYaw: number
@@ -106,6 +116,9 @@ export function PanoramaStage({
   companionMood: CompanionMood
   chatOpen: boolean
   modalOpen: boolean
+  gameActive: boolean
+  gameFocused: boolean
+  suspendInlineGame: boolean
   stageRef?: Ref<PanoramaStageHandle>
   onViewChange: (yaw: number, pitch: number) => void
   onSelectExhibit: (sel: ExhibitSelection, turnToSection?: boolean) => void
@@ -113,6 +126,10 @@ export function PanoramaStage({
   onPropTrigger: (id: InteractivePropId) => void
   onToggleCurtains: () => void
   onOpenChat: () => void
+  onGameActiveChange: (active: boolean) => void
+  onGameFocusChange: (focused: boolean) => void
+  onOpenGameFallbackFullscreen: () => void
+  onGameNativeFullscreenChange: (active: boolean) => void
   onWebGLStatus: (available: boolean) => void
 }) {
   const rootRef = useRef<HTMLDivElement>(null)
@@ -121,7 +138,8 @@ export function PanoramaStage({
   const builtRef = useRef<BuiltRoomScene | null>(null)
   const [hoveredProp, setHoveredProp] = useState<(PropHit & { x: number; y: number }) | null>(null)
   const [isDragging, setIsDragging] = useState(false)
-  const [diaryPortrait, setDiaryPortrait] = useState(false)
+  const [compactExhibits, setCompactExhibits] = useState(false)
+  const [projectionActive, setProjectionActive] = useState(false)
   const [curtainDragging, setCurtainDragging] = useState(false)
 
   // Persistent DOM portals mounted inside CSS3DObjects
@@ -131,9 +149,9 @@ export function PanoramaStage({
     return keys.map(key => {
       const el = document.createElement('div')
       el.className = `css3d-slot css3d-slot--${key}`
-      if (key === 'experience') {
-        el.style.width = `${experienceProjection.width}px`
-        el.style.height = `${experienceProjection.height}px`
+      if (key === 'projection') {
+        el.style.width = `${projectProjection.width}px`
+        el.style.height = `${projectProjection.height}px`
       }
       const obj = new CSS3DObject(el)
       el.style.pointerEvents = 'none'
@@ -161,6 +179,7 @@ export function PanoramaStage({
     parallaxY: 0,
     targetParallaxX: 0,
     targetParallaxY: 0,
+    monitorZoom: 0,
     dragging: false,
     dragPointerId: -1,
     lastX: 0,
@@ -171,9 +190,13 @@ export function PanoramaStage({
 
   const wakeLoopRef = useRef<() => void>(() => {})
   const renderNowRef = useRef<(forceProjection?: boolean, forceNotify?: boolean) => void>(() => {})
+  const monitorTargetRef = useRef<{ yaw: number; pitch: number; dist: number; worldW: number; worldH: number } | null>(null)
+  const gameFocusedRef = useRef(gameFocused)
+  gameFocusedRef.current = gameFocused
 
   useImperativeHandle(stageRef, () => ({
     turnTo(yaw: number, pitch = 0) {
+      if (gameFocusedRef.current) callbacksRef.current.onGameFocusChange(false)
       const st = motionState.current
       const delta = turnDistance(st.yaw, yaw)
       if (reducedMotion) {
@@ -193,6 +216,7 @@ export function PanoramaStage({
       wakeLoopRef.current()
     },
     nudge(dYaw: number, dPitch: number) {
+      if (gameFocusedRef.current) callbacksRef.current.onGameFocusChange(false)
       const st = motionState.current
       if (reducedMotion) {
         st.yaw = signedAngle(st.yaw + dYaw)
@@ -242,8 +266,39 @@ export function PanoramaStage({
   }))
 
   // Keep latest callbacks in refs for event listeners
-  const callbacksRef = useRef({ onViewChange, onPropTrigger, onWebGLStatus, modalOpen })
-  callbacksRef.current = { onViewChange, onPropTrigger, onWebGLStatus, modalOpen }
+  const callbacksRef = useRef({ onViewChange, onPropTrigger, onWebGLStatus, onGameFocusChange, modalOpen })
+  callbacksRef.current = { onViewChange, onPropTrigger, onWebGLStatus, onGameFocusChange, modalOpen }
+
+  useEffect(() => {
+    const st = motionState.current
+    if (gameFocused) {
+      st.targetParallaxX = 0
+      st.targetParallaxY = 0
+      const target = monitorTargetRef.current
+      if (target) {
+        const delta = turnDistance(st.yaw, target.yaw)
+        if (reducedMotion) {
+          st.yaw = signedAngle(st.yaw + delta)
+          st.pitch = clampPitch(target.pitch)
+          st.monitorZoom = 1
+          st.springActive = false
+          st.velYaw = 0
+          st.velPitch = 0
+          renderNowRef.current(true, true)
+        } else {
+          st.targetYaw = st.yaw + delta
+          st.targetPitch = clampPitch(target.pitch)
+          st.springActive = true
+          st.velYaw = 0
+          st.velPitch = 0
+        }
+      }
+    } else if (reducedMotion) {
+      st.monitorZoom = 0
+      renderNowRef.current(true, false)
+    }
+    wakeLoopRef.current()
+  }, [gameFocused, reducedMotion])
 
   useEffect(() => {
     builtRef.current?.setTimePeriod(period)
@@ -307,6 +362,23 @@ export function PanoramaStage({
         // Both renderers use the same physical plane. Lay out the portal in millimetres.
         surface.face.updateWorldMatrix(true, false)
         surface.face.matrixWorld.decompose(slot.obj.position, slot.obj.quaternion, slot.obj.scale)
+        if (slot.key === 'desk-projects') {
+          const pos = new Vector3()
+          const quat = new Quaternion()
+          const scale = new Vector3()
+          surface.face.matrixWorld.decompose(pos, quat, scale)
+          const dx = pos.x
+          const dy = pos.y - ROOM_SIZE.eyeY
+          const dz = pos.z
+          const horiz = Math.hypot(dx, dz)
+          monitorTargetRef.current = {
+            yaw: (Math.atan2(dx, -dz) * 180) / Math.PI,
+            pitch: clampPitch((Math.atan2(dy, horiz) * 180) / Math.PI),
+            dist: Math.hypot(horiz, dy),
+            worldW: surface.width * scale.x,
+            worldH: surface.height * scale.y,
+          }
+        }
         // A wall sheet can be partly visible on a phone while its centre is off-screen.
         const corners = [-1, 1].flatMap(x => [-1, 1].map(y =>
           new Vector3(x * surface.width / 2, y * surface.height / 2, 0).applyMatrix4(surface.face.matrixWorld),
@@ -338,14 +410,25 @@ export function PanoramaStage({
     let lastCameraPitch = NaN
     let lastCameraX = NaN
     let lastCameraY = NaN
+    let lastMonitorZoom = NaN
+    const projectionSlot = slots.find(slot => slot.key === 'projection')
+    let previousProjectionActive: boolean | undefined
+    function updateProjection(active: boolean) {
+      if (active === previousProjectionActive) return
+      previousProjectionActive = active
+      if (!active) projectionSlot?.el.querySelector('video')?.pause()
+      setProjectionActive(active)
+    }
     function renderCurrentFrame(forceProjection = false, forceNotify = false) {
       const st = motionState.current
-      const effYaw = st.yaw + (reducedMotion ? 0 : st.parallaxX * 1.35)
-      const effPitch = clampPitch(st.pitch + (reducedMotion ? 0 : st.parallaxY * 0.85))
-      const cameraX = reducedMotion ? 0 : st.parallaxX * 0.045
-      const cameraY = ROOM_SIZE.eyeY + (reducedMotion ? 0 : st.parallaxY * 0.03)
+      const zoomBlend = st.monitorZoom * st.monitorZoom * (3 - 2 * st.monitorZoom)
+      const parallaxScale = reducedMotion ? 0 : 1 - zoomBlend
+      const effYaw = st.yaw + parallaxScale * st.parallaxX * 1.35
+      const effPitch = clampPitch(st.pitch + parallaxScale * st.parallaxY * 0.85)
+      const cameraX = parallaxScale * st.parallaxX * 0.045
+      const cameraY = ROOM_SIZE.eyeY + parallaxScale * st.parallaxY * 0.03
       if (!forceProjection && !forceNotify && effYaw === lastCameraYaw && effPitch === lastCameraPitch &&
-        cameraX === lastCameraX && cameraY === lastCameraY) {
+        cameraX === lastCameraX && cameraY === lastCameraY && st.monitorZoom === lastMonitorZoom) {
         renderer.render(built.scene, camera)
         return
       }
@@ -353,15 +436,26 @@ export function PanoramaStage({
       lastCameraPitch = effPitch
       lastCameraX = cameraX
       lastCameraY = cameraY
+      lastMonitorZoom = st.monitorZoom
       const yawRad = (effYaw * Math.PI) / 180
       const pitchRad = (effPitch * Math.PI) / 180
 
-      // On narrow screens the west wall spans both the reading nook and notes.
+      // Let narrow screens fit the full exhibits when facing a wall.
       const baseFov = roomVerticalFovDeg(camera.aspect, roomPanoramaLayout)
-      const westFov = 2 * Math.atan(0.84 / camera.aspect) * 180 / Math.PI
-      const westWeight = Math.max(0, 1 - Math.abs(turnDistance(effYaw, -90)) / 42)
-      const blend = westWeight * westWeight * (3 - 2 * westWeight)
-      const fov = baseFov + Math.max(0, westFov - baseFov) * blend
+      const wallYaw = [0, 180, -90].find(yaw => Math.abs(turnDistance(effYaw, yaw)) < 42)
+      const wallWeight = wallYaw === undefined ? 0 : 1 - Math.abs(turnDistance(effYaw, wallYaw)) / 42
+      const wallFov = 2 * Math.atan(0.59 / camera.aspect) * 180 / Math.PI
+      const blend = wallWeight * wallWeight * (3 - 2 * wallWeight)
+      let fov = baseFov + Math.max(0, wallFov - baseFov) * blend
+      const monTarget = monitorTargetRef.current
+      if (monTarget && zoomBlend > 0.001) {
+        const neededHalfH = Math.max(
+          (monTarget.worldH * 0.5) / (monTarget.dist * 0.72),
+          (monTarget.worldW * 0.5) / (monTarget.dist * 0.84 * Math.max(0.45, camera.aspect)),
+        )
+        const focusFov = Math.min(fov, (2 * Math.atan(neededHalfH) * 180) / Math.PI)
+        fov = fov + (focusFov - fov) * zoomBlend
+      }
       if (camera.fov !== fov) {
         camera.fov = fov
         camera.updateProjectionMatrix()
@@ -396,6 +490,9 @@ export function PanoramaStage({
         s.el.style.visibility = inViewFrustum ? 'visible' : 'hidden'
         s.el.inert = !isOnScreen
         s.el.setAttribute('aria-hidden', String(!isOnScreen))
+        if (s.key === 'projection') {
+          updateProjection(!document.hidden && isOnScreen && Math.abs(turnDistance(effYaw, 180)) <= 35)
+        }
       }
 
       renderer.render(built.scene, camera)
@@ -417,8 +514,8 @@ export function PanoramaStage({
     }
     renderNowRef.current = renderCurrentFrame
 
-    const diarySlot = slots.find(slot => slot.key === 'notes')
-    const diaryLayout = SLOT_DEFS.find(slot => slot.key === 'notes')!
+    const notesSlot = slots.find(slot => slot.key === 'notes')
+    const experienceSlot = slots.find(slot => slot.key === 'experience')
     let firstFrame = true
     function resize() {
       if (!root) return
@@ -426,15 +523,16 @@ export function PanoramaStage({
       const height = root.clientHeight
       if (!width || !height) return
       const aspect = width / height
-      if (diarySlot) {
-        const portrait = width <= 600 && aspect < 1
-        setDiaryPortrait(portrait)
-        diarySlot.obj.scale.setScalar(portrait ? 0.0056 : diaryLayout.scale)
-        diarySlot.obj.position.set(...diaryLayout.pos)
-        if (portrait) {
-          diarySlot.obj.position.y = 1.68
-          diarySlot.obj.position.z = -0.29
-        }
+      const compact = width <= 600 && aspect < 1
+      setCompactExhibits(compact)
+      built.setCompactExhibits(compact)
+      if (notesSlot) {
+        notesSlot.obj.scale.setScalar(compact ? 0.0037 : notesWall.scale)
+        notesSlot.obj.position.y = notesWall.pos[1] + (compact ? 0.045 : 0)
+      }
+      if (experienceSlot) {
+        experienceSlot.obj.position.set(...experienceWall.pos)
+        if (compact) experienceSlot.obj.position.z = experienceWallLayout.compactZ
       }
       camera.aspect = aspect
       camera.fov = roomVerticalFovDeg(aspect, roomPanoramaLayout)
@@ -502,7 +600,26 @@ export function PanoramaStage({
         }
       }
 
-      // Gentle cursor micro-parallax
+      // Smooth monitor focus zoom for playing directly on the 3D display
+      const targetZoom = gameFocusedRef.current ? 1 : 0
+      if (reducedMotion) {
+        if (st.monitorZoom !== targetZoom) {
+          st.monitorZoom = targetZoom
+          moving = true
+        }
+      } else if (Math.abs(targetZoom - st.monitorZoom) > 0.002) {
+        st.monitorZoom += (targetZoom - st.monitorZoom) * (1 - Math.exp(-6.5 * dt))
+        moving = true
+      } else if (st.monitorZoom !== targetZoom) {
+        st.monitorZoom = targetZoom
+        snapped = true
+      }
+
+      // Gentle cursor micro-parallax (settled to center while focused on the desk monitor)
+      if (gameFocusedRef.current) {
+        st.targetParallaxX = 0
+        st.targetParallaxY = 0
+      }
       const pStep = 1 - Math.exp(-6.5 * dt)
       if (!reducedMotion && (
         Math.abs(st.targetParallaxX - st.parallaxX) > 0.002 ||
@@ -532,9 +649,11 @@ export function PanoramaStage({
     }
     function onVisibilityChange() {
       if (document.hidden) {
+        updateProjection(false)
         window.cancelAnimationFrame(rafId)
         rafId = 0
       } else {
+        renderCurrentFrame(true)
         wakeLoop()
       }
     }
@@ -578,7 +697,7 @@ export function PanoramaStage({
       const st = motionState.current
       if (st.dragging || curtainDrag || callbacksRef.current.modalOpen) return
       const target = e.target as HTMLElement | null
-      if (target?.closest('.pano-curtain-key')) return
+      if (target?.closest('.pano-curtain-key, video, iframe, .desk-game')) return
       const side = target?.closest('button, a, .desk-surface') ? undefined : raycastProp(e.clientX, e.clientY)?.curtain
       const start = side && raycaster.ray.intersectPlane(curtainPlane, curtainPoint)
       if (side && start) {
@@ -619,7 +738,7 @@ export function PanoramaStage({
 
       const st = motionState.current
       const rect = root.getBoundingClientRect()
-      if (rect.width && rect.height) {
+      if (rect.width && rect.height && !gameFocusedRef.current) {
         st.targetParallaxX = ((e.clientX - rect.left) / rect.width - 0.5) * 2
         st.targetParallaxY = -((e.clientY - rect.top) / rect.height - 0.5) * 2
       }
@@ -632,6 +751,7 @@ export function PanoramaStage({
         st.travel += Math.hypot(dx, dy)
 
         if (st.travel >= 5 && !isDragging) setIsDragging(true)
+        if (st.travel >= 6 && gameFocusedRef.current) callbacksRef.current.onGameFocusChange(false)
 
         const width = Math.max(320, rect.width)
         const height = Math.max(320, rect.height)
@@ -703,9 +823,11 @@ export function PanoramaStage({
 
     // Gentle horizontal trackpad / wheel rotation support
     const onWheel = (e: WheelEvent) => {
+      if ((e.target as HTMLElement | null)?.closest?.('.desk-game, iframe')) return
       if (Math.abs(e.deltaX) < 1 && Math.abs(e.deltaY) < 1) return
       e.preventDefault()
       if (curtainDrag) return
+      if (gameFocusedRef.current) callbacksRef.current.onGameFocusChange(false)
       clearHover()
       const st = motionState.current
       st.springActive = false
@@ -790,19 +912,11 @@ export function PanoramaStage({
       )}
 
       {/* Portal crisp React UI exhibits directly onto the 3D walls & desk */}
-      {content.projects.slice(0, 3).map((proj, idx) => {
-        const host = slotMap.get(`project-${idx}`)
-        return host
-          ? createPortal(
-              <ProjectFrameCard
-                entry={proj}
-                onOpen={onSelectExhibit}
-                onNavigateSection={onNavigateSection}
-              />,
-              host,
-            )
-          : null
-      })}
+      {slotMap.get('projection') &&
+        createPortal(
+          <ProjectProjection active={projectionActive} onViewProject={id => onNavigateSection('projects', id)} />,
+          slotMap.get('projection')!,
+        )}
 
       {slotMap.get('desk-resume') &&
         createPortal(
@@ -811,7 +925,19 @@ export function PanoramaStage({
         )}
 
       {slotMap.get('desk-projects') &&
-        createPortal(<DeskProjectPanel onOpen={openDeskExhibit} />, slotMap.get('desk-projects')!)}
+        createPortal(
+          <DeskProjectPanel
+            onOpen={openDeskExhibit}
+            gameActive={gameActive}
+            gameFocused={gameFocused}
+            suspendInlineGame={suspendInlineGame}
+            onGameActiveChange={onGameActiveChange}
+            onGameFocusChange={onGameFocusChange}
+            onOpenFallbackFullscreen={onOpenGameFallbackFullscreen}
+            onNativeFullscreenChange={onGameNativeFullscreenChange}
+          />,
+          slotMap.get('desk-projects')!,
+        )}
 
       {deskDrawers.map(({ label, section }) => {
         const host = slotMap.get(`drawer-${section}`)
@@ -824,13 +950,19 @@ export function PanoramaStage({
 
       {slotMap.get('experience') &&
         createPortal(
-          <ExperienceProjection onOpen={onSelectExhibit} onNavigateSection={onNavigateSection} />,
+          <ExperienceTimeline onOpen={openDeskExhibit} onNavigateSection={onNavigateSection} />,
           slotMap.get('experience')!,
         )}
 
       {slotMap.get('notes') &&
         createPortal(
-          <NotesCards portrait={diaryPortrait} onOpen={onSelectExhibit} onNavigateSection={onNavigateSection} />,
+          <NotesWall
+            compact={compactExhibits}
+            reducedMotion={reducedMotion}
+            onRead={id => onNavigateSection('notes', id)}
+            onNewNote={() => openDeskExhibit({ section: 'notes', draft: true })}
+            onViewAll={() => onNavigateSection('notes')}
+          />,
           slotMap.get('notes')!,
         )}
 

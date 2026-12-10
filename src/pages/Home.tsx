@@ -18,7 +18,7 @@ import {
   playLampSwitch,
   playSoftChime,
 } from '../components/PanoramaRoom/sound'
-import type { ExhibitSelection } from '../components/PanoramaRoom/WallExhibits'
+import { GameFullscreenOverlay, type ExhibitSelection } from '../components/PanoramaRoom/WallExhibits'
 import { SiteBrand } from '../components/Theme/Theme'
 import { cardList, type CardId } from '../config/cards'
 import {
@@ -36,6 +36,7 @@ import {
   type CompanionRoomAction,
 } from '../services/companionApi'
 import { content } from './content'
+import { NotesStatus, usePublishedNotes } from '../components/PublishedNotes'
 
 const PanoramaStage = lazy(() =>
   import('../components/PanoramaRoom/PanoramaStage').then((m) => ({ default: m.PanoramaStage })),
@@ -90,6 +91,7 @@ function createWelcomeMessage(): ChatMessage {
 }
 
 export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
+  const { notes } = usePublishedNotes()
   const navigate = useNavigate()
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
   const isTouchViewport = useMediaQuery('(hover: none), (pointer: coarse), (max-width: 760px)')
@@ -106,6 +108,10 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
   const [lightingMode, setLightingModeState] = useState<LightingMode>(loadSavedLightingMode)
   const [clockPeriod, setClockPeriod] = useState<TimePeriod>(() => detectTimePeriod())
   const [selection, setSelection] = useState<ExhibitSelection | null>(null)
+  const [gameActive, setGameActive] = useState(false)
+  const [gameFocused, setGameFocused] = useState(false)
+  const [gameFallbackFullscreen, setGameFallbackFullscreen] = useState(false)
+  const [gameNativeFullscreen, setGameNativeFullscreen] = useState(false)
   const [stageStatus, setStageStatus] = useState<'loading' | 'ready' | 'unavailable'>(() =>
     detectWebGL2() ? 'loading' : 'unavailable',
   )
@@ -226,10 +232,21 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
     [focusCompanion, webglAvailable],
   )
 
+  const handleOpenGameFallbackFullscreen = useCallback(() => {
+    setChatOpen(false)
+    setGameFallbackFullscreen(true)
+  }, [])
+
+  const handleNativeFullscreenChange = useCallback((active: boolean) => {
+    setGameNativeFullscreen(active)
+    if (active) setChatOpen(false)
+  }, [])
+
   const handleOpenExhibit = useCallback((sel: ExhibitSelection, turnToSection = true) => {
     playSoftChime()
     const zone = roomZones.find((z) => z.id === sel.section)
     if (turnToSection && zone && webglAvailable) {
+      setGameFocused(false)
       stageRef.current?.turnTo(zone.yaw, zone.pitch)
     }
     setSelection(sel)
@@ -242,7 +259,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
         const zone = roomZones.find((z) => z.id === action.zone)
         if (!webglAvailable) {
           setChatOpen(false)
-          const firstEntry = content[action.zone][0]
+          const firstEntry = action.zone === 'notes' ? notes[0] : content[action.zone][0]
           setSelection({ section: action.zone, entryId: firstEntry?.id })
           return
         }
@@ -276,7 +293,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
         }
       }
     },
-    [focusCompanion, handleOpenExhibit, setLightingMode, setRadioState, showToast, webglAvailable],
+    [focusCompanion, handleOpenExhibit, setLightingMode, setRadioState, showToast, webglAvailable, notes],
   )
 
   const handleSendChat = useCallback(
@@ -305,6 +322,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
         const result = await streamCompanionReply({
           messages: nextHistory,
           context: {
+            notes,
             currentPeriod: effectivePeriod,
             currentYaw: yaw,
             radioPlaying,
@@ -370,7 +388,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
         setCompanionMood('idle')
       }
     },
-    [chatBusy, effectivePeriod, executeRoomAction, messages, radioPlaying, yaw],
+    [chatBusy, effectivePeriod, executeRoomAction, messages, radioPlaying, yaw, notes],
   )
 
   const handleToggleCurtains = useCallback(() => {
@@ -449,7 +467,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
   // Keyboard arrow rotation, Escape chat close, C curtain toggle & 1-4 zone shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (selection || showEntrance) return
+      if (gameFallbackFullscreen || gameNativeFullscreen || selection || showEntrance) return
       if (e.metaKey || e.ctrlKey || e.altKey) return
 
       // Allow Escape to close chat even while typing in the chat input
@@ -462,6 +480,8 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
       const target = e.target as HTMLElement | null
       const tag = target?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return
+      // Pause room hotkeys (like D for door or Arrow keys) while playing on the desk monitor
+      if (gameFocused || (gameActive && target?.closest?.('.desk-panel'))) return
 
       if (!webglAvailable) return
 
@@ -492,7 +512,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [selection, showEntrance, chatOpen, webglAvailable, handleToggleCurtains, triggerLife])
+  }, [selection, showEntrance, chatOpen, webglAvailable, handleToggleCurtains, triggerLife, gameActive, gameFocused, gameFallbackFullscreen, gameNativeFullscreen])
 
   return (
     <main className="home-pano" data-period={webglAvailable ? effectivePeriod : 'afternoon'}>
@@ -504,7 +524,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
           onDone={finishEntrance}
         />
       )}
-      <div className="home-pano__shell" inert={Boolean(selection) || showEntrance}>
+      <div className="home-pano__shell" inert={Boolean(selection) || showEntrance || gameFallbackFullscreen}>
         <header className="pano-topbar">
           <div className="pano-topbar__brand">
             <SiteBrand home />
@@ -523,7 +543,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
             )}
             <span className="pano-topbar__hint">
               {webglAvailable
-                ? '拖拽 360° 环视房间 · 点击纸卡或和小男孩对话'
+                ? '拖拽 360° 环视房间 · 点击墙面展品或和小男孩对话'
                 : '静态导览模式 · 浏览内容或与小男孩对话'}
             </span>
           </div>
@@ -559,13 +579,20 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
                 companionLine={companionLine}
                 companionMood={companionMood}
                 chatOpen={chatOpen}
-                modalOpen={Boolean(selection)}
+                modalOpen={Boolean(selection) || showEntrance || gameFallbackFullscreen}
+                gameActive={gameActive}
+                gameFocused={gameFocused}
+                suspendInlineGame={gameFallbackFullscreen}
                 onViewChange={handleViewChange}
                 onSelectExhibit={handleOpenExhibit}
                 onNavigateSection={handleNavigateSection}
                 onPropTrigger={handlePropTrigger}
                 onToggleCurtains={handleToggleCurtains}
                 onOpenChat={() => openCompanionChat(true)}
+                onGameActiveChange={setGameActive}
+                onGameFocusChange={setGameFocused}
+                onOpenGameFallbackFullscreen={handleOpenGameFallbackFullscreen}
+                onGameNativeFullscreenChange={handleNativeFullscreenChange}
                 onWebGLStatus={handleStageStatus}
               />
             </Suspense>
@@ -592,8 +619,9 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
                 <div key={card.id} className="pano-fallback__card">
                   <h2>{card.title}</h2>
                   <p>{card.caption}</p>
+                  {card.id === 'notes' && <NotesStatus />}
                   <ul>
-                    {content[card.id].map((item) => (
+                    {(card.id === 'notes' ? notes.slice(0, 5) : content[card.id]).map((item) => (
                       <li key={item.id}>
                         <button
                           type="button"
@@ -678,6 +706,11 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
         onSelect={setSelection}
         onClose={() => setSelection(null)}
         onNavigateSection={handleNavigateSection}
+      />
+
+      <GameFullscreenOverlay
+        open={gameFallbackFullscreen}
+        onClose={() => setGameFallbackFullscreen(false)}
       />
     </main>
   )

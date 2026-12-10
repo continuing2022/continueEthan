@@ -1,25 +1,32 @@
 export const roomPalette = {
-  wall: '#F7F2E8',
+  wall: '#FBE9A8',
+  wallpaperDot: '#F2CF68',
   baseboard: '#E2D2BC',
   floor: '#E4C196',
   wood: '#9A6A44',
   upholstery: '#2F6B63',
-  sofa: '#58AE95',
-  sofaShade: '#469A82',
+  sofa: '#4A9A5A',
+  sofaShade: '#3D7F49',
   highlight: '#E0693C',
   sun: '#FFF0D2',
   sky: '#A8CBEA',
   brass: '#B89555',
   paper: '#FFFFFF',
-  ink: '#4B3F45',
+  ink: '#3A2618',
 } as const
 
 export const readingSeat = [-2.81, 0, 2.32] as const
 export const readingLamp = [readingSeat[0] - 0.55, 0, readingSeat[2] - 0.25] as const
 
-export const experienceProjection = {
-  center: [0, 1.99, 3.784],
-  width: 1020,
-  height: 430,
-  scale: 0.003,
+export const experienceWallLayout = {
+  center: [-3.776, 1.53, -0.80],
+  compactZ: -0.04,
+  scale: 0.00315,
+} as const
+
+export const projectProjection = {
+  center: [0, 1.98, 3.784],
+  width: 1260,
+  height: 610,
+  scale: 0.00315,
 } as const
