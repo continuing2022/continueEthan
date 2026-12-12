@@ -39,6 +39,22 @@ export interface ResumeProfile {
   }
 }
 
+export interface ProjectShowcaseData {
+  title: string
+  subtitle: string
+  index: number
+  total: number
+  cover: string
+  githubUrl: string
+  stack: { layer: string; color: 'blue' | 'pink' | 'green' | 'yellow'; items: string[] }[]
+  features: { title: string; desc: string }[]
+}
+
+type ProjectSource = Entry & Pick<ProjectShowcaseData, 'stack' | 'features'> & {
+  recording: ReturnType<typeof projectRecording>
+  linkUrl: string
+}
+
 // Configure a real contact email via VITE_CONTACT_EMAIL when deploying.
 const configuredEmail = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined)?.trim() || undefined
 
@@ -76,8 +92,24 @@ function projectRecording(id: string) {
  * 房间与独立子页共用的数据源。
  * 后续可直接在此处替换为真实的项目、实习/工作经历与简历条目。
  */
-export const content: Record<Exclude<CardId, 'notes'>, Entry[]> = {
-  projects: [
+function defineProjects(entries: ProjectSource[]) {
+  return entries.map(({ stack, features, ...entry }, index) => ({
+    ...entry,
+    showcase: {
+      title: entry.title,
+      subtitle: entry.detail,
+      index: index + 1,
+      total: entries.length,
+      cover: entry.cover ?? entry.recording.poster,
+      githubUrl: entry.linkUrl,
+      stack,
+      features,
+    } satisfies ProjectShowcaseData,
+  }))
+}
+
+export const content: Record<Exclude<CardId, 'notes'>, Entry[]> & { projects: ReturnType<typeof defineProjects> } = {
+  projects: defineProjects([
     {
       id: 'foliora',
       title: 'Foliora',
@@ -87,6 +119,18 @@ export const content: Record<Exclude<CardId, 'notes'>, Entry[]> = {
       linkLabel: 'GitHub 仓库',
       linkUrl: 'https://github.com/continuing2022/Foliora',
       recording: projectRecording('foliora'),
+      stack: [
+        { layer: '前端', color: 'blue', items: ['Vue 3', 'Element Plus'] },
+        { layer: '后端', color: 'pink', items: ['Express', 'JWT'] },
+        { layer: '数据', color: 'green', items: ['MySQL'] },
+        { layer: 'AI', color: 'yellow', items: ['LangChain', 'LangGraph'] },
+      ],
+      features: [
+        { title: '知识问答', desc: '围绕自己的资料提问，边生成边阅读回答。' },
+        { title: '历史会话', desc: '从侧栏找回之前的对话，接着上次的问题聊。' },
+        { title: '私有知识库', desc: '上传文件或导入网页，建立个人问答资料库。' },
+        { title: '用户管理', desc: '管理员可以查看用户列表，批量管理和导出记录。' },
+      ],
     },
     {
       id: 'dailo',
@@ -98,6 +142,16 @@ export const content: Record<Exclude<CardId, 'notes'>, Entry[]> = {
       linkLabel: 'GitHub 仓库',
       linkUrl: 'https://github.com/continuing2022/Dailo',
       recording: projectRecording('dailo'),
+      stack: [
+        { layer: '前端', color: 'blue', items: ['Swift', 'iOS', 'WidgetKit'] },
+        { layer: '数据', color: 'green', items: ['本地 JSON', 'App Groups'] },
+      ],
+      features: [
+        { title: '分时提醒', desc: '为同一件事设置多个提醒时间，到点收到通知。' },
+        { title: '今日打卡', desc: '按时间查看待办事项，完成后记下一次打卡。' },
+        { title: '连续天数', desc: '在统计页回顾坚持了多久，查看自己的最佳纪录。' },
+        { title: '桌面小组件', desc: '用三种尺寸的小组件查看当天进度，直接打卡。' },
+      ],
     },
     {
       id: 'foodnote',
@@ -109,8 +163,20 @@ export const content: Record<Exclude<CardId, 'notes'>, Entry[]> = {
       linkLabel: 'GitHub 仓库',
       linkUrl: 'https://github.com/continuing2022/FoodNote',
       recording: projectRecording('foodnote'),
+      stack: [
+        { layer: '前端', color: 'blue', items: ['微信小程序', 'JavaScript'] },
+        { layer: '后端', color: 'pink', items: ['Node.js'] },
+        { layer: '数据', color: 'green', items: ['小程序文件系统', '腾讯云 COS'] },
+        { layer: 'AI', color: 'yellow', items: ['混元图像生成'] },
+      ],
+      features: [
+        { title: '拍照记餐', desc: '拍照或从相册选图，把这顿饭放进当天的餐次卡。' },
+        { title: '照片风格化', desc: '选择喜欢的画风，为餐食照片生成风格图。' },
+        { title: '份量调整', desc: '在餐食详情里修正份量、添加备注。' },
+        { title: '饮食日历', desc: '按日期补记漏掉的一餐，翻看当天的照片拼贴。' },
+      ],
     },
-  ],
+  ]),
   experience: [
     {
       id: 'weigou',

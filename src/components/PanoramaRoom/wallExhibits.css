@@ -10,6 +10,9 @@
   --sticker-mint: #d8efc9;
   --sticker-butter: #fff1a8;
   --sticker-radius: 19px 27px 16px 23px / 24px 16px 20px 17px;
+}
+
+.pano-stage, .project-showcase {
   --sticker-body: "Noto Sans SC", var(--sans);
   --sticker-title: "ZCOOL KuaiLe", "Zen Maru Gothic", var(--sticker-body);
 }
@@ -184,6 +187,17 @@
 .project-projection__tags li:nth-child(3n + 2) { background: var(--sticker-pink); }
 .project-projection__tags li:nth-child(3n) { background: var(--sticker-mint); }
 .project-projection__info p { margin: 0 0 8px; font-size: 32px; line-height: 1.5; }
+.project-projection__actions { display: flex; align-items: stretch; gap: 14px; }
+.project-projection__showcase {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 12px;
+  border: 3px solid var(--sticker-ink);
+  border-radius: 14px;
+  background: white;
+  box-shadow: 4px 4px 0 var(--sticker-ink);
+}
 
 .project-projection__tabs {
   position: absolute;

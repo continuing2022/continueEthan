@@ -100,16 +100,9 @@ function parseEmbeddedActions(raw: string): { cleanText: string; actions: Compan
   return { cleanText, actions }
 }
 
-/**
- * 真实 API 接入配置：
- * 后续只需在 .env.local 中配置：
- *   VITE_COMPANION_API_URL=https://your-api.example.com/v1/chat/completions  (或你自己的后端代理接口)
- *   VITE_COMPANION_API_KEY=sk-... (建议通过自己的服务端转发以隐藏密钥)
- *   VITE_COMPANION_MODEL=gpt-4o-mini (或 deepseek-chat / gemini-2.5-flash 等)
- */
+// 本地开发由 Vite 注入 DeepSeek 代理地址，线上使用部署的后端接口地址。
 const API_CONFIG = {
   endpoint: (import.meta.env.VITE_COMPANION_API_URL as string | undefined)?.trim() || '',
-  apiKey: (import.meta.env.VITE_COMPANION_API_KEY as string | undefined)?.trim() || '',
   model: (import.meta.env.VITE_COMPANION_MODEL as string | undefined)?.trim() || 'gpt-4o-mini',
 }
 
@@ -123,13 +116,6 @@ async function requestOpenAICompatibleStream({
   signal,
   onToken,
 }: StreamReplyOptions): Promise<CompanionReplyResult> {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  }
-  if (API_CONFIG.apiKey) {
-    headers.Authorization = `Bearer ${API_CONFIG.apiKey}`
-  }
-
   const payload = {
     model: API_CONFIG.model,
     stream: true,
@@ -141,7 +127,7 @@ async function requestOpenAICompatibleStream({
 
   const res = await fetch(API_CONFIG.endpoint, {
     method: 'POST',
-    headers,
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
     signal,
   })
@@ -220,7 +206,7 @@ function buildMockReply(input: string, ctx: CompanionContext): CompanionReplyRes
     return {
       content: wantMusic
         ? `好呀，已经帮你把房间调成「${modeName}」，顺手打开了环境音乐 📻 听着轻柔的和弦慢慢逛吧～`
-        : `没问题！已经帮你切换到「${modeName}」光影啦 ✨ 你也可以随时点我身边的阅读灯或猫咪来换光色。`,
+        : `没问题！已经帮你切换到「${modeName}」光影啦 ✨ 点我身边的落地灯或小白夜灯也能换光色。`,
       mood: 'happy',
       autoActions,
       suggestedActions: [

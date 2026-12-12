@@ -285,7 +285,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
         setRadioState(action.play)
       } else if (action.type === 'spin_globe') {
         if (webglAvailable) {
-          stageRef.current?.turnTo(-168, -10)
+          stageRef.current?.turnTo(165, -10)
           playSoftChime()
           stageRef.current?.spinGlobe()
           if (fromChip || compact) setChatOpen(false)
@@ -405,7 +405,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
 
   const handlePropTrigger = useCallback(
     (id: InteractivePropId) => {
-      if (id === 'lamp' || id === 'cat-lamp') {
+      if (id === 'lamp' || id === 'shiro-lamp') {
         cycleLampMood()
         return
       }

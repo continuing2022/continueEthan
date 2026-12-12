@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, CylinderGeometry, Group, Mesh, MeshToonMaterial, Object3D, SphereGeometry,
+  BufferGeometry, CylinderGeometry, Group, Mesh, type Material, MeshToonMaterial, Object3D, SphereGeometry,
   Vector3,
 } from 'three'
 import type { RoomFinish } from './roomToon'
@@ -28,7 +28,7 @@ export function roomModel(track: Track, finish: RoomFinish) {
     parent.add(assembly)
     return assembly
   }
-  function mesh<G extends BufferGeometry>(parent: Object3D, geometry: G, material: Finish, position: XYZ) {
+  function mesh<G extends BufferGeometry, M extends Material>(parent: Object3D, geometry: G, material: M, position: XYZ) {
     const part = new Mesh(geometry, material)
     part.position.set(...position)
     parent.add(part)
@@ -65,7 +65,7 @@ export function roomModel(track: Track, finish: RoomFinish) {
     part.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), b.sub(a).normalize())
     return part
   }
-  function oval(parent: Object3D, radii: XYZ, position: XYZ, material: Finish) {
+  function oval<M extends Material>(parent: Object3D, radii: XYZ, position: XYZ, material: M) {
     const part = mesh(parent, unitSphere, material, position)
     part.scale.set(...radii)
     return part

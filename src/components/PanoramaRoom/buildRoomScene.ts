@@ -1,6 +1,6 @@
 import {
-  AdditiveBlending, AmbientLight, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide,
-  Group, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshToonMaterial, Object3D, PlaneGeometry,
+  AdditiveBlending, AmbientLight, CanvasTexture, CircleGeometry, Color, DirectionalLight, DoubleSide,
+  Group, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, MeshToonMaterial, Object3D, PlaneGeometry,
   PointLight, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Texture, Vector3,
 } from 'three'
 import { configureShadow, shadowFurniture } from './roomShadows'
@@ -10,16 +10,16 @@ import { mountLifeProps } from './life/mountLife'
 import type { LifePropId } from './life/params'
 import { lightingThemes, type TimePeriod } from '../../config/roomZones'
 import type { CompanionMood } from '../../services/companionApi'
-import { readingLamp, readingSeat, roomPalette } from './roomPalette'
+import { readingLamp, readingSeat, roomPalette, shiroSeat } from './roomPalette'
 import { roomModel } from './roomModel'
 import { cloneToonFinish, createRoomToon } from './roomToon'
-import { createGlobeTexture, createWallpaperTexture, createWindowBackdropTexture } from './textures'
+import { createFloorTexture, createGlobeTexture, createWallpaperTexture, createWindowBackdropTexture } from './textures'
 import { createShinkaiDecor } from './createShinkaiDecor'
 import { createPhotoGallery } from './createPhotoGallery'
 import { createProjector } from './createProjector'
 import { createWindowCurtains, type CurtainSide } from './createWindowCurtains'
 
-export type InteractivePropId = 'lamp' | 'cat-lamp' | 'globe' | 'companion' | LifePropId
+export type InteractivePropId = 'lamp' | 'shiro-lamp' | 'globe' | 'companion' | LifePropId
 
 export type PropHit = { label: string } & (
   { id: InteractivePropId; curtain?: never } | { id?: never; curtain: CurtainSide }
@@ -100,7 +100,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   }
 
   const wallMat = finish('#FFFFFF', { style: 'wallpaper', map: track(createWallpaperTexture(maxAnisotropy)) })
-  const floorMat = finish(roomPalette.floor, { style: 'floor' })
+  const floorMat = finish('#FFFFFF', { style: 'floor', map: track(createFloorTexture(maxAnisotropy)) })
   const baseboardMat = finish(roomPalette.baseboard, { style: 'wall' })
   const woodMat = finish(roomPalette.wood)
 
@@ -138,15 +138,22 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   wall(W, H, 0, H / 2, halfD, Math.PI)
   wall(D, H, -halfW, H / 2, 0, Math.PI / 2)
 
-  const trimDepth = 0.032
+  const trimDepth = 0.054
   const trimHeight = 0.115
   const trimGeo = rounded([W, trimHeight, trimDepth], 0.005)
+  const trimLip = rounded([W, 0.018, trimDepth + 0.012], 0.006)
+  const lipMat = finish('#FFE5B4', { style: 'wall' })
   function baseboard(x: number, z: number, yaw: number) {
     const trim = new Mesh(trimGeo, baseboardMat)
     trim.rotation.y = yaw
     trim.position.set(x, trimHeight / 2, z)
     trim.receiveShadow = true
-    scene.add(trim)
+    const lip = new Mesh(trimLip, lipMat)
+    lip.rotation.y = yaw
+    lip.position.set(x, trimHeight, z)
+    lip.receiveShadow = true
+    lip.userData.noOutline = true
+    scene.add(trim, lip)
   }
   baseboard(0, -halfD, 0)
   baseboard(0, halfD, Math.PI)
@@ -194,16 +201,6 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   shadowFurniture(windowFrame)
   scene.add(windowFrame)
 
-  const rugBinding = new Mesh(track(new CylinderGeometry(0.96, 0.96, 0.016, 80)), finish('#C1A382'))
-  rugBinding.position.set(readingSeat[0] + 0.02, 0.009, readingSeat[2] + 0.12)
-  rugBinding.receiveShadow = true
-  const rug = new Mesh(track(new CircleGeometry(0.919, 80)), finish('#E9CEAA'))
-  rug.rotation.x = -Math.PI / 2
-  rug.position.copy(rugBinding.position)
-  rug.position.y = 0.018
-  rug.receiveShadow = true
-  scene.add(rugBinding, rug)
-
   const furniture = createFurniture(track, finish, track(createGlobeTexture(maxAnisotropy)), maxAnisotropy, wake)
   const desk = createDeskSetup(track, finish, maxAnisotropy)
   shadowFurniture(furniture.root)
@@ -243,22 +240,26 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     plane.userData.noOutline = true
     scene.add(plane)
   }
-  addContactShadow(0, 0.013, -3.13, 2.86, 1.18, 0, 0.32)         // Sofa
-  addContactShadow(-0.36, 0.014, -2.50, 1.08, 0.70, -0.08, 0.26) // Coffee table
+  // Contact on the rug is baked into UV1. Only the uncovered floor needs this shadow.
+  addContactShadow(0, 0.002, -3.13, 3.46, 1.48, 0, 0.54)
   addContactShadow(0, 0.004, 3.32, 2.74, 0.78, 0, 0.30)          // Credenza
   addContactShadow(2.80, 0.004, 2.60, 2.04, 2.34, 0, 0.32)       // Bed
   addContactShadow(1.59, 0.004, 3.53, 0.64, 0.56, 0, 0.26)       // Nightstand
   addContactShadow(3.07, 0.004, -0.15, 1.37, 3.02, 0, 0.28)      // Study desk
   addContactShadow(2.06, 0.004, -0.52, 0.68, 0.68, 1.18, 0.24)   // Desk chair
   addContactShadow(3.17, 0.004, -1.67, 0.62, 0.43, 0.06, 0.24)   // PC tower
-  addContactShadow(readingSeat[0], 0.020, readingSeat[2], 1.32, 1.24, 0, 0.24) // Reading cushion
-  addContactShadow(readingLamp[0], 0.020, readingLamp[2], 0.54, 0.54, 0, 0.26)      // Floor lamp base
+  const carpetY = readingSeat[1] + 0.002
+  const seatYaw = Math.atan2(-readingSeat[0], -readingSeat[2])
+  addContactShadow(readingSeat[0] - 0.06, carpetY, readingSeat[2] + 0.05, 1.00, 0.55, seatYaw, 0.32)
+  addContactShadow(readingSeat[0], carpetY, readingSeat[2], 0.65, 0.19, seatYaw, 0.56)
+  addContactShadow(shiroSeat[0], carpetY, shiroSeat[2], 0.56, 0.21, furniture.shiroLamp.root.rotation.y, 0.56)
+  addContactShadow(readingLamp[0], carpetY, readingLamp[2], 0.58, 0.58, 0, 0.54)
   addContactShadow(3.08, 0.004, -3.72, 1.02, 0.22, 0, 0.22)      // Door threshold
 
   const life = mountLifeProps(track, finish, reducedMotion)
   scene.add(life.root)
   tagInteractive(furniture.floorLamp.lamp, 'lamp', '阅读灯 · 切换房间光影')
-  tagInteractive(furniture.cat, 'cat-lamp', '猫咪 · 切换房间光影')
+  tagInteractive(furniture.shiroLamp.root, 'shiro-lamp', '小白夜灯 · 切换房间光影')
   tagInteractive(furniture.globe, 'globe', '转动地球仪')
   tagInteractive(life.door, 'door', '开门联系')
   tagInteractive(life.skate, 'skate', '滑一下')
@@ -266,8 +267,9 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   scene.add(createProjector(track, finish))
 
   const companionGroup = new Group()
-  companionGroup.position.set(readingSeat[0], 0.65, readingSeat[2])
-  companionGroup.lookAt(0, 0.65, 0)
+  const portraitHeight = 1.17
+  companionGroup.position.set(readingSeat[0], readingSeat[1] + portraitHeight * 0.464, readingSeat[2])
+  companionGroup.lookAt(0, companionGroup.position.y, 0)
   scene.add(companionGroup)
 
   const charCanvas = document.createElement('canvas')
@@ -285,7 +287,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     alphaTest: 0.06,
     side: DoubleSide,
   })
-  const companionMesh = new Mesh(track(new PlaneGeometry(0.84, 1.05)), companionMat)
+  const companionMesh = new Mesh(track(new PlaneGeometry(portraitHeight * 0.8, portraitHeight)), companionMat)
   companionGroup.add(companionMesh)
   companionMesh.userData.hitTest = (u: number, v: number) => {
     const x = Math.min(383, Math.floor(u * 384))
@@ -394,11 +396,12 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   companionLight.position.set(readingSeat[0] + 0.30, 1.78, readingSeat[2])
   const windowBounce = track(new PointLight(theme.windowBounceColor, theme.windowBounceIntensity, 12.5, 1.25))
   windowBounce.position.set(2.35, 1.92, -0.15)
-  const sofaFillLight = track(new PointLight('#FFC27A', 0, 5.4, 1.5))
-  sofaFillLight.position.set(-1.48, 1.78, -3.22)
-  scene.add(ambient, hemisphere, sun, sun.target, companionLight, windowBounce, sofaFillLight)
+  // Keep the table and cushions legible with a short-range fill.
+  const loungeBounce = track(new PointLight('#FFE1AE', 0, 2.45, 1.45))
+  loungeBounce.position.set(-0.18, 1.66, -1.98)
+  scene.add(ambient, hemisphere, sun, sun.target, companionLight, windowBounce, loungeBounce)
 
-  // Soft additive warm glow sprites around the 4 room lamps for believable evening light sources
+  // Soft additive warm glow sprites around the room lamps
   const haloCanvas = document.createElement('canvas')
   haloCanvas.width = 128
   haloCanvas.height = 128
@@ -430,8 +433,11 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     return mat
   }
 
+  const { shiroLamp } = furniture
+  const glow = shiroLamp.light.getWorldPosition(new Vector3())
+  // Keep the bottom of the billboard above the rug so it never clips across the paws.
+  const shiroHalo = addLampHalo([glow.x, glow.y, glow.z], 0.68)
   const floorLampHalo = addLampHalo([readingLamp[0], 1.46, readingLamp[2]], 2.9)
-  const sofaLampHalo = addLampHalo([-1.82, 1.72, -3.52], 0.68)
   const bedsideHalo = addLampHalo([1.62, 0.62, 3.55], 0.62)
   const lampPosition = desk.deskLampLight.getWorldPosition(new Vector3())
   const deskLampHalo = addLampHalo([lampPosition.x, lampPosition.y, lampPosition.z], 0.67)
@@ -457,7 +463,9 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   const targetVec = sun.position.clone()
   const portraitDay = new Color('#FFFFFF')
   const portraitDusk = new Color('#FFE8CE')
-  const portraitNight = new Color('#B8A496')
+  const portraitNight = new Color('#DEC3A9')
+  const shiroDay = new Color('#FFFFFF')
+  const shiroNight = new Color('#FFF7E8')
   const galleryDay = new Color('#FFFFFF')
   const galleryNight = new Color('#9B92A6')
   const orbDay = new Color('#F2E5C8')
@@ -513,7 +521,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     desk.cupGlint.visible = sun.intensity > 0.45
 
     const readingLight = furniture.floorLamp.light
-    readingLight.intensity = blend(readingLight.intensity, theme.readingIntensity, step)
+    readingLight.intensity = blend(readingLight.intensity, theme.readingIntensity * 0.58, step)
     furniture.floorLamp.shadeMat.emissiveIntensity = blend(
       furniture.floorLamp.shadeMat.emissiveIntensity,
       isNight ? 0.56 : theme.id === 'afternoon' ? 0.14 : 0.02,
@@ -528,21 +536,17 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     )
     desk.deskLampBulbMat.color.lerp(isNight ? bulbNight : bulbDay, step)
 
-    const { bedsideLamp, sofaLamp } = furniture
+    const { bedsideLamp } = furniture
     bedsideLamp.light.intensity = blend(bedsideLamp.light.intensity, theme.accentLampIntensity * 0.95, step)
     bedsideLamp.orbMat.color.lerp(isNight ? orbNight : orbDay, step)
 
-    sofaLamp.light.intensity = blend(sofaLamp.light.intensity, isNight ? 6.4 : theme.id === 'afternoon' ? 1.1 : 0, step)
-    sofaLamp.shade.emissiveIntensity = blend(
-      sofaLamp.shade.emissiveIntensity,
-      isNight ? 0.62 : theme.id === 'afternoon' ? 0.16 : 0,
-      step,
-    )
-    sofaFillLight.intensity = blend(sofaFillLight.intensity, isNight ? 2.4 : 0, step)
+    loungeBounce.intensity = blend(loungeBounce.intensity, isNight ? 1.58 : 1.18, step)
 
     const targetHalo = isNight ? 1 : theme.id === 'afternoon' ? 0.24 : 0
+    shiroLamp.light.intensity = blend(shiroLamp.light.intensity, 0.34 * targetHalo, step)
+    shiroLamp.material.color.lerp(isNight ? shiroNight : shiroDay, step)
+    shiroHalo.opacity = blend(shiroHalo.opacity, 0.43 * targetHalo, step)
     floorLampHalo.opacity = blend(floorLampHalo.opacity, 0.07 + 0.24 * targetHalo, step)
-    sofaLampHalo.opacity = blend(sofaLampHalo.opacity, 0.48 * targetHalo, step)
     bedsideHalo.opacity = blend(bedsideHalo.opacity, 0.56 * targetHalo, step)
     deskLampHalo.opacity = blend(deskLampHalo.opacity, 0.44 * targetHalo, step)
 
@@ -565,7 +569,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
 
   const raycastMeshes: Mesh[] = []
   scene.traverse(node => {
-    if (!(node instanceof Mesh) || !(node.material instanceof MeshToonMaterial)) return
+    if (!(node instanceof Mesh) || !(node.material instanceof MeshToonMaterial || node.material instanceof MeshStandardMaterial)) return
     if (!node.material.transparent || node.userData.hitTest) raycastMeshes.push(node)
   })
 

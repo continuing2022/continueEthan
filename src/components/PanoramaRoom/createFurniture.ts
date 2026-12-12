@@ -1,12 +1,15 @@
 import {
-  CatmullRomCurve3, Group, LatheGeometry, MeshToonMaterial, Object3D,
-  PointLight, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3, type Texture,
+  Group, LatheGeometry, MeshToonMaterial, Object3D,
+  PointLight, SphereGeometry, TorusGeometry, Vector2, Vector3, type Texture,
 } from 'three'
+import { createLandscape, createReadingRug, createShiroLamp, pleatedSilk } from './readingNook'
+import { createSofa } from './createSofa'
+import { loungeRug } from './loungeRug'
 import { createLounge } from './createLounge'
 import { createBedding } from './createBedding'
 import { createLoungePlushies } from './createLoungePlushies'
 import { roomModel, type Track, type XYZ } from './roomModel'
-import { readingLamp, readingSeat, roomPalette } from './roomPalette'
+import { readingLamp, roomPalette } from './roomPalette'
 import type { RoomFinish } from './roomToon'
 
 type Finish = MeshToonMaterial
@@ -16,14 +19,8 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
   const { group, mesh, box, rounded, rod, oval, cylinder } = roomModel(track, finish)
   const wood = finish(roomPalette.wood)
   const brass = finish(roomPalette.brass)
-  const terra = finish('#C27E66')
   const oat = finish('#F2DDB4')
   const upholstery = finish(roomPalette.upholstery)
-
-  function curve(parent: Object3D, points: XYZ[], radius: number, material: Finish) {
-    const path = new CatmullRomCurve3(points.map(p => new Vector3(...p)))
-    return mesh(parent, track(new TubeGeometry(path, Math.max(8, points.length * 3), radius, 6, false)), material, [0, 0, 0])
-  }
 
   function ring(parent: Object3D, r: number, thickness: number, at: XYZ, material: Finish) {
     return mesh(parent, track(new TorusGeometry(r, thickness, 8, 48)), material, at)
@@ -59,46 +56,14 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     back.rotation.x = -0.15
   }
 
-  function makeSofa() {
-    // Chunky tufted sofa (reference: modular black leather sofa) built from a grid of plump pads,
-    // so the toon outline draws the tuft seams naturally.
-    const sofa = group(root, [0, 0, -3.13])
-    const leather = finish(roomPalette.sofa)
-    const leatherDeep = finish(roomPalette.sofaShade)
-    box(sofa, [2.62, 0.17, 0.94], [0, 0.135, 0], leatherDeep, 0.06)
-    for (const x of [-1.2, 1.2]) for (const z of [-0.36, 0.36]) {
-      cylinder(sofa, 0.026, 0.022, 0.05, [x, 0.025, z], wood)
-    }
-    box(sofa, [2.04, 0.62, 0.16], [0, 0.52, -0.39], leatherDeep, 0.06)
-
-    const cols = 6
-    const innerW = 2.04
-    const padW = innerW / cols
-    for (let c = 0; c < cols; c++) {
-      const x = -innerW / 2 + padW * (c + 0.5) + (c < 3 ? -0.006 : 0.006)
-      for (const [z, d] of [[-0.12, 0.34], [0.22, 0.34]] as const) {
-        box(sofa, [padW - 0.012, 0.17, d - 0.012], [x, 0.3, z + 0.04], leather, 0.075)
-      }
-      for (const [y, back] of [[0.5, -0.27], [0.74, -0.3]] as const) {
-        const pad = box(sofa, [padW - 0.012, 0.25, 0.2], [x, y, back], leather, 0.085)
-        pad.rotation.x = -0.1
-      }
-    }
-    for (const side of [-1, 1]) {
-      box(sofa, [0.29, 0.58, 0.94], [side * 1.165, 0.34, 0], leather, 0.13)
-      box(sofa, [0.3, 0.16, 0.94], [side * 1.165, 0.61, 0], leather, 0.08)
-    }
-
-    return sofa
-  }
-
   function makeFloorLamp() {
     const lamp = group(root, [...readingLamp])
-    cylinder(lamp, 0.195, 0.213, 0.045, [0, 0.023, 0], wood)
+    cylinder(lamp, 0.165, 0.179, 0.045, [0, 0.023, 0], wood)
     cylinder(lamp, 0.12, 0.138, 0.021, [0, 0.055, 0], brass)
     cylinder(lamp, 0.019, 0.028, 1.27, [0, 0.700, 0], wood)
     cylinder(lamp, 0.021, 0.023, 0.15, [0, 1.36, 0], brass)
-    const shadeMat = finish('#F4D9A9', {
+    const shadeMat = finish('#FFF3D6', {
+      map: pleatedSilk(track, maxAnisotropy),
       style: 'glint',
       emissive: '#FFBA66',
       emissiveIntensity: 0,
@@ -111,7 +76,8 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     ].map(([radius, height]) => new Vector2(radius, height))
     const shade = track(new LatheGeometry(shadeProfile, 40))
     mesh(lamp, shade, shadeMat, [0, 1.49, 0])
-    ring(lamp, 0.245, 0.008, [0, 1.39, 0], oat).rotation.x = Math.PI / 2
+    ring(lamp, 0.249, 0.008, [0, 1.389, 0], brass).rotation.x = Math.PI / 2
+    ring(lamp, 0.168, 0.007, [0, 1.604, 0], oat).rotation.x = Math.PI / 2
     rod(lamp, [0.092, 1.43, 0], [0.092, 1.27, 0], 0.0035, brass)
     oval(lamp, [0.013, 0.022, 0.013], [0.092, 1.263, 0], wood)
     const light = track(new PointLight('#FFC27D', 0.45, 4.4, 1.85))
@@ -138,37 +104,12 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
       box(cabinet, [0.755, 0.126, 0.033], [0.812, y, 0.224], wood)
       box(cabinet, [0.112, 0.011, 0.019], [0.812, y + 0.006, 0.248], brass)
     }
-    return group(cabinet, [0.73, 0.738, 0])
-  }
-
-  function addProjectionProps() {
-    const red = finish('#E8473B')
-    const yellow = finish('#F7C531')
-    const cream = finish('#FFFAF0')
-    const carton = group(root, [-1.58, 0, 3.43], Math.PI + 0.18)
-    box(carton, [0.33, 0.40, 0.22], [0, 0.20, 0], red, 0.018)
-    box(carton, [0.34, 0.027, 0.23], [0, 0.40, 0], cream, 0.01)
-    box(carton, [0.24, 0.15, 0.008], [0, 0.24, 0.112], yellow, 0.004)
-    for (const [x, y] of [[-0.042, 0.236], [0.035, 0.255]] as const) {
-      oval(carton, [0.034, 0.030, 0.007], [x, y, 0.118], wood)
-      oval(carton, [0.007, 0.007, 0.006], [x + 0.008, y + 0.007, 0.124], cream)
-    }
-
-    const slippers = group(root, [-1.96, 0, 3.50], Math.PI - 0.24)
-    const sole = finish('#AD4938')
-    for (const [x, z, angle] of [[-0.094, -0.04, -0.13], [0.086, 0.02, 0.11]] as const) {
-      const shoe = group(slippers, [x, 0, z], angle)
-      box(shoe, [0.146, 0.028, 0.285], [0, 0.014, 0], sole, 0.014)
-      oval(shoe, [0.063, 0.023, 0.134], [0, 0.03, 0], cream)
-      oval(shoe, [0.071, 0.068, 0.086], [0, 0.044, 0.060], red)
-    }
-
-    const floorCushion = box(root, [0.49, 0.15, 0.35], [-2.36, 0.078, 3.30], finish(roomPalette.sofa), 0.072)
-    floorCushion.rotation.y = -0.22
+    return group(cabinet, [-0.86, 0.738, 0.105])
   }
 
   function makeGlobe(support: Object3D) {
     const globe = group(support, [0, 0, 0])
+    globe.scale.setScalar(0.64)
     cylinder(globe, 0.084, 0.111, 0.027, [0, 0.014, 0], wood)
     cylinder(globe, 0.028, 0.038, 0.039, [0, 0.046, 0], brass)
     const globeArc = mesh(globe, track(new TorusGeometry(0.164, 0.008, 8, 40, Math.PI)), brass, [0, 0.213, 0])
@@ -181,49 +122,6 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     return { globe, globeSphere }
   }
 
-  function makeNotebookShelf() {
-    const shelf = group(root, [-3.64, 2.04, 2.68], Math.PI / 2)
-    box(shelf, [0.94, 0.046, 0.29], [0, 0, 0], wood)
-    for (const x of [-0.33, 0.33]) {
-      rod(shelf, [x, -0.16, -0.13], [x, -0.018, 0.085], 0.014, brass)
-    }
-    const covers = [upholstery, terra]
-    covers.forEach((cover, i) => {
-      const book = group(shelf, [-0.17 + i * 0.022, 0.027 + i * 0.05, 0], 0.05 - i * 0.17)
-      box(book, [0.34, 0.03, 0.19], [0, 0.021, 0], oat)
-      for (const y of [0.004, 0.042]) box(book, [0.35, 0.008, 0.20], [0, y, 0], cover, 0.003)
-    })
-    cylinder(shelf, 0.087, 0.064, 0.14, [0.24, 0.094, 0], terra)
-    const leaves = finish('#527E57')
-    for (let i = 0; i < 7; i++) {
-      const stem = group(shelf, [0.24, 0.16, 0], i * 2.4)
-      const height = 0.10 + (i % 3) * 0.025
-      rod(stem, [0, 0, 0], [0.055, height, 0], 0.004, leaves)
-      oval(stem, [0.035, 0.065, 0.018], [0.065, height, 0], leaves).rotation.z = -0.65
-    }
-  }
-
-  function makeReadingNook() {
-    const seat = group(root, [...readingSeat])
-    oval(seat, [0.59, 0.11, 0.55], [0, 0.103, 0], oat)
-    const welt = ring(seat, 0.559, 0.008, [0, 0.109, 0], oat)
-    welt.rotation.x = Math.PI / 2
-    welt.scale.y = 0.95
-    const cat = group(root, [readingSeat[0] - 0.16, 0.026, readingSeat[2] + 0.75], 1.94)
-    const catMat = finish('#FFF1D5')
-    oval(cat, [0.114, 0.113, 0.111], [0, 0.112, -0.006], catMat)
-    oval(cat, [0.107, 0.088, 0.086], [0, 0.232, 0.022], catMat)
-    for (const side of [-1, 1]) {
-      const ear = cylinder(cat, 0.003, 0.043, 0.076, [side * 0.065, 0.303, 0.018], catMat)
-      ear.rotation.z = -side * 0.27
-      oval(cat, [0.030, 0.019, 0.042], [side * 0.052, 0.022, 0.074], catMat)
-      oval(cat, [0.0065, 0.009, 0.005], [side * 0.041, 0.239, 0.101], wood)
-    }
-    oval(cat, [0.009, 0.006, 0.006], [0, 0.219, 0.108], terra)
-    curve(cat, [[0.071, 0.071, -0.04], [0.126, 0.08, -0.07], [0.142, 0.154, -0.072], [0.115, 0.166, -0.06]], 0.019, catMat)
-    return cat
-  }
-
   function makeBed() {
     // Grow the bed toward the room while keeping the headboard and outer rail clear of the walls.
     const bed = group(root, [2.80, 0, 2.60], Math.PI)
@@ -231,7 +129,6 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     const oak = finish('#C89058')
     const oakLight = finish('#D7A068')
     const oakDeep = finish('#A9723F')
-    const sheetMat = finish('#FAF4E6', { emissive: '#FFF5E4', emissiveIntensity: 0.07 })
 
     // Recessed low wooden plinth + rounded honey-oak platform rails (low cozy silhouette)
     box(bed, [1.40, 0.065, 1.66], [0, 0.033, 0.07], oakDeep, 0.012)
@@ -250,9 +147,6 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
       box(bed, [0.265, 0.46, 0.016], [i * 0.282, 0.44, -0.802], oak, 0.008)
     }
     box(bed, [1.58, 0.034, 0.192], [0, 0.784, -0.892], oakLight, 0.012)
-
-    // Plush warm-ivory fitted-sheet mattress sitting low in the oak frame
-    box(bed, [1.46, 0.22, 1.71], [0, 0.282, 0.065], sheetMat, 0.068)
 
     // Cute mini figurines & plush accents arranged along the headboard display ledge
     const dinoGreen = finish('#6FB07F')
@@ -286,7 +180,7 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     }
     oval(plush, [0.014, 0.01, 0.008], [0, 0.104, 0.042], toyYellow)
 
-    createBedding(bed, track, finish, maxAnisotropy)
+    createBedding(bed, track, finish, maxAnisotropy, wake)
 
     // Matching warm-oak nightstand with upper drawer & open lower storage cubby
     const stand = group(root, [1.59, 0, 3.53], Math.PI)
@@ -334,15 +228,15 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
   }
 
   makeChair()
-  const sofa = makeSofa()
-  const sofaLamp = createLounge(root, track, finish, maxAnisotropy, wake)
-  sofaLamp.shade.userData.lampEmissive = true
+  const aoMap = loungeRug(root, track, finish, maxAnisotropy, wake)
+  const sofa = createSofa(root, track, finish, aoMap, maxAnisotropy)
+  createLounge(root, track, finish, maxAnisotropy)
   createLoungePlushies(root, sofa, track, finish, maxAnisotropy)
   const { globe, globeSphere } = makeGlobe(makeCredenza())
-  addProjectionProps()
   const floorLamp = makeFloorLamp()
-  makeNotebookShelf()
-  const cat = makeReadingNook()
+  createLandscape(root, track, finish, maxAnisotropy)
+  createReadingRug(root, track, finish, maxAnisotropy)
+  const shiroLamp = createShiroLamp(root, track, finish, maxAnisotropy)
   const bedsideLamp = makeBed()
-  return { root, floorLamp, globe, globeSphere, cat, bedsideLamp, sofaLamp }
+  return { root, floorLamp, globe, globeSphere, shiroLamp, bedsideLamp }
 }

@@ -10,9 +10,12 @@ import {
   Vector3,
   type Object3D,
 } from 'three'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { roomModel, type Track, type XYZ } from './roomModel'
 import type { RoomFinish } from './roomToon'
 import { paintConfetti, textileTexture } from './textilePatterns'
+import { bedFabrics } from './bedFabrics'
+import { shiroCushion } from './shiroCushion'
 
 type Cushion = 'shin-chan' | 'shiro'
 
@@ -317,18 +320,22 @@ function createQuiltGeometry(
   const uVals = Array.from({ length: segU + 1 }, (_, i) => param(i, segU))
   const vVals = Array.from({ length: segV + 1 }, (_, j) => param(j, segV))
 
-  const eps = 0.004
+  // Sample once and use neighbouring grid points for the two tangents. In particular
+  // the throw is itself an offset of the duvet, so resampling it per tangent is costly.
+  const centers = vVals.flatMap(v => uVals.map(u => {
+    // Ease the square cut into a rounded, sewn corner on both skins.
+    const a = Math.max(0, 1 - Math.min(u, 1 - u) / rimU)
+    const b = Math.max(0, 1 - Math.min(v, 1 - v) / rimV)
+    const inset = 0.28 * (a * b) ** 1.6
+    return centerAt(u + Math.sign(0.5 - u) * inset * rimU, v + Math.sign(0.5 - v) * inset * rimV)
+  }))
   const dU = new Vector3()
   const dV = new Vector3()
-  const normalAt = (u: number, v: number): XYZ => {
-    const u0 = Math.max(0, u - eps)
-    const u1 = Math.min(1, u + eps)
-    const v0 = Math.max(0, v - eps)
-    const v1 = Math.min(1, v + eps)
-    const pU0 = centerAt(u0, v)
-    const pU1 = centerAt(u1, v)
-    const pV0 = centerAt(u, v0)
-    const pV1 = centerAt(u, v1)
+  const normalAt = (cell: number) => {
+    const pU0 = centers[cell - 1]
+    const pU1 = centers[cell + 1]
+    const pV0 = centers[cell - (segU + 1)]
+    const pV1 = centers[cell + (segU + 1)]
     dU.set(pU1[0] - pU0[0], pU1[1] - pU0[1], pU1[2] - pU0[2])
     dV.set(pV1[0] - pV0[0], pV1[1] - pV0[1], pV1[2] - pV0[2])
     dV.cross(dU).normalize()
@@ -336,14 +343,12 @@ function createQuiltGeometry(
   }
 
   const positions: number[] = []
-  const uvs: number[] = []
   const topGrid = new Int32Array((segU + 1) * (segV + 1))
   const botGrid = new Int32Array((segU + 1) * (segV + 1))
 
-  const pushVertex = (x: number, y: number, z: number, u: number, v: number) => {
+  const pushVertex = (x: number, y: number, z: number) => {
     const idx = positions.length / 3
     positions.push(x, y, z)
-    uvs.push(u, 1 - v)
     return idx
   }
 
@@ -355,19 +360,19 @@ function createQuiltGeometry(
       const eu = Math.min(1, Math.min(u, 1 - u) / rimU)
       const e = Math.min(eu, ev)
       const bullnose = Math.sqrt(Math.max(0, e * (2 - e)))
-      const [px, py, pz] = centerAt(u, v)
       const cell = j * (segU + 1) + i
+      const [px, py, pz] = centers[cell]
 
       if (i === 0 || i === segU || j === 0 || j === segV) {
-        const shared = pushVertex(px, py, pz, u, v)
+        const shared = pushVertex(px, py, pz)
         topGrid[cell] = shared
         botGrid[cell] = shared
       } else {
-        const [nx, ny, nz] = normalAt(u, v)
+        const [nx, ny, nz] = normalAt(cell)
         const up = topLoft * bullnose
         const dn = bottomLoft * bullnose
-        topGrid[cell] = pushVertex(px + nx * up, py + ny * up, pz + nz * up, u, v)
-        botGrid[cell] = pushVertex(px - nx * dn, py - ny * dn, pz - nz * dn, u, v)
+        topGrid[cell] = pushVertex(px + nx * up, py + ny * up, pz + nz * up)
+        botGrid[cell] = pushVertex(px - nx * dn, py - ny * dn, pz - nz * dn)
       }
     }
   }
@@ -388,142 +393,161 @@ function createQuiltGeometry(
     }
   }
 
+  // Use the top skin (including the rolled hem), not the flat parameter grid, to
+  // measure each strip. Both sides meet at identical UVs along the sewn edge.
+  const uvs = new Float32Array(positions.length / 3 * 2)
+  function unwrap(strips: number, segments: number, stride: number, step: number, axis: 0 | 1) {
+    const distances = new Float32Array(segments + 1)
+    let length = 0
+    for (let row = 0; row <= strips; row++) {
+      const start = row * stride
+      for (let i = 1; i <= segments; i++) {
+        const cell = start + i * step
+        const a = topGrid[cell - step] * 3
+        const b = topGrid[cell] * 3
+        distances[i] = distances[i - 1] + Math.hypot(
+          positions[b] - positions[a], positions[b + 1] - positions[a + 1], positions[b + 2] - positions[a + 2],
+        )
+      }
+      const total = distances[segments]
+      if (row === Math.floor(strips / 2)) length = total
+      for (let i = 0; i <= segments; i++) {
+        const cell = start + i * step
+        const t = distances[i] / total
+        uvs[2 * topGrid[cell] + axis] = uvs[2 * botGrid[cell] + axis] = axis === 0 ? t : 1 - t
+      }
+    }
+    return length
+  }
+  const width = unwrap(segV, segU, segU + 1, 1, 0)
+  const height = unwrap(segU, segV, 1, segU + 1, 1)
   const geo = new BufferGeometry()
   geo.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3))
-  geo.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2))
+  geo.setAttribute('uv', new BufferAttribute(uvs, 2))
   geo.setIndex(indices)
   geo.computeVertexNormals()
-  return geo
+  return { geometry: geo, width, height }
 }
 
-export function createBedding(parent: Object3D, track: Track, finish: RoomFinish, anisotropy: number) {
+export function createBedding(parent: Object3D, track: Track, finish: RoomFinish, anisotropy: number, wake: () => void) {
   const { box, group, mesh, oval } = roomModel(track, finish)
 
-  // 1. Sunny marigold-yellow Shin-chan & toybox confetti duvet print
-  const yellowBase = '#F8BC2E'
-  const duvetMap = track(
-    textileTexture(1024, 1024, anisotropy, ctx => {
-      const grad = ctx.createLinearGradient(0, 0, 1024, 1024)
-      grad.addColorStop(0, '#FCC942')
-      grad.addColorStop(0.55, yellowBase)
-      grad.addColorStop(1, '#ECA922')
-      ctx.fillStyle = grad
-      ctx.fillRect(0, 0, 1024, 1024)
+  const panel = bedFabrics(parent, track, finish, anisotropy, wake)
+  const sheet = track(new RoundedBoxGeometry(1.46, 0.22, 1.71, 2, 0.068))
+  const { position, uv } = sheet.attributes
+  for (let i = 0; i < position.count; i++) {
+    uv.setXY(i, position.getX(i) / 1.46 + 0.5, 0.5 - position.getZ(i) / 1.71)
+  }
+  panel('sheet', sheet, null, 'cotton', 1.46, 1.71, [0, 0.282, 0.065])
 
-      // Subtle soft quilting stitch lines
-      ctx.strokeStyle = 'rgba(184, 118, 14, 0.16)'
-      ctx.lineWidth = 2.5
-      for (const y of [245, 515, 785]) {
-        ctx.beginPath()
-        ctx.moveTo(0, y)
-        ctx.bezierCurveTo(340, y - 10, 680, y + 10, 1024, y)
-        ctx.stroke()
+  const resolution = window.matchMedia('(any-pointer: coarse)').matches || anisotropy < 4 ? 1024 : 2048
+
+  // Work in units of fabric length. The UVs below follow the arc of the folded surface.
+  function print(width: number, height: number, style: 'duvet' | 'cuff' | 'fleece') {
+    const isThrow = style === 'fleece'
+    const isCuff = style === 'cuff'
+    const size = isThrow ? 1024 : resolution
+    const rows = isCuff ? size / 4 : size
+    return track(textileTexture(size, rows, anisotropy, ctx => {
+      ctx.scale(size / width, rows / height)
+      ctx.fillStyle = isThrow ? '#2069BC' : isCuff ? '#FFC64A' : '#FFBF29'
+      ctx.fillRect(0, 0, width, height)
+      const cols = isThrow ? 7 : isCuff ? 5 : 6
+      const lines = isThrow ? 4 : isCuff ? 1 : 4
+      const dx = width / cols
+      const start = isCuff || isThrow ? 0 : 0.224
+      const dy = (height - start) / lines
+      const colors = ['#FFEDCA', '#F06456', '#63AB79']
+      for (let row = 0; row < lines; row++) {
+        for (let col = 0; col < cols; col++) {
+          const id = row * cols + col
+          const x = dx * (col + 0.5)
+          const y = start + dy * (row + 0.5)
+          if (isThrow) {
+            ctx.save()
+            ctx.translate(x, y)
+            ctx.rotate(Math.sin(id * 17) * 0.22)
+            ctx.fillStyle = colors[(col + 2 * row + Math.floor(col / 3)) % 3]
+            ctx.beginPath()
+            if (id % 2) {
+              ctx.rotate(Math.PI / 4)
+              ctx.roundRect(-0.024, -0.024, 0.048, 0.048, 0.006)
+            } else {
+              for (let k = 0; k < 10; k++) {
+                const a = (k / 5 - 0.5) * Math.PI
+                const r = k % 2 ? 0.017 : 0.037
+                ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r)
+              }
+              ctx.closePath()
+            }
+            ctx.fill()
+            ctx.restore()
+          } else {
+            // The two pleated foot corners carry small accents, away from the face prints.
+            if (row === lines - 1 && !isCuff && (col === 0 || col === cols - 1)) {
+              paintConfetti(ctx, x, y, 0.058, 3, true)
+              continue
+            }
+            ctx.save()
+            ctx.translate(x, y)
+            ctx.rotate(0.115 * Math.sin(id * 7 + 2))
+            const scale = (isCuff ? 0.19 : 0.21) / 240
+            ctx.scale(scale, scale)
+            ctx.translate(-128, -124)
+            paintDuvetCharacter(ctx, (isCuff ? col === 2 : (col + row) % 3 === 0) ? 'shiro' : 'shin-chan')
+            ctx.restore()
+            for (let k = 0; k < 2; k++) {
+              const ox = (k ? 1 : -1) * dx * 0.38
+              const oy = (k ? -1 : 1) * dy * (0.26 + Math.sin(id * 5) * 0.04)
+              paintConfetti(ctx, x + ox, y + oy, 0.052, id * 3 + k, true)
+            }
+          }
+        }
       }
+      // A doubled binding with a narrow line of contrasting running stitch.
+      const hem = isThrow ? 0.022 : 0.025
+      ctx.lineJoin = 'round'
+      ctx.strokeStyle = isThrow ? '#124A8C' : '#CB7918'
+      ctx.lineWidth = hem * 2
+      ctx.strokeRect(0, 0, width, height)
+      ctx.strokeStyle = isThrow ? '#538FCB' : '#F49720'
+      ctx.lineWidth = hem * 0.65
+      ctx.strokeRect(hem * 0.47, hem * 0.47, width - hem * 0.94, height - hem * 0.94)
+      ctx.lineCap = 'round'
+      ctx.strokeStyle = isThrow ? '#BBD6E9' : '#FFEDB0'
+      ctx.lineWidth = 0.0022
+      ctx.setLineDash([0.007, 0.006])
+      const d = hem * 0.73
+      ctx.strokeRect(d, d, width - d * 2, height - d * 2)
+    }))
+  }
 
-      // Toybox geometric shapes (red/green rounded squares, blue stars, orange triangles with cream inner dots)
-      for (let i = 0; i < 44; i++) {
-        const col = i % 7
-        const row = Math.floor(i / 7)
-        const x = 64 + col * 148 + Math.sin(i * 2.7) * 30
-        const y = 58 + row * 158 + Math.cos(i * 2.1) * 30
-        paintConfetti(ctx, x, y, 36 + (i % 3) * 9, i, true)
-      }
+  // Straight cloth turns through a quarter circle before hanging vertically.
+  // Parameterise the bend by length so the top and overhang share a tangent.
+  function bend(t: number, radius: number) {
+    const distance = t * (radius * Math.PI / 2 + 0.31 - radius)
+    const angle = Math.min(Math.PI / 2, distance / radius)
+    return { out: radius * Math.sin(angle), drop: radius * (1 - Math.cos(angle)) + distance - radius * angle }
+  }
 
-      // Full-character Shin-chan (with red shirt & yellow shorts) and Shiro prints positioned in exposed quilt zones
-      const prints: Array<[Cushion, number, number, number, number]> = [
-        ['shin-chan', 220, 210, -0.16, 0.62],
-        ['shiro', 510, 195, 0.14, 0.54],
-        ['shin-chan', 820, 215, 0.18, 0.58],
-        ['shin-chan', 325, 475, -0.14, 0.72],
-        ['shiro', 135, 560, 0.18, 0.54],
-        ['shiro', 565, 515, 0.12, 0.54],
-        ['shin-chan', 225, 775, -0.12, 0.68],
-        ['shiro', 475, 780, 0.15, 0.56],
-        ['shin-chan', 735, 865, -0.16, 0.72],
-        ['shin-chan', 395, 920, 0.08, 0.64],
-      ]
-      for (const [character, x, y, angle, scale] of prints) {
-        ctx.save()
-        ctx.translate(x, y)
-        ctx.rotate(angle)
-        ctx.scale(scale, scale)
-        ctx.translate(-128, -120)
-        paintDuvetCharacter(ctx, character)
-        ctx.restore()
-      }
-    }),
-  )
-
-  // 2. Vibrant cobalt-blue fleece throw blanket with colorful geometric motifs (no hard border)
-  const throwMap = track(
-    textileTexture(512, 512, anisotropy, ctx => {
-      const bg = ctx.createLinearGradient(0, 0, 512, 512)
-      bg.addColorStop(0, '#277AD0')
-      bg.addColorStop(0.5, '#1D6AC0')
-      bg.addColorStop(1, '#1658A5')
-      ctx.fillStyle = bg
-      ctx.fillRect(0, 0, 512, 512)
-
-      // Soft fleece fiber mottling
-      for (let i = 0; i < 90; i++) {
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.035)' : 'rgba(10,38,82,0.045)'
-        ctx.beginPath()
-        ctx.ellipse(
-          ((i * 97) % 500) + 6,
-          ((i * 151) % 500) + 6,
-          28 + (i % 4) * 9,
-          16 + (i % 3) * 7,
-          i * 0.4,
-          0,
-          Math.PI * 2,
-        )
-        ctx.fill()
-      }
-
-      for (let i = 0; i < 24; i++) {
-        const x = 48 + (i % 5) * 104 + Math.sin(i * 1.9) * 20
-        const y = 52 + Math.floor(i / 5) * 102 + Math.cos(i * 2.3) * 20
-        paintConfetti(ctx, x, y, 36 + (i % 3) * 10, i + 2, true)
-      }
-    }),
-  )
-
-  // Shared parametric bed-drape surface (clears low oak side rails ±0.77 and foot rail +0.96 cleanly)
   function duvetSurface(u: number, v: number): XYZ {
-    const cu = Math.min(1.04, Math.max(-0.04, u))
-    const cv = Math.min(1.03, Math.max(-0.08, v))
-    const side = Math.max(0, (Math.abs(cu - 0.5) * 2 - 0.80) / 0.20)
-    const foot = Math.max(0, (cv - 0.87) / 0.13)
-    // Softly round off the puddled bottom corners so the sewn quilt corners look plush rather than pointy
-    const cornerOverlap = side * foot
-    const drop = Math.min(1.04, Math.hypot(side, foot) * (1 - 0.26 * cornerOverlap))
-
-    // Broad, pillowy Down-quilt puffs instead of noisy ripples
-    const puff =
-      (1 - Math.min(1, drop)) *
-      (Math.sin(cu * Math.PI * 3) * Math.sin(cv * Math.PI * 3) * 0.012 +
-        Math.sin(cu * 9.5 + cv * 4.2) * 0.006 +
-        Math.cos(cu * 5.2 - cv * 6.4) * 0.007)
-
-    const signX = cu >= 0.5 ? 1 : -1
-    const topHalfW = 0.695
-    const skirtBulge = Math.sin(Math.min(1, side) * Math.PI * 0.5) * 0.098 - cornerOverlap * 0.022
-    const sideWave = Math.sin(cv * 14) * side * (1 - 0.5 * foot) * 0.013
-    const x =
-      (Math.min(0.8, Math.abs(cu - 0.5) * 2) / 0.8) * topHalfW * signX +
-      signX * skirtBulge +
-      sideWave
-
-    const zTop = -0.21 + Math.min(0.87, cv) * (1.07 / 0.87)
-    const footBulge =
-      Math.sin(Math.min(1, foot) * Math.PI * 0.5) * 0.122 -
-      cornerOverlap * 0.024 +
-      Math.sin(cu * 14) * foot * (1 - 0.5 * side) * 0.011
-    const z = cv <= 0.87 ? zTop : 0.86 + footBulge
-
-    const dropDepth = 0.312 + Math.sin(cu * 15 + cv * 7) * 0.012 * (1 - 0.6 * cornerOverlap)
-    const y = 0.402 + puff - Math.pow(Math.max(0, drop), 1.65) * dropDepth
-    return [x, Math.max(0.052, y), z]
+    const side = Math.max(0, (Math.abs(u - 0.5) - 0.4) / 0.1)
+    const foot = Math.max(0, (v - 0.87) / 0.13)
+    const edge = bend(side, 0.098)
+    const end = bend(foot, 0.122)
+    const sign = Math.sign(u - 0.5)
+    const corner = side * foot
+    const drape = Math.max(side, foot)
+    const puff = (1 - drape) * (
+      Math.sin(u * 10) * Math.sin(v * 10) * 0.012 + Math.sin(u * 9.5 + v * 4.2) * 0.006 +
+      Math.cos(u * 5.2 - v * 6.4) * 0.007 + Math.sin(u * 21 - v * 7) * 0.003
+    )
+    const x = sign * (Math.min(1, Math.abs(u - 0.5) / 0.4) * 0.695 + edge.out +
+      Math.sin(v * 18 + side * 2) * side * 0.012 * (1 - foot) + corner * (0.060 - 0.074 * foot))
+    const z = -0.21 + Math.min(0.87, v) * (1.07 / 0.87) + end.out +
+      Math.sin(u * 20 + foot * 2) * foot * 0.012 * (1 - side) + corner * (0.060 - 0.074 * side)
+    const drop = (edge.drop ** 5 + end.drop ** 5) ** 0.2 * (1 - 0.095 * corner)
+    return [x, 0.402 + puff - drop + drape * Math.sin(u * 15 + v * 7) * 0.009, z]
   }
 
   const duvetNormal = (u: number, v: number): XYZ => {
@@ -538,89 +562,34 @@ export function createBedding(parent: Object3D, track: Track, finish: RoomFinish
     return [b.x, b.y, b.z]
   }
 
-  const duvetMat = finish('#FFFFFF', {
-    map: duvetMap,
-    emissiveMap: duvetMap,
-    emissive: '#FFF6E0',
-    emissiveIntensity: 0.16,
-  })
-  const mainQuiltGeo = track(createQuiltGeometry(52, 44, 0.028, 0.01, 0.055, 0.055, duvetSurface))
-  mesh(parent, mainQuiltGeo, duvetMat, [0, 0, 0])
+  function cover(style: 'duvet' | 'cuff' | 'fleece', sheet: ReturnType<typeof createQuiltGeometry>) {
+    const { geometry, width, height } = sheet
+    panel(style, track(geometry), print(width, height, style), style === 'fleece' ? 'fleece' : 'cotton', width, height)
+  }
+  cover('duvet', createQuiltGeometry(80, 64, 0.028, 0.01, 0.04, 0.05, duvetSurface))
 
-  // Wide, super-plump turned-down duvet cuff wrapping over both sides of the mattress (matching reference photo)
-  const cuffMap = track(
-    textileTexture(768, 256, anisotropy, ctx => {
-      const grad = ctx.createLinearGradient(0, 0, 0, 256)
-      grad.addColorStop(0, '#FAD262')
-      grad.addColorStop(0.55, '#F7C242')
-      grad.addColorStop(1, '#E9AE30')
-      ctx.fillStyle = grad
-      ctx.fillRect(0, 0, 768, 256)
-      for (let i = 0; i < 16; i++) {
-        paintConfetti(
-          ctx,
-          42 + (i % 8) * 96 + Math.sin(i * 2.4) * 14,
-          56 + Math.floor(i / 8) * 138 + Math.cos(i * 1.8) * 16,
-          30 + (i % 3) * 6,
-          i + 5,
-          true,
-        )
-      }
-      for (const [ch, x, y, rot] of [
-        ['shin-chan', 135, 134, -0.22],
-        ['shiro', 382, 122, 0.15],
-        ['shin-chan', 632, 132, 0.18],
-      ] as const) {
-        ctx.save()
-        ctx.translate(x, y)
-        ctx.rotate(rot)
-        ctx.scale(0.42, 0.42)
-        ctx.translate(-128, -115)
-        paintDuvetCharacter(ctx, ch)
-        ctx.restore()
-      }
-    }),
-  )
-  const cuffMat = finish('#FFFFFF', {
-    map: cuffMap,
-    emissiveMap: cuffMap,
-    emissive: '#FFF6E0',
-    emissiveIntensity: 0.16,
-  })
-  const cuffGeo = track(
-    createQuiltGeometry(48, 20, 0.036, 0.014, 0.055, 0.16, (s, t) => {
-      const u = -0.012 + s * 1.024
-      const v = -0.055 + t * 0.235
-      const [bx, by, bz] = duvetSurface(u, Math.max(0, v))
-      const [nx, ny, nz] = duvetNormal(u, Math.max(0, v))
-      const bolsterArch = Math.sin(t * Math.PI) * 0.016 + Math.sin(s * 18) * 0.004
-      const lift = 0.034 + bolsterArch
-      return [bx + nx * lift, Math.max(0.075, by + ny * lift), -0.275 + t * 0.305 + nz * 0.015]
-    }),
-  )
-  mesh(parent, cuffGeo, cuffMat, [0, 0, 0])
+  cover('cuff', createQuiltGeometry(76, 22, 0.036, 0.014, 0.04, 0.18, (s, t) => {
+    const v = -0.053 + 0.244 * t
+    const [x, y, z] = duvetSurface(s, v)
+    const [nx, ny, nz] = duvetNormal(s, v)
+    const lift = 0.042 + Math.sin(t * Math.PI) * 0.017 + Math.sin(s * 18) * 0.004
+    return [x + nx * lift, y + ny * lift, z + nz * lift]
+  }))
 
-  // Draped cobalt-blue fleece throw blanket cascading diagonally across the outer-right half of the duvet
-  const throwMat = finish('#FFFFFF', {
-    map: throwMap,
-    emissiveMap: throwMap,
-    emissive: '#D8ECFF',
-    emissiveIntensity: 0.11,
-  })
-  const throwGeo = track(
-    createQuiltGeometry(36, 32, 0.018, 0.008, 0.08, 0.08, (s, t) => {
-      const u = 0.53 + s * 0.485 + (t - 0.5) * 0.095 + Math.sin(t * 5.8) * 0.02
-      const v = 0.33 + t * 0.48 - (s - 0.5) * 0.105 + Math.cos(s * 5.0) * 0.018
-      const [bx, by, bz] = duvetSurface(u, v)
-      const [nx, ny, nz] = duvetNormal(u, v)
-      const ripple = Math.sin(s * 15 + t * 5) * 0.011 + Math.cos(s * 8 - t * 10) * 0.008
-      const lift = 0.035 + ripple
-      return [bx + nx * lift, Math.max(0.068, by + ny * lift), bz + nz * lift]
-    }),
-  )
-  mesh(parent, throwGeo, throwMat, [0, 0, 0])
+  cover('fleece', createQuiltGeometry(58, 44, 0.017, 0.007, 0.05, 0.065, (s, t) => {
+    const u = 0.53 + s * 0.458 + (1 - s) * ((t - 0.5) * 0.095 + Math.sin(t * 5.8) * 0.02)
+      + s * 0.009 * Math.sin(t * 7)
+    const v = 0.33 + t * 0.48 - (s - 0.5) * 0.105 + Math.cos(s * 5.0) * 0.018
+    const [x, y, z] = duvetSurface(u, v)
+    const [nx, ny, nz] = duvetNormal(u, v)
+    const hanging = Math.max(0, (u - 0.89) / 0.11)
+    const fold = Math.sin(t * 20 + s * 6) * 0.5 + 0.5
+    const ripple = 0.009 * Math.sin(s * 15 + t * 5) + 0.006 * Math.cos(s * 8 - t * 10)
+    const lift = 0.05 + ripple + (0.012 + 0.026 * hanging) * fold ** 3
+    return [x + nx * lift, y + ny * lift, z + nz * lift]
+  }))
 
-  // 3. Large plump sunny-yellow geometric-print head pillows leaning against the oak headboard
+  // Large plump sunny-yellow geometric-print head pillows leaning against the oak headboard
   const pillowMap = track(
     textileTexture(512, 384, anisotropy, ctx => {
       const grad = ctx.createLinearGradient(0, 0, 0, 384)
@@ -643,12 +612,6 @@ export function createBedding(parent: Object3D, track: Track, finish: RoomFinish
       }
     }),
   )
-  const pillowMat = finish('#FFFFFF', {
-    map: pillowMap,
-    emissiveMap: pillowMap,
-    emissive: '#FFF5DC',
-    emissiveIntensity: 0.14,
-  })
   const headPillowGeo = track(new SphereGeometry(1, 36, 26))
   {
     headPillowGeo.rotateX(Math.PI / 2)
@@ -672,16 +635,14 @@ export function createBedding(parent: Object3D, track: Track, finish: RoomFinish
     [-0.365, 0.04],
     [0.365, -0.04],
   ] as const) {
-    const headPillow = mesh(parent, headPillowGeo, pillowMat, [px, 0.578, -0.67])
+    const headPillow = panel(px < 0 ? 'left' : 'right', px < 0 ? headPillowGeo : track(headPillowGeo.clone()),
+      pillowMap, 'cotton', 0.74, 0.49, [px, 0.578, -0.67])
     headPillow.rotation.set(-0.35, 0, tiltZ)
   }
 
-  // 4. True 3D domed character plush cushions: Shin-chan on the left, Shiro on the right (matching reference)
-  const plushSpecs: Array<[Cushion, number, number, number, number, string]> = [
-    ['shin-chan', -0.32, 0.582, -0.495, 0.07, peach],
-    ['shiro', 0.27, 0.572, -0.485, -0.08, ivory],
-  ]
-  for (const [character, x, y, z, tiltZ, backColor] of plushSpecs) {
+  shiroCushion(parent, track, panel)
+  {
+    const character = 'shin-chan'
     const radiusAt = buildPolarProfile(character, 128, 112)
     const baseSphere = new SphereGeometry(1, 64, 32)
     baseSphere.rotateX(Math.PI / 2)
@@ -756,19 +717,13 @@ export function createBedding(parent: Object3D, track: Track, finish: RoomFinish
     const cushionMap = track(
       textileTexture(512, 440, anisotropy, ctx => {
         ctx.scale(2, 2)
-        ctx.fillStyle = character === 'shin-chan' ? shirtRed : backColor
+        ctx.fillStyle = shirtRed
         ctx.fillRect(0, 0, 256, 220)
         paintCharacterFace(ctx, character, true)
       }),
     )
-    const cushionMat = finish('#FFFFFF', {
-      map: cushionMap,
-      emissiveMap: cushionMap,
-      emissive: '#FFF6E8',
-      emissiveIntensity: 0.15,
-    })
-    const cushion = mesh(parent, plushGeo, cushionMat, [x, y, z])
-    cushion.rotation.set(-0.42, 0, tiltZ)
+    const cushion = panel('plush', plushGeo, cushionMap, 'minky', 0.73, 0.627, [-0.32, 0.582, -0.495])
+    cushion.rotation.set(-0.42, 0, 0.07)
   }
 
   // 5. Leaning pastel illustrated comic/art cards on the headboard display ledge (matching reference photo)

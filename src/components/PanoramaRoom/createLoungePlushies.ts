@@ -1,7 +1,7 @@
-import { PlaneGeometry, SphereGeometry, type Object3D } from 'three'
+import { CanvasTexture, RepeatWrapping, SphereGeometry, type Texture, type Object3D } from 'three'
 import { roomModel, type Track } from './roomModel'
 import type { RoomFinish } from './roomToon'
-import { textileTexture } from './textilePatterns'
+import { fibres, textileTexture } from './textilePatterns'
 
 const ink = '#241B26'
 const peach = '#F8C5A4'
@@ -347,10 +347,23 @@ function paintPajamas(ctx: CanvasRenderingContext2D) {
 export function createLoungePlushies(parent: Object3D, sofa: Object3D, track: Track, finish: RoomFinish, anisotropy: number) {
   const { group, mesh, oval } = roomModel(track, finish)
   const dark = finish(ink)
-  const fabric = (color: string) => finish(color, { emissive: color, emissiveIntensity: 0.2 })
+  const pile = track(new CanvasTexture(fibres('minky')))
+  pile.wrapS = pile.wrapT = RepeatWrapping
+  pile.repeat.set(3.4, 2.1)
+  pile.anisotropy = anisotropy
+  function fabric(color: string, map: Texture | null = null) {
+    const mat = finish.fabric({ color, map, roughness: 0.95, bumpMap: pile, bumpScale: 0.22 })
+    mat.defines = { ...mat.defines, PLUSH_PILE: 1 }
+    mat.userData.plush = true
+    return mat
+  }
   const printedFabric = (width: number, height: number, paint: (ctx: CanvasRenderingContext2D) => void) => {
-    const map = track(textileTexture(width, height, anisotropy, paint))
-    return finish('#FFFFFF', { map, emissiveMap: map, emissive: '#FFFFFF', emissiveIntensity: 0.2 })
+    const scale = width < 1024 ? 2 : 1
+    const map = track(textileTexture(width * scale, height * scale, anisotropy, ctx => {
+      ctx.scale(scale, scale)
+      paint(ctx)
+    }))
+    return fabric('#FFFFFF', map)
   }
   const skin = fabric(peach)
   const sleepingSkin = fabric(plushPeach)
@@ -375,35 +388,9 @@ export function createLoungePlushies(parent: Object3D, sofa: Object3D, track: Tr
     paintAwakeFace(ctx)
   })
 
-  const contactMap = track(textileTexture(128, 128, anisotropy, ctx => {
-    const shadow = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
-    shadow.addColorStop(0, 'rgba(32, 20, 36, 0.62)')
-    shadow.addColorStop(0.62, 'rgba(32, 20, 36, 0.36)')
-    shadow.addColorStop(1, 'rgba(32, 20, 36, 0)')
-    ctx.fillStyle = shadow
-    ctx.fillRect(0, 0, 128, 128)
-  }))
-  const softContactMap = track(textileTexture(128, 128, anisotropy, ctx => {
-    const shadow = ctx.createRadialGradient(64, 64, 4, 64, 64, 64)
-    shadow.addColorStop(0, 'rgba(32, 20, 36, 0.42)')
-    shadow.addColorStop(0.58, 'rgba(32, 20, 36, 0.2)')
-    shadow.addColorStop(1, 'rgba(32, 20, 36, 0)')
-    ctx.fillStyle = shadow
-    ctx.fillRect(0, 0, 128, 128)
-  }))
-  const addPlushShadow = (host: Object3D, w: number, d: number, pos: [number, number, number], map = contactMap) => {
-    const plane = mesh(host, track(new PlaneGeometry(w, d)), finish('#FFFFFF', {
-      map, style: 'flat', transparent: true, depthWrite: false,
-    }), pos)
-    plane.rotation.x = -Math.PI / 2
-    plane.renderOrder = 2
-    plane.userData.noOutline = true
-  }
-
   const bee = group(sofa, [-0.54, 0.383, 0.082], 0.13)
   bee.scale.setScalar(0.86)
   bee.name = 'bee-plush'
-  addPlushShadow(bee, 0.42, 0.34, [0, 0.005, 0.02])
   const stripedSuit = printedFabric(128, 128, ctx => {
     ctx.fillStyle = '#FBD354'
     ctx.fillRect(0, 0, 128, 128)
@@ -428,7 +415,6 @@ export function createLoungePlushies(parent: Object3D, sofa: Object3D, track: Tr
   const frog = group(sofa, [0.51, 0.383, 0.078], -0.14)
   frog.scale.setScalar(0.86)
   frog.name = 'frog-plush'
-  addPlushShadow(frog, 0.42, 0.34, [0, 0.005, 0.02])
   const frogSole = fabric('#FFD846')
   oval(frog, [0.154, 0.142, 0.121], [0, 0.158, 0], frogGreen)
   const pocket = printedFabric(512, 256, ctx => {
@@ -466,11 +452,9 @@ export function createLoungePlushies(parent: Object3D, sofa: Object3D, track: Tr
   }
 
   // Lying Shin-chan bolster plushie angled in a 3/4 hero pose fully inside the rug, clear of sofa and dock.
-  const sleepingPlush = group(parent, [0.83, 0.012, -2.53], -1.52)
+  const sleepingPlush = group(parent, [0.83, 0.0132, -2.53], -1.52)
   sleepingPlush.scale.setScalar(0.56)
   sleepingPlush.name = 'sleeping-plush'
-  addPlushShadow(sleepingPlush, 0.68, 1.36, [0, 0.004, -0.2], softContactMap)
-
   const sleepingHeadGeo = track(createSleepingHeadGeo())
   const sleepingHeadMat = printedFabric(1024, 1024, paintSleepingHead)
   const bolsterGeo = track(createBolsterBodyGeo())

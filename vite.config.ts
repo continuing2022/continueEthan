@@ -1,6 +1,7 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
+import { DEEPSEEK_DEV_PATH, deepSeekDevProxy } from './server/deepseekDevProxy'
 
-export default defineConfig({
+const config = defineConfig({
   resolve: { dedupe: ['react', 'react-dom'] },
   optimizeDeps: { include: ['react', 'react-dom/client', 'react-router-dom', 'framer-motion'] },
   build: {
@@ -21,4 +22,18 @@ export default defineConfig({
       },
     },
   },
+})
+
+export default defineConfig(({ command, isPreview, mode }) => {
+  if (command !== 'serve' || isPreview) return config
+
+  const env = loadEnv(mode, process.cwd(), ['DEEPSEEK_API_KEY', 'VITE_COMPANION_API_URL'])
+  const apiKey = env.DEEPSEEK_API_KEY?.trim()
+  if (!apiKey || env.VITE_COMPANION_API_URL?.trim()) return config
+
+  return {
+    ...config,
+    plugins: [deepSeekDevProxy(apiKey)],
+    define: { 'import.meta.env.VITE_COMPANION_API_URL': JSON.stringify(DEEPSEEK_DEV_PATH) },
+  }
 })

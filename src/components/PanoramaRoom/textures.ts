@@ -36,12 +36,12 @@ function finalizeTexture(canvas: HTMLCanvasElement, repeatX = 1, repeatY = 1, an
 }
 
 export function createWallpaperTexture(anisotropy: number) {
-  const { canvas, ctx } = makeCanvas(128, 128)
+  const { canvas, ctx } = makeCanvas(512, 512)
   ctx.fillStyle = roomPalette.wall
   ctx.fillRect(0, 0, canvas.width, canvas.height)
   ctx.fillStyle = roomPalette.wallpaperDot
   ctx.beginPath()
-  ctx.ellipse(64, 64, 11, 10, -0.18, 0, 2 * Math.PI)
+  ctx.ellipse(256, 256, 44, 40, -0.18, 0, 2 * Math.PI)
   ctx.fill()
   const texture = finalizeTexture(canvas, 1, 1, anisotropy)
   texture.wrapS = RepeatWrapping
@@ -58,6 +58,44 @@ function mulberry32(seed: number) {
     r ^= r + Math.imul(r ^ (r >>> 7), 61 | r)
     return ((r ^ (r >>> 14)) >>> 0) / 4294967296
   }
+}
+
+// One continuous floor across the room. Stagger end joints and keep grain in each plank.
+export function createFloorTexture(anisotropy: number) {
+  const { canvas, ctx } = makeCanvas(1024, 1024)
+  const random = mulberry32(489)
+  for (let row = 0; row < 8; row++) {
+    const y = row * 128
+    const offset = (row * 317) % 512
+    for (let x = offset - 512; x < 1024; x += 512) {
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(x, y, 512, 128)
+      ctx.clip()
+      ctx.fillStyle = roomPalette.floor
+      ctx.fillRect(x, y, 512, 128)
+      ctx.fillStyle = `rgba(168,99,47,${0.08 * random()})`
+      ctx.fillRect(x, y, 512, 128)
+      for (let i = 0; i < 22; i++) {
+        const start = x - 100 + random() * 420
+        const base = y + random() * 128
+        const wave = 8 * random()
+        ctx.strokeStyle = i % 2 ? 'rgba(255,245,202,.20)' : 'rgba(142,74,34,.095)'
+        ctx.lineWidth = 0.7 + random() * 1.1
+        ctx.beginPath()
+        ctx.moveTo(start, base)
+        ctx.bezierCurveTo(start + 55, base - wave, start + 114, base + wave, start + 200 + 160 * random(), base)
+        ctx.stroke()
+      }
+      ctx.fillStyle = 'rgba(134,75,36,.32)'
+      ctx.fillRect(x, y, 512, 1.6)
+      ctx.fillRect(x, y, 1.55, 128)
+      ctx.fillStyle = 'rgba(255,245,212,.5)'
+      ctx.fillRect(x, y + 2, 512, 1.1)
+      ctx.restore()
+    }
+  }
+  return finalizeTexture(canvas, 3, 3, anisotropy)
 }
 
 export function createGlobeTexture(anisotropy = 8) {

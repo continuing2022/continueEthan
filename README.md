@@ -19,6 +19,12 @@ npm run dev
 
 `npm run build` 生成 `dist/`，`npm run preview` 本地预览生产构建。部署到静态站点时，将四个子路由的路径回退到 `index.html`，即可直接访问或刷新子页。
 
+## 小男孩对话
+
+在项目根目录的 `.env.local` 中填入 `DEEPSEEK_API_KEY`，然后重启 `npm run dev`。本地开发服务器会使用 `deepseek-flash` 流式生成回复，Key 只由服务器读取。没有配置 Key 或对话接口时，聊天使用本地模拟回复。
+
+GitHub Pages 上的对话需要独立的后端接口。通过构建环境中的 `VITE_COMPANION_API_URL` 配置接口地址，真实 Key 填在后端的环境变量中。
+
 ## 使用
 
 桌面端把鼠标移到人物身上，等他醒来并展开卡片后，移到任一卡片并点击进入。触屏轻触角色展开，第一次点卡片聚焦，第二次进入，点空白处收起。键盘可用 Tab 聚焦角色，苏醒后继续用 Tab 选择卡片，按 Enter 打开。

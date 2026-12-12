@@ -1,12 +1,15 @@
 import {
-  BackSide, Color, DataTexture, InstancedMesh, Mesh, MeshToonMaterial, NearestFilter,
+  BackSide, Color, DataTexture, InstancedMesh, Mesh, MeshStandardMaterial, type MeshStandardMaterialParameters, MeshToonMaterial, NearestFilter,
   PlaneGeometry, RedFormat, ShaderChunk, Vector2, Vector3, Vector4, type MeshToonMaterialParameters,
 } from 'three'
 import type { Track, WindowRect } from './roomModel'
 import { roomPalette } from './roomPalette'
 
 type FinishOptions = MeshToonMaterialParameters & { style?: 'wall' | 'wallpaper' | 'floor' | 'glint' | 'flat' }
-export type RoomFinish = (color: string, options?: FinishOptions) => MeshToonMaterial
+export interface RoomFinish {
+  (color: string, options?: FinishOptions): MeshToonMaterial
+  fabric(options: MeshStandardMaterialParameters): MeshStandardMaterial
+}
 
 // Shinkai palette: shadows lean cool twilight-blue/violet, light leans warm golden cream.
 const defaultPurple = '#7E9CCB'
@@ -30,6 +33,12 @@ const toonLights = ShaderChunk.lights_fragment_begin
     /directLight\.color \*= \( directLight.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]+;/,
     line => line.replace('directLight.color *=', 'windowShadow =') + '\n\t\tdirectLight.color *= windowShadow;',
   )
+
+// Wrap diffuse light around soft fibres without the hard edge of a plastic highlight.
+const fabricLights = ShaderChunk.lights_physical_pars_fragment.replace(
+  'reflectedLight.directDiffuse += irradiance * diffuseBRDF',
+  'reflectedLight.directDiffuse += (0.46 + 0.54 * dotNL) * directLight.color * diffuseBRDF',
+)
 
 const windowLight = `
   uniform vec4 roomWindowBounds;
@@ -81,7 +90,7 @@ export function createRoomToon(track: Track, window: WindowRect) {
   const shadeColor = new Color(defaultPurple)
   const lightColor = new Color(defaultGold)
 
-  const finish: RoomFinish = (color, { style, ...options } = {}) => {
+  function finish(color: string, { style, ...options }: FinishOptions = {}) {
     const material = track(new MeshToonMaterial({ color, gradientMap: ramp, ...options }))
     material.customProgramCacheKey = () => style ?? 'room-toon'
     if (style === 'flat') {
@@ -95,7 +104,20 @@ export function createRoomToon(track: Track, window: WindowRect) {
       return material
     }
 
-    material.onBeforeCompile = shader => {
+    material.onBeforeCompile = roomLighting(style)
+    return material
+  }
+
+  // Retain the room's window projection, palette and shadows on PBR cloth.
+  finish.fabric = (options: MeshStandardMaterialParameters) => {
+    const material = track(new MeshStandardMaterial({ ...options, metalness: 0 }))
+    material.onBeforeCompile = roomLighting('fabric')
+    material.customProgramCacheKey = () => 'room-fabric'
+    return material
+  }
+
+  function roomLighting(style: FinishOptions['style'] | 'fabric'): MeshToonMaterial['onBeforeCompile'] {
+    return shader => {
       shader.uniforms.roomDaylight = daylight
       shader.uniforms.roomPixelRatio = pixelRatio
       shader.uniforms.roomPurple = { value: shadeColor }
@@ -106,9 +128,10 @@ export function createRoomToon(track: Track, window: WindowRect) {
       shader.uniforms.roomCurtainX = curtainX
       shader.uniforms.roomCurtainOpening = curtainOpening
       shader.uniforms.roomSunSlope = sunSlope
+      const include = style === 'fabric' ? '#include <lights_physical_pars_fragment>' : '#include <gradientmap_pars_fragment>'
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <gradientmap_pars_fragment>', `
-          ${style === 'wall' || style === 'wallpaper' ? wallIrradiance : '#include <gradientmap_pars_fragment>'}
+        .replace(include, `
+          ${style === 'wall' || style === 'wallpaper' ? wallIrradiance : style === 'fabric' ? fabricLights : include}
           uniform float roomDaylight;
           uniform float roomPixelRatio;
           uniform vec3 roomPurple;
@@ -147,6 +170,29 @@ export function createRoomToon(track: Track, window: WindowRect) {
             outgoingLight = paperLight + totalEmissiveRadiance;
           #endif
           #include <opaque_fragment>`)
+      if (style === 'fabric') {
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <map_fragment>', `
+            #include <map_fragment>
+            #ifdef USE_BUMPMAP
+            float nap = texture2D( bumpMap, vBumpMapUv ).r;
+            diffuseColor.rgb *= 1.0 + 0.16 * (nap - 0.5);
+            #endif`)
+          .replace('#include <aomap_fragment>', `
+            #ifdef PLUSH_PILE
+            float fuzz = pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 2.5);
+            reflectedLight.indirectDiffuse += fuzz * (diffuseColor.rgb + 0.05) * vec3(0.34, 0.29, 0.21);
+            #endif
+            // A broad sky gradient for the folds, fixed in room space while panning.
+            vec3 worldN = transformNormalByInverseViewMatrix( geometryNormal, viewMatrix );
+            float sky = dot( worldN, vec3(0.62, 0.65, -0.44) );
+            reflectedLight.indirectDiffuse *= 0.83 + 0.33 * sky;
+            reflectedLight.indirectDiffuse += 0.14 * roomDaylight * diffuseColor.rgb;
+            #include <aomap_fragment>
+            #ifdef USE_AOMAP
+            reflectedLight.directDiffuse *= mix(1.0, ambientOcclusion, 0.45);
+            #endif`)
+      }
       if (style === 'glint') {
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <tonemapping_fragment>',
@@ -154,7 +200,6 @@ export function createRoomToon(track: Track, window: WindowRect) {
         )
       }
     }
-    return material
   }
 
   function ink(width: number) {
@@ -185,7 +230,7 @@ export function createRoomToon(track: Track, window: WindowRect) {
     const thickness = Math.min(size.x, size.y, size.z)
     if (length < 0.04 || thickness < 0.0001) return
 
-    const material = mesh.userData.paperBacking ? paperInk : length < 0.34 || thickness < 0.085 ? fineInk : regularInk
+    const material = mesh.userData.paperBacking ? paperInk : mesh.userData.fineInk || length < 0.34 || thickness < 0.085 ? fineInk : regularInk
     const hull = new Mesh(mesh.geometry, material)
     hull.name = 'toon-outline'
     mesh.add(hull)

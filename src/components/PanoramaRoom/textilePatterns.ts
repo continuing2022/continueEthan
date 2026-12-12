@@ -16,6 +16,30 @@ export function textileTexture(
   return texture
 }
 
+export function fibres(kind: 'cotton' | 'fleece' | 'minky') {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 128
+  const ctx = canvas.getContext('2d')!
+  const pixels = ctx.createImageData(128, 128)
+  let seed = 962
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+  for (let y = 0; y < 128; y++) {
+    for (let x = 0; x < 128; x++) {
+      const weft = Math.sin(x * Math.PI / 2) * Math.cos(y * Math.PI / 4)
+      const warp = Math.sin(y * Math.PI / 2) * Math.cos(x * Math.PI / 4)
+      const value = kind === 'cotton' ? 128 + (weft + warp) * 55 + (random() - 0.5) * 48 : random() * 255
+      const k = (y * 128 + x) * 4
+      pixels.data[k] = pixels.data[k + 1] = pixels.data[k + 2] = value
+      pixels.data[k + 3] = 255
+    }
+  }
+  ctx.putImageData(pixels, 0, 0)
+  return canvas
+}
+
 const colors = ['#DF4A3E', '#4F9668', '#3E95C2', '#F09A36', '#F8E9BE']
 
 export function paintConfetti(

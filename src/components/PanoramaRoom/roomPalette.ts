@@ -1,8 +1,8 @@
 export const roomPalette = {
   wall: '#FBE9A8',
   wallpaperDot: '#F2CF68',
-  baseboard: '#E2D2BC',
-  floor: '#E4C196',
+  baseboard: '#F3CB93',
+  floor: '#EBC08C',
   wood: '#9A6A44',
   upholstery: '#2F6B63',
   sofa: '#4A9A5A',
@@ -15,8 +15,9 @@ export const roomPalette = {
   ink: '#3A2618',
 } as const
 
-export const readingSeat = [-2.81, 0, 2.32] as const
-export const readingLamp = [readingSeat[0] - 0.55, 0, readingSeat[2] - 0.25] as const
+export const readingSeat = [-2.81, 0.028, 2.32] as const
+export const readingLamp = [readingSeat[0] - 0.45, readingSeat[1], readingSeat[2] - 0.36] as const
+export const shiroSeat = [readingSeat[0] + 0.53, readingSeat[1], readingSeat[2] + 0.54] as const
 
 export const experienceWallLayout = {
   center: [-3.776, 1.53, -0.80],

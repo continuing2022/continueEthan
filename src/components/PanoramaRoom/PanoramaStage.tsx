@@ -80,7 +80,7 @@ const SLOT_DEFS: readonly SlotDef[] = [
   notesWall,
   { key: 'projection', pos: projectProjection.center, rot: [0, Math.PI, 0], scale: projectProjection.scale },
   experienceWall,
-  { key: 'companion-bubble', pos: [readingSeat[0] + 0.04, 1.38, readingSeat[2] + 0.18], rot: [0, 1.99, 0], scale: 0.0024 },
+  { key: 'companion-bubble', pos: [readingSeat[0], 1.245, readingSeat[2]], rot: [0, Math.atan2(-readingSeat[0], -readingSeat[2]), 0], scale: 0.0029 },
 ]
 
 export function PanoramaStage({

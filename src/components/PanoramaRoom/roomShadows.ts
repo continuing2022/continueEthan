@@ -1,9 +1,9 @@
-import { DirectionalLight, Mesh, MeshToonMaterial, Object3D, PlaneGeometry, Vector3 } from 'three'
+import { DirectionalLight, Mesh, MeshStandardMaterial, MeshToonMaterial, Object3D, PlaneGeometry, Vector3 } from 'three'
 
 export function shadowFurniture(root: Object3D) {
   const size = new Vector3()
   root.traverse(part => {
-    if (!(part instanceof Mesh) || !(part.material instanceof MeshToonMaterial)) return
+    if (!(part instanceof Mesh) || !(part.material instanceof MeshToonMaterial || part.material instanceof MeshStandardMaterial)) return
     if (part.geometry instanceof PlaneGeometry) return
     part.receiveShadow = true
     if (!part.geometry.boundingBox) part.geometry.computeBoundingBox()

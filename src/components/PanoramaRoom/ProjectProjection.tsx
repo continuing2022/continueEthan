@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { content, type Entry } from '../../pages/content'
+import { ProjectShowcase } from './ProjectShowcase'
 
 const posterDuration = 12_000
 const { projects } = content
@@ -10,45 +11,51 @@ export function ProjectProjection({ active, onViewProject }: {
 }) {
   const [index, setIndex] = useState(0)
   const [hovered, setHovered] = useState(false)
+  const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null)
   const project = projects[index]
   const advance = useCallback(() => setIndex(current => (current + 1) % projects.length), [])
 
   return (
-    <section
-      className="project-projection"
-      aria-label="项目放映"
-      onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(true) }}
-      onPointerLeave={event => { if (event.pointerType === 'mouse') setHovered(false) }}
-    >
-      <div className="project-projection__tabs" role="group" aria-label="切换放映项目">
-        {projects.map((item, itemIndex) => (
-          <button type="button" className="sticker-edge" key={item.id} aria-pressed={itemIndex === index} onClick={() => setIndex(itemIndex)}>
-            {item.title}
-          </button>
-        ))}
-      </div>
-      <div className="project-projection__paper sticker-edge">
-        <ProjectionSlide
-          key={project.id}
-          project={project}
-          number={index + 1}
-          active={active}
-          hold={hovered}
-          onAdvance={advance}
-          onViewProject={onViewProject}
-        />
-      </div>
-    </section>
+    <>
+      <section
+        className="project-projection"
+        aria-label="项目放映"
+        onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(true) }}
+        onPointerLeave={event => { if (event.pointerType === 'mouse') setHovered(false) }}
+      >
+        <div className="project-projection__tabs" role="group" aria-label="切换放映项目">
+          {projects.map((item, itemIndex) => (
+            <button type="button" className="sticker-edge" key={item.id} aria-pressed={itemIndex === index} onClick={() => setIndex(itemIndex)}>
+              {item.title}
+            </button>
+          ))}
+        </div>
+        <div className="project-projection__paper sticker-edge">
+          <ProjectionSlide
+            key={project.id}
+            project={project}
+            number={index + 1}
+            active={active && !trigger}
+            hold={hovered}
+            onAdvance={advance}
+            onViewProject={onViewProject}
+            onShowcase={setTrigger}
+          />
+        </div>
+      </section>
+      {trigger && <ProjectShowcase project={project.showcase} trigger={trigger} onClose={() => setTrigger(null)} />}
+    </>
   )
 }
 
-function ProjectionSlide({ project, number, active, hold, onAdvance, onViewProject }: {
+function ProjectionSlide({ project, number, active, hold, onAdvance, onViewProject, onShowcase }: {
   project: Entry
   number: number
   active: boolean
   hold: boolean
   onAdvance: () => void
   onViewProject: (id: string) => void
+  onShowcase: (trigger: HTMLButtonElement) => void
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const progressRef = useRef<HTMLProgressElement>(null)
@@ -158,11 +165,22 @@ function ProjectionSlide({ project, number, active, hold, onAdvance, onViewProje
           {(project.tags ?? project.meta.split(' · ')).map(tag => <li className="sticker-pill" key={tag}>{tag}</li>)}
         </ul>
         <p>{project.detail}</p>
-        {project.linkUrl ? (
-          <a className="sticker-action sticker-edge" href={project.linkUrl} target="_blank" rel="noreferrer">查看项目 ↗</a>
-        ) : (
-          <button className="sticker-action sticker-edge" type="button" onClick={() => onViewProject(project.id)}>查看项目 ↗</button>
-        )}
+        <div className="project-projection__actions">
+          {project.linkUrl ? (
+            <a className="sticker-action sticker-edge" href={project.linkUrl} target="_blank" rel="noreferrer">查看项目 ↗</a>
+          ) : (
+            <button className="sticker-action sticker-edge" type="button" onClick={() => onViewProject(project.id)}>查看项目 ↗</button>
+          )}
+          <button className="sticker-action project-projection__showcase" type="button" aria-haspopup="dialog"
+            onClick={event => onShowcase(event.currentTarget)}>
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="2" y="3" width="20" height="14" rx="2" />
+              <path d="M12 17v4m-5 0h10" />
+            </svg>
+            项目展示
+          </button>
+        </div>
       </div>
     </div>
   )
