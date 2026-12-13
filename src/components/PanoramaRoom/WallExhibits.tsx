@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { DeskDesktop } from './DeskDesktop'
 import type { CardId } from '../../config/cards'
 import { content, resumeProfile } from '../../pages/content'
 
@@ -136,42 +137,9 @@ export function DeskProjectPanel({
   return (
     <section
       className="desk-surface desk-panel"
-      aria-label={gameActive ? '游戏面板' : '项目面板'}
-      data-mode={gameActive ? 'game' : 'projects'}
+      aria-label={gameActive ? '游戏面板' : '电脑桌面'}
+      data-mode={gameActive ? 'game' : 'desktop'}
     >
-      <nav aria-label="书桌菜单">
-        <strong>~/ethan</strong>
-        <button
-          type="button"
-          data-active={!gameActive || undefined}
-          aria-current={!gameActive ? 'page' : undefined}
-          onClick={() => {
-            if (gameActive) {
-              onGameActiveChange(false)
-              onGameFocusChange(false)
-            } else {
-              onOpen({ section: 'projects' })
-            }
-          }}
-        >
-          项目
-        </button>
-        <button type="button" onClick={() => onOpen({ section: 'resume' })}>简历</button>
-        <button type="button" onClick={() => onOpen({ section: 'notes' })}>笔记</button>
-        <button
-          type="button"
-          data-active={gameActive || undefined}
-          aria-current={gameActive ? 'page' : undefined}
-          onClick={() => {
-            onGameActiveChange(true)
-            onGameFocusChange(true)
-            window.requestAnimationFrame(() => iframeRef.current?.focus())
-          }}
-        >
-          游戏
-        </button>
-      </nav>
-
       {gameActive ? (
         <div className="desk-game">
           <header className="desk-game__bar">
@@ -180,6 +148,10 @@ export function DeskProjectPanel({
               <span>屏幕内直接开玩 · A/D 移动 · Space 跳跃</span>
             </div>
             <div className="desk-game__actions">
+              <button type="button" className="desk-game__btn" onClick={() => {
+                onGameFocusChange(false)
+                onGameActiveChange(false)
+              }}>返回桌面</button>
               <button
                 type="button"
                 className="desk-game__btn"
@@ -248,16 +220,11 @@ export function DeskProjectPanel({
           </div>
         </div>
       ) : (
-        <div className="desk-panel__list">
-          <h2>项目面板</h2>
-          {content.projects.map(entry => (
-            <button type="button" key={entry.id} className="desk-project" onClick={() => onOpen({ section: 'projects', entryId: entry.id })}>
-              <span aria-hidden="true" className="desk-project__art" style={{ backgroundColor: entry.accent }} />
-              <span><strong>{entry.title}</strong><small>{entry.tags?.slice(0, 2).join(' · ')}</small></span>
-              <span aria-hidden="true">↗</span>
-            </button>
-          ))}
-        </div>
+        <DeskDesktop onOpen={onOpen} onGame={() => {
+          onGameActiveChange(true)
+          onGameFocusChange(true)
+          window.requestAnimationFrame(() => iframeRef.current?.focus())
+        }} />
       )}
     </section>
   )

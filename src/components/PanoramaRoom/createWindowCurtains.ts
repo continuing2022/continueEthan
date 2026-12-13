@@ -1,7 +1,7 @@
 import { DoubleSide, Group, MathUtils, Mesh, PlaneGeometry, Vector2 } from 'three'
 import { roomModel, type Track, type WindowRect } from './roomModel'
 import type { RoomFinish } from './roomToon'
-import { paintConfetti, textileTexture } from './textilePatterns'
+import { textileTexture } from './textilePatterns'
 
 export type CurtainSide = 'left' | 'right'
 
@@ -19,6 +19,8 @@ export function createWindowCurtains(track: Track, finish: RoomFinish, win: Wind
   const drop = railY - win.yMin + 0.17
   const startingOpening = 0.56
   const lightOpening = new Vector2()
+  const folds = 6
+  const ridgeWidth = 0.04
 
   const rail = finish('#AA7149')
   const brackets = finish('#98654D')
@@ -29,33 +31,41 @@ export function createWindowCurtains(track: Track, finish: RoomFinish, win: Wind
     oval(root, [0.037, 0.037, 0.044], [x, railY, z], rail)
   }
 
-  const map = track(textileTexture(512, 768, anisotropy, ctx => {
-    const shading = ctx.createLinearGradient(0, 0, 512, 0)
-    for (let i = 0; i <= 32; i++) {
-      const shade = Math.round(14 * (1 + Math.sin(i * Math.PI / 2)))
-      shading.addColorStop(i / 32, `rgb(${255 - shade}, ${248 - shade}, ${232 - shade})`)
+  const map = track(textileTexture(576, 1152, anisotropy, ctx => {
+    const { width, height } = ctx.canvas
+    const repeat = width / folds
+    // The centre half of the UV strip covers the outward face of each fold.
+    const radius = 8.5
+    const radiusX = radius * (drop / height) * (repeat / 2) / ridgeWidth
+    // The bright ridges and the dotted print move with the same cloth UVs.
+    for (let col = 0; col < folds; col++) {
+      const start = col * repeat
+      const shading = ctx.createLinearGradient(start, 0, start + repeat, 0)
+      shading.addColorStop(0, '#EDB65D')
+      shading.addColorStop(0.24, '#FFE096')
+      shading.addColorStop(0.48, '#FFEEAE')
+      shading.addColorStop(0.76, '#FFDA86')
+      shading.addColorStop(1, '#EDB65D')
+      ctx.fillStyle = shading
+      ctx.fillRect(start, 0, repeat, height)
+      ctx.fillStyle = '#EA8745CF'
+      for (let y = 86; y < height - 52; y += 119) {
+        ctx.beginPath()
+        ctx.ellipse(start + repeat / 2, y, radiusX, radius, 0, 0, 2 * Math.PI)
+        ctx.fill()
+      }
     }
-    ctx.fillStyle = shading
-    ctx.fillRect(0, 0, 512, 768)
-
-    ctx.globalAlpha = 0.57
-    for (let i = 0; i < 19; i++) {
-      const col = i % 4
-      paintConfetti(ctx, 65 + col * 124 + Math.sin(i * 2) * 33,
-        74 + Math.floor(i / 4) * 152 + Math.cos(i * 3) * 35, 23 + (i % 4) * 3, i)
-    }
-    ctx.globalAlpha = 1
-    ctx.fillStyle = '#BB9E792E'
-    ctx.fillRect(0, 34, 512, 2)
-    ctx.fillRect(0, 732, 512, 3)
-    ctx.fillRect(0, 750, 512, 1)
+    ctx.fillStyle = '#A9612938'
+    ctx.fillRect(0, 39, width, 3)
+    ctx.fillRect(0, height - 46, width, 4)
+    ctx.fillRect(0, height - 22, width, 2)
   }))
   const material = finish('#FFFFFF', {
-    map, side: DoubleSide, style: 'flat', transparent: true, opacity: 0.86, depthWrite: false,
+    map, side: DoubleSide, style: 'flat', transparent: true, opacity: 0.98, depthWrite: false,
   })
 
   function panel(side: CurtainSide) {
-    const geometry = track(new PlaneGeometry(1, 1, 56, 12))
+    const geometry = track(new PlaneGeometry(1, 1, folds * 4, 12))
     const cloth = new Mesh(geometry, material)
     cloth.rotation.y = -Math.PI / 2
     cloth.renderOrder = 4
@@ -68,15 +78,26 @@ export function createWindowCurtains(track: Track, finish: RoomFinish, win: Wind
     const direction = side === 'left' ? -1 : 1
     const outer = side === 'left' ? left : right
     let opening = startingOpening
+    let foldDepth = 0
 
-    function fold(elapsed: number) {
+    // Each fold runs from a valley over two shoulders and a crest to the next valley.
+    const profile = [-1, 0.9, 1, 0.9]
+    const shape = Array.from({ length: points.count }, (_, i) => {
+      const u = uv.getX(i)
+      const fall = 1 - uv.getY(i)
+      const phase = u * 7 + direction
+      const section = Math.round(u * folds * 4) % 4
+      const shoulder = section === 1 ? -1 : section === 3 ? 1 : 0
+      points.setY(i, -fall * drop + Math.cos(u * folds * 2 * Math.PI) * 0.009 * fall ** 5)
+      return { pleat: profile[section], shoulder, a: Math.cos(phase) * fall ** 2, b: Math.sin(phase) * fall ** 2 }
+    })
+
+    function fold(elapsed: number, wind = 0) {
+      const sin = Math.sin(elapsed * 1.65) * wind * 0.048
+      const cos = Math.cos(elapsed * 1.65) * wind * 0.048
       for (let i = 0; i < points.count; i++) {
-        const u = uv.getX(i)
-        const fall = 1 - uv.getY(i)
-        const pleat = Math.sin(u * Math.PI * 16)
-        const breeze = Math.sin(elapsed * 1.15 + u * 7 + direction) * 0.016 * fall ** 2
-        const hem = Math.cos(u * Math.PI * 16) * 0.012 * fall ** 5
-        points.setXYZ(i, u - 0.5, -fall * drop + hem, pleat * (0.034 + 0.031 * opening) + breeze)
+        const { pleat, a, b } = shape[i]
+        points.setZ(i, pleat * foldDepth + sin * a + cos * b)
       }
       points.needsUpdate = true
     }
@@ -87,6 +108,14 @@ export function createWindowCurtains(track: Track, finish: RoomFinish, win: Wind
       setOpening(value: number) {
         opening = MathUtils.clamp(value, 0, 1)
         const width = maxWidth - opening * travel
+        // Gather the fabric between dots first, keeping the print close to its natural size.
+        const foldWidth = width / folds
+        const faceWidth = Math.min(ridgeWidth, foldWidth * 0.68)
+        const shift = (faceWidth - foldWidth / 2) / (2 * width)
+        for (let i = 0; i < points.count; i++) {
+          points.setX(i, uv.getX(i) - 0.5 + shape[i].shoulder * shift)
+        }
+        foldDepth = Math.min(0.03, (foldWidth - faceWidth) * 0.22)
         const innerEdge = outer - direction * width
         if (side === 'left') lightOpening.x = innerEdge
         else lightOpening.y = innerEdge
@@ -119,9 +148,9 @@ export function createWindowCurtains(track: Track, finish: RoomFinish, win: Wind
       panels.right.setOpening(opening)
       return opening > 0.5
     },
-    tick(elapsed: number) {
-      panels.left.fold(elapsed)
-      panels.right.fold(elapsed)
+    tick(elapsed: number, wind: number) {
+      panels.left.fold(elapsed, wind)
+      panels.right.fold(elapsed, wind)
     },
   }
 }

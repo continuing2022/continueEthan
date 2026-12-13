@@ -52,7 +52,7 @@ export const QUICK_PROMPTS: readonly QuickPrompt[] = [
   { id: 'intro', label: '👋 认识 Ethan', prompt: '你好呀！能介绍一下你自己和房间主人 Ethan 吗？' },
   { id: 'projects', label: '🖼 代表项目', prompt: '墙上挂着的项目里，最推荐我先看哪一个？' },
   { id: 'experience', label: '📌 实习经历', prompt: '能带我看看 Ethan 的实习和工作经历吗？' },
-  { id: 'vibe', label: '🌙 夜晚听歌', prompt: '帮我把房间调成夜晚暖灯氛围，再放点轻音乐吧！' },
+  { id: 'vibe', label: '🌙 夜晚听风', prompt: '帮我把房间调成夜晚暖灯氛围，再打开风铃吧！' },
   { id: 'contact', label: '📄 简历联系', prompt: '我想看看完整简历和联系方式，怎么找你？' },
 ]
 
@@ -68,7 +68,7 @@ export function buildCompanionSystemPrompt(ctx: CompanionContext): string {
   return [
     `你是住在这间 3D 清新小房间里的卷发小男孩（${resumeProfile.name} 的数字分身与房间小管家）。`,
     `语气温暖、自然、真诚、有一点点文艺与少年感，每次回答控制在 2～4 句以内，简洁好读。`,
-    `当前房间光影：${ctx.currentPeriod}，复古收音机状态：${ctx.radioPlaying ? '播放中' : '关闭'}。`,
+    `当前房间光影：${ctx.currentPeriod}，窗边风铃状态：${ctx.radioPlaying ? '播放中' : '关闭'}。`,
     `主人档案：${resumeProfile.name}，${resumeProfile.role}，${resumeProfile.summary}。${resumeProfile.email ? `邮箱：${resumeProfile.email}，` : ''}GitHub：${resumeProfile.github}。`,
     `项目投影（南墙）：\n${projectSummary}`,
     `实习与工作经历（西墙时间轴）：\n${expSummary}`,
@@ -193,25 +193,23 @@ async function requestOpenAICompatibleStream({
 function buildMockReply(input: string, ctx: CompanionContext): CompanionReplyResult {
   const q = input.toLowerCase().trim()
 
-  if (/夜晚|晚上|关灯|开灯|夜灯|氛围|音乐|收音机|清晨|早上|午后|阳光/.test(q)) {
-    const wantMorning = /清晨|早上|晨光/.test(q)
-    const wantAfternoon = /午后|下午|阳光|暖阳/.test(q)
-    const targetMode: LightingMode = wantMorning ? 'morning' : wantAfternoon ? 'afternoon' : 'night'
-    const modeName = wantMorning ? '清晨晨光' : wantAfternoon ? '午后暖阳' : '夜晚暖灯'
-    const wantMusic = /音乐|歌|收音机/.test(q)
-    const autoActions: CompanionRoomAction[] = [{ type: 'set_lighting', mode: targetMode }]
-    if (wantMusic && !ctx.radioPlaying) {
-      autoActions.push({ type: 'toggle_radio', play: true })
-    }
+  const sound = /风铃|风声|听风|音乐|收音机|听歌/.test(q)
+  const lights = /夜晚|晚上|关灯|开灯|夜灯|氛围|清晨|早上|午后|下午|阳光/.test(q)
+  if (sound || lights) {
+    const targetMode: LightingMode = /清晨|早上|晨光/.test(q) ? 'morning' : /午后|下午|阳光|暖阳/.test(q) ? 'afternoon' : 'night'
+    const modeName = targetMode === 'morning' ? '清晨晨光' : targetMode === 'afternoon' ? '午后暖阳' : '夜晚暖灯'
+    const play = !/静音|别放|停|关(?!灯)/.test(q)
+    const autoActions: CompanionRoomAction[] = []
+    if (lights) autoActions.push({ type: 'set_lighting', mode: targetMode })
+    if (sound && play !== ctx.radioPlaying) autoActions.push({ type: 'toggle_radio', play })
+    const reply = lights ? `已经切换到「${modeName}」。` : ''
     return {
-      content: wantMusic
-        ? `好呀，已经帮你把房间调成「${modeName}」，顺手打开了环境音乐 📻 听着轻柔的和弦慢慢逛吧～`
-        : `没问题！已经帮你切换到「${modeName}」光影啦 ✨ 点我身边的落地灯或小白夜灯也能换光色。`,
+      content: reply + (sound ? (play ? '风铃打开啦，风吹过来就能听到。' : '风铃已静音。') : '点落地灯或小白夜灯也能换光色。'),
       mood: 'happy',
       autoActions,
       suggestedActions: [
         { label: '☀️ 切回午后暖阳', action: { type: 'set_lighting', mode: 'afternoon' } },
-        { label: '📻 开关复古收音机', action: { type: 'toggle_radio' } },
+        { label: '🎐 开关窗边风铃', action: { type: 'toggle_radio' } },
       ],
     }
   }
@@ -290,7 +288,7 @@ function buildMockReply(input: string, ctx: CompanionContext): CompanionReplyRes
   }
 
   return {
-    content: `记下你的问题啦！我可以随时带你逛「项目投影」「书桌简历」「经历墙」「笔记墙」，也可以帮你调灯光、放轻音乐或转一下地球仪 ✨`,
+    content: `记下你的问题啦！我可以随时带你逛「项目投影」「书桌简历」「经历墙」「笔记墙」，也可以帮你调灯光、听风铃或转一下地球仪 ✨`,
     mood: 'talking',
     suggestedActions: [
       { label: '🖼 带我看项目投影', action: { type: 'turn_to_zone', zone: 'projects' } },

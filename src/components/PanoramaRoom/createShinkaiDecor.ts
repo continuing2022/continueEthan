@@ -1,6 +1,7 @@
 import {
   CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Mesh, PlaneGeometry, SphereGeometry,
 } from 'three'
+import { textileTexture } from './textilePatterns'
 import type { Track, WindowRect } from './roomModel'
 import type { RoomFinish } from './roomToon'
 
@@ -11,26 +12,63 @@ export function createShinkaiDecor(track: Track, finish: RoomFinish, win: Window
 
   // ---------- Furin wind chime ----------
   const furin = new Group()
-  furin.position.set(win.x - 0.2, win.yMax + 0.3, winZ + 0.55)
-  const string = new Mesh(track(new CylinderGeometry(0.0025, 0.0025, 0.16, 6)), finish('#C94F4F'))
-  string.position.y = -0.08
-  const bellGeo = track(new SphereGeometry(0.055, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.62))
-  const bell = new Mesh(bellGeo, finish('#BFE3F2', { side: DoubleSide }))
-  bell.position.y = -0.2
-  const swirl = new Mesh(track(new SphereGeometry(0.0565, 24, 4, 0, Math.PI * 2, Math.PI * 0.32, Math.PI * 0.08)), finish('#E86A6A', { side: DoubleSide }))
-  swirl.position.y = -0.2
-  swirl.userData.noOutline = true
-  const tongue = new Mesh(track(new CylinderGeometry(0.0018, 0.0018, 0.12, 4)), finish('#C94F4F'))
+  // Hang in front of the curtain rail. Local X now runs along the window.
+  furin.position.set(win.x - 0.38, win.yMax + 0.21, winZ + 0.58)
+  const hook = new Mesh(track(new CylinderGeometry(0.009, 0.009, 0.14, 10)), finish('#B87539'))
+  hook.rotation.z = Math.PI / 2
+  hook.position.copy(furin.position)
+  hook.position.x += 0.065
+  root.add(hook)
+  furin.rotation.order = 'YXZ'
+  furin.rotation.y = -Math.PI / 2
+  const cord = finish('#B53227')
+  const string = new Mesh(track(new CylinderGeometry(0.0032, 0.0032, 0.23, 6)), cord)
+  string.position.y = -0.115
+  const glass = track(textileTexture(384, 192, 4, ctx => {
+    ctx.fillStyle = '#B5E9F6'
+    ctx.fillRect(0, 0, 384, 192)
+    for (let i = 0; i < 7; i++) {
+      ctx.fillStyle = i % 2 ? '#ED5036' : '#FEF2B4'
+      ctx.beginPath()
+      ctx.arc(28 + i * 55, i % 2 ? 130 : 98, i % 2 ? 21 : 11, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.fillStyle = '#ffffff'
+    ctx.beginPath()
+    ctx.ellipse(161, 69, 9, 28, 0.42, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#4F8499'
+    ctx.fillRect(0, 180, 384, 12)
+  }))
+  const bell = new Mesh(track(new SphereGeometry(0.082, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.62)),
+    finish('#FFFFFF', { map: glass, side: DoubleSide, transparent: true, opacity: 0.82, style: 'flat' }))
+  bell.position.y = -0.30
+  bell.renderOrder = 5
+  bell.userData.noOutline = true
+  const tongue = new Group()
   tongue.position.y = -0.26
-  const paper = new Mesh(track(new PlaneGeometry(0.05, 0.15)), finish('#FFF6E4', { style: 'flat', side: DoubleSide }))
-  paper.position.y = -0.38
+  const thread = new Mesh(track(new CylinderGeometry(0.003, 0.003, 0.18, 6)), cord)
+  thread.position.y = -0.09
+  const bead = new Mesh(track(new SphereGeometry(0.019, 12, 8)), cord)
+  bead.position.y = -0.099
   const paperPivot = new Group()
-  paperPivot.position.y = -0.31
-  paper.position.y = -0.075
+  paperPivot.position.y = -0.18
+  const tag = track(textileTexture(96, 256, 4, ctx => {
+    ctx.fillStyle = '#FFF2CA'
+    ctx.fillRect(0, 0, 96, 256)
+    ctx.strokeStyle = '#CD4437'
+    ctx.lineWidth = 5
+    ctx.strokeRect(6, 6, 84, 244)
+    ctx.fillStyle = '#DA4836'
+    ctx.font = 'bold 57px serif'
+    ctx.fillText('夏', 19, 105)
+    ctx.fillText('風', 19, 180)
+  }))
+  const paper = new Mesh(track(new PlaneGeometry(0.076, 0.202)), finish('#FFFFFF', { map: tag, style: 'flat', side: DoubleSide }))
+  paper.position.y = -0.101
   paperPivot.add(paper)
-  tongue.add(paperPivot)
-  paperPivot.position.y = -0.06
-  furin.add(string, bell, swirl, tongue)
+  tongue.add(thread, bead, paperPivot)
+  furin.add(string, bell, tongue)
   furin.traverse(n => { n.castShadow = false })
   root.add(furin)
 
@@ -58,11 +96,12 @@ export function createShinkaiDecor(track: Track, finish: RoomFinish, win: Window
 
   return {
     root,
-    tick(elapsed: number) {
-      const breeze = 0.5 + 0.5 * Math.sin(elapsed * 0.45)
-      furin.rotation.z = Math.sin(elapsed * 1.6) * 0.06 * (0.3 + breeze)
-      furin.rotation.x = Math.sin(elapsed * 1.1 + 1) * 0.04
-      paperPivot.rotation.x = Math.sin(elapsed * 2.3) * 0.35 * (0.3 + breeze)
+    tick(elapsed: number, wind: number, swing: number) {
+      furin.rotation.z = 0.09 * wind * Math.sin(elapsed * 1.8) - 0.12 * swing
+      furin.rotation.x = 0.09 * wind
+      tongue.rotation.z = 0.78 * swing + 0.16 * wind
+      paperPivot.rotation.z = 0.43 * wind * Math.sin(elapsed * 3.5) + 0.32 * wind
+      paperPivot.rotation.y = Math.sin(elapsed * 2.3) * wind * 0.72
     },
   }
 }

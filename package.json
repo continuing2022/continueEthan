@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "process-assets": "scripts/process-assets",
-    "test:home": "node scripts/test-home.mjs"
+    "test:home": "node scripts/test-home.mjs",
+    "test:room": "node scripts/test-room.mjs"
   },
   "dependencies": {
     "framer-motion": "12.43.0",

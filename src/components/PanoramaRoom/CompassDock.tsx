@@ -171,14 +171,16 @@ export function TimeLightingControls({
         className="ambient-radio-btn"
         data-playing={radioPlaying || undefined}
         aria-pressed={radioPlaying}
-        aria-label={radioPlaying ? '暂停轻音乐' : '开启轻音乐'}
+        aria-label={radioPlaying ? '关闭风铃' : '开启风铃'}
         onClick={onToggleRadio}
-        title="点击开启或关闭复古收音机轻环境和弦"
+        title="微风和玻璃风铃 · 合上窗帘时声音变轻"
       >
-        <span className="ambient-radio-btn__bars" aria-hidden="true">
-          <i /><i /><i />
-        </span>
-        <span className="ambient-radio-btn__label">{radioPlaying ? '播放中' : '轻音乐'}</span>
+        <svg className="ambient-radio-btn__chime" viewBox="0 0 24 28" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 1V5M4 14C4 2 20 2 20 14Z" fill={radioPlaying ? '#BCE4F1' : 'none'} />
+          <path d="M12 14V19M10 19H15V26H10Z" />
+          <circle cx="14.5" cy="10" r="1.7" fill="#E95B3C" stroke="none" />
+        </svg>
+        <span className="ambient-radio-btn__label">风铃</span>
       </button>
     </div>
   )

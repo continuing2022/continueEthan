@@ -18,8 +18,9 @@ export interface WindowRect {
 
 type Finish = MeshToonMaterial
 
-export function roomModel(track: Track, finish: RoomFinish) {
+export function roomModel(track: Track, finish: RoomFinish, compactDetails = false) {
   const unitSphere = track(new SphereGeometry(1, 24, 16))
+  const detailSphere = track(new SphereGeometry(1, 12, 8))
 
   function group(parent: Object3D, position: XYZ, yaw = 0) {
     const assembly = new Group()
@@ -39,7 +40,7 @@ export function roomModel(track: Track, finish: RoomFinish) {
     const key = [...dimensions, radius].join('/')
     let geo = boxes.get(key)
     if (!geo) {
-      geo = track(new RoundedBoxGeometry(...dimensions, 2, radius))
+      geo = track(new RoundedBoxGeometry(...dimensions, compactDetails && Math.max(...dimensions) < 0.17 ? 1 : 2, radius))
       boxes.set(key, geo)
     }
     return geo
@@ -52,7 +53,7 @@ export function roomModel(track: Track, finish: RoomFinish) {
     const key = [top, bottom, height].join('/')
     let geometry = cylinders.get(key)
     if (!geometry) {
-      geometry = track(new CylinderGeometry(top, bottom, height, 24))
+      geometry = track(new CylinderGeometry(top, bottom, height, compactDetails && Math.max(top, bottom) < 0.03 ? 12 : 24))
       cylinders.set(key, geometry)
     }
     return mesh(parent, geometry, material, position)
@@ -66,7 +67,7 @@ export function roomModel(track: Track, finish: RoomFinish) {
     return part
   }
   function oval<M extends Material>(parent: Object3D, radii: XYZ, position: XYZ, material: M) {
-    const part = mesh(parent, unitSphere, material, position)
+    const part = mesh(parent, compactDetails && Math.max(...radii) < 0.045 ? detailSphere : unitSphere, material, position)
     part.scale.set(...radii)
     return part
   }

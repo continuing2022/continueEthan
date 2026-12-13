@@ -14,7 +14,7 @@ import {
 import type { PanoramaStageHandle } from '../components/PanoramaRoom/PanoramaStage'
 import { isFirstRoomVisit, RoomEntrance } from '../components/PanoramaRoom/RoomEntrance'
 import {
-  createAmbientRadio,
+  createWindowWind,
   playLampSwitch,
   playSoftChime,
 } from '../components/PanoramaRoom/sound'
@@ -85,7 +85,7 @@ function createWelcomeMessage(): ChatMessage {
     id: 'welcome-0',
     role: 'assistant',
     content:
-      '唔…醒啦 👋 欢迎来到 Ethan 的小房间！你可以点下方快捷话题，或者直接问我他的项目、经历、简历，也能让我带你转头看墙面、调灯光、放轻音乐。',
+      '唔…醒啦 👋 欢迎来到 Ethan 的小房间！你可以点下方快捷话题，或者直接问我他的项目、经历、简历，也能让我带你转头看墙面、调灯光、听风铃。',
     createdAt: Date.now(),
   }
 }
@@ -147,7 +147,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
   const toastTimer = useRef<number | undefined>(undefined)
   const doorTimer = useRef<number | undefined>(undefined)
   const streamAbortRef = useRef<AbortController | null>(null)
-  const radioRef = useRef<ReturnType<typeof createAmbientRadio> | null>(null)
+  const wind = useMemo(createWindowWind, [])
 
   const effectivePeriod: TimePeriod = lightingMode === 'auto' ? clockPeriod : lightingMode
 
@@ -179,12 +179,16 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
   useEffect(() => {
     return () => {
       streamAbortRef.current?.abort()
-      radioRef.current?.stop()
+      wind.stop()
       window.clearTimeout(companionTimer.current)
       window.clearTimeout(toastTimer.current)
       window.clearTimeout(doorTimer.current)
     }
-  }, [])
+  }, [wind])
+
+  useEffect(() => {
+    wind.setNight(effectivePeriod === 'night')
+  }, [wind, effectivePeriod])
 
   const showToast = useCallback((msg: string) => {
     setToast(msg)
@@ -194,14 +198,13 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
 
   const setRadioState = useCallback(
     (forcePlay?: boolean) => {
-      if (!radioRef.current) radioRef.current = createAmbientRadio()
-      const currently = radioRef.current.isPlaying()
+      const currently = wind.isPlaying()
       if (typeof forcePlay === 'boolean' && forcePlay === currently) return
-      const next = radioRef.current.toggle()
+      const next = wind.toggle()
       setRadioPlaying(next)
-      showToast(next ? '📻 复古收音机已开启轻环境和弦' : '📻 复古收音机已静音')
+      showToast(next ? '窗边的风铃已开启' : currently ? '风铃已静音' : '当前浏览器无法播放风铃')
     },
-    [showToast],
+    [showToast, wind],
   )
 
   const handleToggleRadio = useCallback(() => {
@@ -405,6 +408,10 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
 
   const handlePropTrigger = useCallback(
     (id: InteractivePropId) => {
+      if (id === 'desk-lamp') {
+        showToast(stageRef.current?.toggleDeskLamp() ? '台灯已调低' : '台灯已抬高')
+        return
+      }
       if (id === 'lamp' || id === 'shiro-lamp') {
         cycleLampMood()
         return
@@ -572,6 +579,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
             >
               <PanoramaStage
                 stageRef={stageRef}
+                wind={wind}
                 initialYaw={initialAngles.yaw}
                 initialPitch={initialAngles.pitch}
                 period={effectivePeriod}

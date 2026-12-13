@@ -3,6 +3,8 @@ import {
   Group, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, MeshToonMaterial, Object3D, PlaneGeometry,
   PointLight, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Texture, Vector3,
 } from 'three'
+import type { WindowWind } from './sound'
+import { batchFurniture } from './batchFurniture'
 import { configureShadow, shadowFurniture } from './roomShadows'
 import { createFurniture } from './createFurniture'
 import { createDeskSetup, type DeskSurfaceAnchor } from './createDeskSetup'
@@ -19,7 +21,7 @@ import { createPhotoGallery } from './createPhotoGallery'
 import { createProjector } from './createProjector'
 import { createWindowCurtains, type CurtainSide } from './createWindowCurtains'
 
-export type InteractivePropId = 'lamp' | 'shiro-lamp' | 'globe' | 'companion' | LifePropId
+export type InteractivePropId = 'lamp' | 'desk-lamp' | 'shiro-lamp' | 'globe' | 'companion' | LifePropId
 
 export type PropHit = { label: string } & (
   { id: InteractivePropId; curtain?: never } | { id?: never; curtain: CurtainSide }
@@ -37,10 +39,11 @@ export interface BuiltRoomScene {
   spinGlobe: () => void
   nudgeCompanion: () => void
   setHover: (id: InteractivePropId | null) => void
+  toggleDeskLamp: () => boolean
   toggleDoor: () => boolean
   rollSkate: () => boolean
   consumingMotion: () => boolean
-  tick: (dt: number, elapsed: number) => boolean
+  tick: (dt: number, elapsed: number, windowVisible: boolean) => boolean
   dispose: () => void
 }
 
@@ -51,7 +54,7 @@ export const ROOM_SIZE = {
   eyeY: 1.5,
 } as const
 
-export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, reducedMotion: boolean, initialPeriod: TimePeriod, wake: () => void): BuiltRoomScene {
+export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, reducedMotion: boolean, initialPeriod: TimePeriod, wake: () => void, wind: WindowWind): BuiltRoomScene {
   const scene = new Scene()
   scene.background = new Color(roomPalette.wall)
   const disposables: Array<{ dispose: () => void }> = []
@@ -258,6 +261,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
 
   const life = mountLifeProps(track, finish, reducedMotion)
   scene.add(life.root)
+  tagInteractive(desk.deskLamp, 'desk-lamp', '台灯 · 调节灯臂')
   tagInteractive(furniture.floorLamp.lamp, 'lamp', '阅读灯 · 切换房间光影')
   tagInteractive(furniture.shiroLamp.root, 'shiro-lamp', '小白夜灯 · 切换房间光影')
   tagInteractive(furniture.globe, 'globe', '转动地球仪')
@@ -416,7 +420,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   const haloTex = track(new CanvasTexture(haloCanvas))
   haloTex.colorSpace = SRGBColorSpace
 
-  function addLampHalo(pos: [number, number, number], size: number) {
+  function addLampHalo(pos: [number, number, number], size: number, parent: Object3D = scene) {
     const mat = track(new SpriteMaterial({
       map: haloTex,
       color: '#FFD79A',
@@ -429,7 +433,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     sprite.position.set(...pos)
     sprite.scale.set(size, size, 1)
     sprite.renderOrder = 6
-    scene.add(sprite)
+    parent.add(sprite)
     return mat
   }
 
@@ -439,8 +443,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   const shiroHalo = addLampHalo([glow.x, glow.y, glow.z], 0.68)
   const floorLampHalo = addLampHalo([readingLamp[0], 1.46, readingLamp[2]], 2.9)
   const bedsideHalo = addLampHalo([1.62, 0.62, 3.55], 0.62)
-  const lampPosition = desk.deskLampLight.getWorldPosition(new Vector3())
-  const deskLampHalo = addLampHalo([lampPosition.x, lampPosition.y, lampPosition.z], 0.67)
+  const deskLampHalo = addLampHalo([0, 0.085, -0.095], 0.48, desk.deskLampLight)
 
   // Track daytime-boost emissive fabrics (bedding, rug, plushies) & gallery art prints so night feels genuinely dark
   const dayEmissiveMats: Array<{ mat: MeshToonMaterial; base: number }> = []
@@ -518,7 +521,6 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     const dayPortrait = theme.id === 'afternoon' ? portraitDusk : portraitDay
     companionMesh.material.color.copy(portraitNight).lerp(dayPortrait, toon.daylight.value)
     companionLight.intensity = blend(companionLight.intensity, isNight ? 0.95 : 0.35, step)
-    desk.cupGlint.visible = sun.intensity > 0.45
 
     const readingLight = furniture.floorLamp.light
     readingLight.intensity = blend(readingLight.intensity, theme.readingIntensity * 0.58, step)
@@ -528,7 +530,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
       step,
     )
 
-    desk.deskLampLight.intensity = blend(desk.deskLampLight.intensity, theme.accentLampIntensity, step)
+    desk.deskLampLight.intensity = blend(desk.deskLampLight.intensity, theme.accentLampIntensity * 0.52, step)
     desk.deskLampShadeMat.emissiveIntensity = blend(
       desk.deskLampShadeMat.emissiveIntensity,
       isNight ? 0.38 : theme.id === 'afternoon' ? 0.1 : 0,
@@ -564,16 +566,23 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
 
   let globeSpinVel = 0
   let companionBounce = 0
+  let lampTarget = 0
+  let lampTilt = 0
   let propMoving = false
   applyTheme(1)
 
-  const raycastMeshes: Mesh[] = []
-  scene.traverse(node => {
-    if (!(node instanceof Mesh) || !(node.material instanceof MeshToonMaterial || node.material instanceof MeshStandardMaterial)) return
-    if (!node.material.transparent || node.userData.hitTest) raycastMeshes.push(node)
-  })
-
-  for (const mesh of raycastMeshes) toon.outline(mesh)
+  function collectSolids() {
+    const solids: Mesh[] = []
+    scene.traverse(node => {
+      if (node instanceof Mesh && node.name !== 'toon-outline' &&
+        (node.material instanceof MeshToonMaterial || node.material instanceof MeshStandardMaterial) &&
+        (!node.material.transparent || node.userData.hitTest)) solids.push(node)
+    })
+    return solids
+  }
+  for (const mesh of collectSolids()) toon.outline(mesh)
+  batchFurniture(scene, track, finish)
+  const raycastMeshes = collectSolids()
 
   return {
     scene,
@@ -598,11 +607,22 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
       if (!reducedMotion) companionBounce = 1
     },
     setHover,
+    toggleDeskLamp() {
+      lampTarget = 1 - lampTarget
+      return Boolean(lampTarget)
+    },
     toggleDoor: life.toggleDoor,
     rollSkate: life.rollSkate,
     consumingMotion: () => propMoving,
-    tick(dt: number, elapsed: number) {
+    tick(dt: number, elapsed: number, windowVisible: boolean) {
       propMoving = life.tick(dt)
+      if (lampTarget !== lampTilt) {
+        const step = reducedMotion ? 1 : Math.min(1, dt * 3.2)
+        lampTilt += Math.sign(lampTarget - lampTilt) * Math.min(step, Math.abs(lampTarget - lampTilt))
+        desk.tiltLamp(lampTilt * lampTilt * (3 - 2 * lampTilt))
+        sun.shadow.needsUpdate = true
+        propMoving = lampTilt !== lampTarget || propMoving
+      }
       let active = !reducedMotion
       if (transitionRemaining > 0) {
         const step = Math.min(dt / transitionRemaining, 1)
@@ -648,8 +668,11 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
 
       if (!reducedMotion) {
         updateDust(elapsed)
-        decor.tick(elapsed)
-        curtains.tick(elapsed)
+        if (windowVisible) {
+          const air = wind.sample(elapsed)
+          decor.tick(elapsed, air.wind, air.swing)
+          curtains.tick(elapsed, air.wind)
+        }
       }
       return active
     },

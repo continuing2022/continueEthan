@@ -50,6 +50,7 @@ import { NotesWall } from './NotesWall'
 import { ProjectProjection } from './ProjectProjection'
 import { experienceWallLayout, projectProjection, readingSeat, roomPalette } from './roomPalette'
 import { deskDrawers } from './createDeskSetup'
+import type { WindowWind } from './sound'
 import type { CurtainSide } from './createWindowCurtains'
 import './wallExhibits.css'
 
@@ -59,6 +60,7 @@ export interface PanoramaStageHandle {
   spinGlobe: () => void
   nudgeCompanion: () => void
   setCompanionMood: (mood: CompanionMood) => void
+  toggleDeskLamp: () => boolean
   toggleDoor: () => boolean
   toggleCurtains: () => boolean
   rollSkate: () => boolean
@@ -86,6 +88,7 @@ const SLOT_DEFS: readonly SlotDef[] = [
 export function PanoramaStage({
   initialYaw,
   initialPitch,
+  wind,
   period,
   reducedMotion,
   companionLine,
@@ -110,6 +113,7 @@ export function PanoramaStage({
 }: {
   initialYaw: number
   initialPitch: number
+  wind: WindowWind
   period: TimePeriod
   reducedMotion: boolean
   companionLine: string | null
@@ -162,7 +166,7 @@ export function PanoramaStage({
         obj.rotation.set(...def.rot)
         obj.scale.setScalar(def.scale)
       }
-      return { key, el, obj }
+      return { key, el, obj, visible: undefined as boolean | undefined, active: undefined as boolean | undefined }
     })
   }, [])
 
@@ -170,6 +174,7 @@ export function PanoramaStage({
   const motionState = useRef({
     yaw: initialYaw,
     pitch: clampPitch(initialPitch),
+    wheelYaw: 0,
     velYaw: 0,
     velPitch: 0,
     springActive: false,
@@ -191,13 +196,18 @@ export function PanoramaStage({
   const wakeLoopRef = useRef<() => void>(() => {})
   const renderNowRef = useRef<(forceProjection?: boolean, forceNotify?: boolean) => void>(() => {})
   const monitorTargetRef = useRef<{ yaw: number; pitch: number; dist: number; worldW: number; worldH: number } | null>(null)
+  const beforeFocus = useRef<{ yaw: number; pitch: number } | null>(null)
   const gameFocusedRef = useRef(gameFocused)
   gameFocusedRef.current = gameFocused
 
   useImperativeHandle(stageRef, () => ({
     turnTo(yaw: number, pitch = 0) {
-      if (gameFocusedRef.current) callbacksRef.current.onGameFocusChange(false)
+      if (gameFocusedRef.current) {
+        beforeFocus.current = null
+        callbacksRef.current.onGameFocusChange(false)
+      }
       const st = motionState.current
+      st.wheelYaw = 0
       const delta = turnDistance(st.yaw, yaw)
       if (reducedMotion) {
         st.yaw = signedAngle(st.yaw + delta)
@@ -216,8 +226,12 @@ export function PanoramaStage({
       wakeLoopRef.current()
     },
     nudge(dYaw: number, dPitch: number) {
-      if (gameFocusedRef.current) callbacksRef.current.onGameFocusChange(false)
+      if (gameFocusedRef.current) {
+        beforeFocus.current = null
+        callbacksRef.current.onGameFocusChange(false)
+      }
       const st = motionState.current
+      st.wheelYaw = 0
       if (reducedMotion) {
         st.yaw = signedAngle(st.yaw + dYaw)
         st.pitch = clampPitch(st.pitch + dPitch)
@@ -244,6 +258,11 @@ export function PanoramaStage({
       builtRef.current?.setCompanionMood(mood)
       wakeLoopRef.current()
     },
+    toggleDeskLamp: () => {
+      const tilted = builtRef.current?.toggleDeskLamp() ?? false
+      wakeLoopRef.current()
+      return tilted
+    },
     toggleDoor: () => {
       const opening = builtRef.current?.toggleDoor() ?? false
       wakeLoopRef.current()
@@ -251,6 +270,7 @@ export function PanoramaStage({
     },
     toggleCurtains: () => {
       const opened = builtRef.current?.curtains.toggle() ?? false
+      wind.setOpening(opened ? 1 : 0)
       wakeLoopRef.current()
       return opened
     },
@@ -272,6 +292,8 @@ export function PanoramaStage({
   useEffect(() => {
     const st = motionState.current
     if (gameFocused) {
+      beforeFocus.current ??= { yaw: st.yaw, pitch: st.pitch }
+      st.wheelYaw = 0
       st.targetParallaxX = 0
       st.targetParallaxY = 0
       const target = monitorTargetRef.current
@@ -293,9 +315,22 @@ export function PanoramaStage({
           st.velPitch = 0
         }
       }
-    } else if (reducedMotion) {
-      st.monitorZoom = 0
-      renderNowRef.current(true, false)
+    } else {
+      const restore = beforeFocus.current
+      beforeFocus.current = null
+      if (restore) {
+        st.targetYaw = st.yaw + turnDistance(st.yaw, restore.yaw)
+        st.targetPitch = restore.pitch
+        st.springActive = !reducedMotion
+        if (reducedMotion) {
+          st.yaw = restore.yaw
+          st.pitch = restore.pitch
+        }
+      }
+      if (reducedMotion) {
+        st.monitorZoom = 0
+        renderNowRef.current(true, Boolean(restore))
+      }
     }
     wakeLoopRef.current()
   }, [gameFocused, reducedMotion])
@@ -350,7 +385,9 @@ export function PanoramaStage({
     if (innerView) innerView.style.pointerEvents = 'none'
 
     const built = buildRoomScene(Math.min(8, renderer.capabilities.getMaxAnisotropy()),
-      compactDisplay ? 1024 : 2048, reducedMotion, period, wakeLoop)
+      compactDisplay ? 1024 : 2048, reducedMotion, period, wakeLoop, wind)
+    const syncOpening = () => wind.setOpening((built.curtains.getOpening('left') + built.curtains.getOpening('right')) / 2)
+    syncOpening()
     built.setCompanionMood(companionMood)
     builtRef.current = built
 
@@ -406,6 +443,7 @@ export function PanoramaStage({
     let lastNotifiedPitch = Number.NaN
     let saveTimer: number | undefined
 
+    let lastNotification = 0
     let lastCameraYaw = NaN
     let lastCameraPitch = NaN
     let lastCameraX = NaN
@@ -486,10 +524,15 @@ export function PanoramaStage({
           !callbacksRef.current.modalOpen &&
           dot > 0.34 &&
           (visibleCorner || (Math.abs(slotNdc.x) <= 1.06 && Math.abs(slotNdc.y) <= 1.06))
-        s.obj.visible = inViewFrustum
-        s.el.style.visibility = inViewFrustum ? 'visible' : 'hidden'
-        s.el.inert = !isOnScreen
-        s.el.setAttribute('aria-hidden', String(!isOnScreen))
+        if (s.visible !== inViewFrustum) {
+          s.visible = s.obj.visible = inViewFrustum
+          s.el.style.visibility = inViewFrustum ? 'visible' : 'hidden'
+        }
+        if (s.active !== isOnScreen) {
+          s.active = isOnScreen
+          s.el.inert = !isOnScreen
+          s.el.setAttribute('aria-hidden', String(!isOnScreen))
+        }
         if (s.key === 'projection') {
           updateProjection(!document.hidden && isOnScreen && Math.abs(turnDistance(effYaw, 180)) <= 35)
         }
@@ -502,9 +545,10 @@ export function PanoramaStage({
       if (
         forceNotify ||
         Number.isNaN(lastNotifiedYaw) ||
-        Math.abs(turnDistance(lastNotifiedYaw, wrappedYaw)) >= 0.2 ||
-        Math.abs(lastNotifiedPitch - st.pitch) >= 0.2
+        (performance.now() - lastNotification >= 60 &&
+          (Math.abs(turnDistance(lastNotifiedYaw, wrappedYaw)) >= 0.2 || Math.abs(lastNotifiedPitch - st.pitch) >= 0.2))
       ) {
+        lastNotification = performance.now()
         lastNotifiedYaw = wrappedYaw
         lastNotifiedPitch = st.pitch
         callbacksRef.current.onViewChange(wrappedYaw, clampPitch(st.pitch))
@@ -516,6 +560,17 @@ export function PanoramaStage({
 
     const notesSlot = slots.find(slot => slot.key === 'notes')
     const experienceSlot = slots.find(slot => slot.key === 'experience')
+    // Keep CSS3D at full resolution. Reduce the drawing buffer only during
+    // sustained slow camera movement, and restore it as the camera settles.
+    let fullRatio = displayPixelRatio()
+    let slowFrames = 0
+    let scaled = false
+    function setQuality(reduce: boolean) {
+      const ratio = reduce ? Math.max(0.8, fullRatio * 0.78) : fullRatio
+      renderer.setPixelRatio(ratio)
+      built.setPixelRatio(ratio)
+      scaled = reduce
+    }
     let firstFrame = true
     function resize() {
       if (!root) return
@@ -537,9 +592,8 @@ export function PanoramaStage({
       camera.aspect = aspect
       camera.fov = roomVerticalFovDeg(aspect, roomPanoramaLayout)
       camera.updateProjectionMatrix()
-      const pixelRatio = displayPixelRatio()
-      renderer.setPixelRatio(pixelRatio)
-      built.setPixelRatio(pixelRatio)
+      fullRatio = displayPixelRatio()
+      setQuality(false)
       renderer.setSize(width, height, false)
       cssRenderer.setSize(width, height)
       renderCurrentFrame(true)
@@ -570,7 +624,18 @@ export function PanoramaStage({
       let moving = st.dragging
       let snapped = false
 
-      if (st.springActive && !st.dragging) {
+      if (st.wheelYaw && !st.dragging) {
+        const step = st.wheelYaw * (1 - Math.exp(-22 * dt))
+        st.wheelYaw -= step
+        st.yaw += step
+        if (Math.abs(st.wheelYaw) < 0.025) {
+          st.yaw = signedAngle(st.yaw + st.wheelYaw)
+          st.wheelYaw = 0
+          snapped = true
+        } else {
+          moving = true
+        }
+      } else if (st.springActive && !st.dragging) {
         if (propHovered) clearHover()
         const diffYaw = st.targetYaw - st.yaw
         const diffPitch = st.targetPitch - st.pitch
@@ -630,10 +695,20 @@ export function PanoramaStage({
         moving = true
       }
 
-      const sceneAnimating = built.tick(dt, elapsed)
+      const halfWidth = Math.atan(camera.aspect * Math.tan(camera.fov * Math.PI / 360)) * 180 / Math.PI
+      const nearWindow = Math.abs(turnDistance(st.yaw, 90)) < 30 + halfWidth
+      const sceneAnimating = built.tick(dt, elapsed, nearWindow)
       if (built.consumingMotion()) moving = true
+      if (!moving) {
+        slowFrames = 0
+        if (scaled) setQuality(false)
+      } else if (!scaled && !ambientOnly) {
+        slowFrames = dt > 0.024 ? slowFrames + 1 : Math.max(0, slowFrames - 1)
+        if (slowFrames >= 6) setQuality(true)
+      }
+      const settled = !moving && !ambientOnly
       ambientOnly = !moving && !reducedMotion
-      renderCurrentFrame(snapped, snapped)
+      renderCurrentFrame(snapped, snapped || settled)
 
       if (moving || sceneAnimating) {
         rafId = window.requestAnimationFrame(stepFrame)
@@ -641,6 +716,7 @@ export function PanoramaStage({
     }
 
     function wakeLoop() {
+      if (ambientOnly) lastTime = performance.now() - 1000 / 120
       ambientOnly = false
       if (!rafId && !document.hidden) {
         lastTime = performance.now()
@@ -662,6 +738,7 @@ export function PanoramaStage({
 
     // 3D Prop Raycasting
     const raycaster = new Raycaster()
+    const hotspots = built.raycastMeshes.filter(mesh => mesh.userData.interactiveId || mesh.userData.curtainSide)
     const ndc = new Vector2()
     const curtainPlane = new Plane(new Vector3(1, 0, 0), -built.curtains.planeX)
     const curtainPoint = new Vector3()
@@ -679,6 +756,8 @@ export function PanoramaStage({
 
     function raycastProp(clientX: number, clientY: number): PropHit | null {
       if (!setPointerRay(clientX, clientY)) return null
+      // Most pointer positions miss every hotspot. Test occluders only on a candidate hit.
+      if (!raycaster.intersectObjects(hotspots, false).length) return null
       const hits = raycaster.intersectObjects(built.raycastMeshes, false)
       const first = hits.find(hit => {
         const test = hit.object.userData.hitTest
@@ -698,6 +777,8 @@ export function PanoramaStage({
       if (st.dragging || curtainDrag || callbacksRef.current.modalOpen) return
       const target = e.target as HTMLElement | null
       if (target?.closest('.pano-curtain-key, video, iframe, .desk-game')) return
+      st.wheelYaw = 0
+      st.suppressClickUntil = 0
       const side = target?.closest('button, a, .desk-surface') ? undefined : raycastProp(e.clientX, e.clientY)?.curtain
       const start = side && raycaster.ray.intersectPlane(curtainPlane, curtainPoint)
       if (side && start) {
@@ -731,6 +812,7 @@ export function PanoramaStage({
           const direction = curtainDrag.side === 'left' ? -1 : 1
           const delta = direction * (point.z - curtainDrag.startZ) / built.curtains.travel
           built.curtains.setOpening(curtainDrag.side, curtainDrag.opening + delta)
+          syncOpening()
           wakeLoop()
         }
         return
@@ -751,7 +833,10 @@ export function PanoramaStage({
         st.travel += Math.hypot(dx, dy)
 
         if (st.travel >= 5 && !isDragging) setIsDragging(true)
-        if (st.travel >= 6 && gameFocusedRef.current) callbacksRef.current.onGameFocusChange(false)
+        if (st.travel >= 6 && gameFocusedRef.current) {
+          beforeFocus.current = null
+          callbacksRef.current.onGameFocusChange(false)
+        }
 
         const width = Math.max(320, rect.width)
         const height = Math.max(320, rect.height)
@@ -824,19 +909,22 @@ export function PanoramaStage({
     // Gentle horizontal trackpad / wheel rotation support
     const onWheel = (e: WheelEvent) => {
       if ((e.target as HTMLElement | null)?.closest?.('.desk-game, iframe')) return
-      if (Math.abs(e.deltaX) < 1 && Math.abs(e.deltaY) < 1) return
+      if (e.ctrlKey || (!e.deltaX && !e.deltaY) || callbacksRef.current.modalOpen) return
       e.preventDefault()
-      if (curtainDrag) return
-      if (gameFocusedRef.current) callbacksRef.current.onGameFocusChange(false)
+      if (curtainDrag || motionState.current.dragging) return
+      if (gameFocusedRef.current) {
+        beforeFocus.current = null
+        callbacksRef.current.onGameFocusChange(false)
+      }
       clearHover()
       const st = motionState.current
       st.springActive = false
-      const primaryHorizontal = Math.abs(e.deltaX) >= Math.abs(e.deltaY)
-      if (primaryHorizontal) {
-        st.yaw += e.deltaX * 0.08
-      } else {
-        st.yaw += e.deltaY * 0.065
-      }
+      st.velYaw = st.velPitch = 0
+      const horizontal = Math.abs(e.deltaX) >= Math.abs(e.deltaY)
+      const unit = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? root.clientHeight : 1
+      const delta = (horizontal ? e.deltaX * 0.08 : e.deltaY * 0.065) * unit
+      if (reducedMotion) st.yaw = signedAngle(st.yaw + delta)
+      else st.wheelYaw += delta
       wakeLoop()
     }
 
@@ -875,7 +963,7 @@ export function PanoramaStage({
       built.dispose()
       renderer.dispose()
     }
-  }, [reducedMotion, slots])
+  }, [reducedMotion, slots, wind])
 
   const openDeskExhibit = (selection: ExhibitSelection) => onSelectExhibit(selection, false)
   const slotMap = useMemo(() => new Map(slots.map((s) => [s.key, s.el])), [slots])
@@ -900,6 +988,15 @@ export function PanoramaStage({
         onClick={onToggleCurtains}
       >
         🪟 拉开或合上窗帘 (C)
+      </button>
+
+      <button
+        type="button"
+        className="pano-curtain-key"
+        tabIndex={modalOpen ? -1 : 0}
+        onClick={() => onPropTrigger('desk-lamp')}
+      >
+        调节书桌台灯角度
       </button>
 
       {hoveredProp && !isDragging && (

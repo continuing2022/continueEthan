@@ -1,7 +1,8 @@
 import {
-  Group, LatheGeometry, MeshToonMaterial, Object3D,
+  Group, LatheGeometry, MeshToonMaterial, Object3D, CatmullRomCurve3, TubeGeometry, CanvasTexture, RepeatWrapping,
   PointLight, SphereGeometry, TorusGeometry, Vector2, Vector3, type Texture,
 } from 'three'
+import { fibres } from './textilePatterns'
 import { createLandscape, createReadingRug, createShiroLamp, pleatedSilk } from './readingNook'
 import { createSofa } from './createSofa'
 import { loungeRug } from './loungeRug'
@@ -16,11 +17,10 @@ type Finish = MeshToonMaterial
 
 export function createFurniture(track: Track, finish: RoomFinish, globeMap: Texture, maxAnisotropy: number, wake: () => void) {
   const root = new Group()
-  const { group, mesh, box, rounded, rod, oval, cylinder } = roomModel(track, finish)
+  const { group, mesh, box, rounded, rod, oval, cylinder } = roomModel(track, finish, true)
   const wood = finish(roomPalette.wood)
   const brass = finish(roomPalette.brass)
   const oat = finish('#F2DDB4')
-  const upholstery = finish(roomPalette.upholstery)
 
   function ring(parent: Object3D, r: number, thickness: number, at: XYZ, material: Finish) {
     return mesh(parent, track(new TorusGeometry(r, thickness, 8, 48)), material, at)
@@ -36,24 +36,56 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
 
   function makeChair() {
     const chair = group(root, [2.06, 0, -0.52], 1.18)
-    for (const x of [-0.195, 0.195]) {
-      for (const z of [-0.17, 0.17]) {
-        foot(chair, [x * 1.12, 0, z * 1.12], [x, 0.44, z], 0.018, 0.029, wood)
+    chair.userData.staticFurniture = true
+    const honey = finish('#BD8352')
+    const weave = track(new CanvasTexture(fibres('cotton')))
+    weave.wrapS = weave.wrapT = RepeatWrapping
+    weave.repeat.set(2.2, 1.5)
+    weave.anisotropy = maxAnisotropy
+    const upholstery = finish.fabric({ color: '#4F996F', bumpMap: weave, bumpScale: 0.18, roughness: 0.92 })
+    const trim = finish('#ACCA85')
+    for (const x of [-0.209, 0.209]) {
+      for (const z of [-0.18, 0.18]) {
+        foot(chair, [x * 1.16, 0.012, z * 1.15], [x, 0.438, z], 0.022, 0.033, honey)
+        cylinder(chair, 0.023, 0.021, 0.018, [x * 1.16, 0.009, z * 1.15], wood)
       }
-      rod(chair, [x, 0.415, -0.17], [x, 0.85, -0.26], 0.026, wood)
-      rod(chair, [x, 0.19, -0.19], [x, 0.19, 0.19], 0.013, wood)
+      rod(chair, [x, 0.423, -0.198], [x, 0.829, -0.29], 0.025, honey)
+      rod(chair, [x * 1.08, 0.202, -0.19], [x * 1.08, 0.202, 0.19], 0.016, wood)
+      oval(chair, [0.018, 0.018, 0.008], [x, 0.748, -0.296], brass)
     }
-    box(chair, [0.49, 0.049, 0.45], [0, 0.435, 0], wood, 0.022)
-    box(chair, [0.48, 0.09, 0.44], [0, 0.485, 0.012], upholstery, 0.041)
-
-    const backGeo = track(rounded([0.48, 0.25, 0.078], 0.036).clone())
+    rod(chair, [-0.224, 0.199, 0.018], [0.224, 0.199, 0.018], 0.017, honey)
+    box(chair, [0.543, 0.063, 0.504], [0, 0.441, 0], honey, 0.031)
+    const seat = mesh(chair, rounded([0.535, 0.115, 0.49], 0.054), upholstery, [0, 0.51, 0.008])
+    const backGeo = track(rounded([0.566, 0.313, 0.113], 0.054).clone())
     const verts = backGeo.getAttribute('position')
-    for (let i = 0; i < verts.count; i++) {
-      verts.setZ(i, verts.getZ(i) + 0.052 * (verts.getX(i) / 0.24) ** 2)
-    }
+    const bend = (x: number) => 0.047 * (x / 0.283) ** 2
+    for (let i = 0; i < verts.count; i++) verts.setZ(i, verts.getZ(i) + bend(verts.getX(i)))
     backGeo.computeVertexNormals()
-    const back = mesh(chair, backGeo, upholstery, [0, 0.77, -0.24])
-    back.rotation.x = -0.15
+    const back = mesh(chair, backGeo, upholstery, [0, 0.809, -0.216])
+    back.rotation.x = -0.16
+    // Follow the curved back rather than drawing a flat rectangular seam.
+    for (const pad of [seat, back]) {
+      const points: Vector3[] = []
+      const radius = pad === seat ? 0.052 : 0.03
+      const w = pad === seat ? 0.265 : 0.253
+      const h = pad === seat ? 0.242 : 0.13
+      for (let k = 0; k < 4; k++) {
+        const cx = (k === 0 || k === 3 ? 1 : -1) * (w - radius)
+        const cy = (k < 2 ? 1 : -1) * (h - radius)
+        for (let i = 0; i <= 8; i++) {
+          const a = (k + i / 8) * Math.PI / 2
+          const x = cx + Math.cos(a) * radius
+          const y = cy + Math.sin(a) * radius
+          points.push(pad === seat ? new Vector3(x, 0.023, y) : new Vector3(x, y, bend(x) - 0.052))
+        }
+      }
+      const piping = track(new TubeGeometry(new CatmullRomCurve3(points, true), 96, 0.0035, 5, true))
+      mesh(pad, piping, trim, [0, 0, 0]).userData.noOutline = true
+    }
+    for (const x of [-0.104, 0, 0.104]) {
+      oval(back, [0.015, 0.015, 0.006], [x, 0, bend(x) - 0.056], finish('#397252')).userData.noOutline = true
+    }
+    box(chair, [0.432, 0.059, 0.027], [0, 0.707, -0.283], honey, 0.013).rotation.x = -0.16
   }
 
   function makeFloorLamp() {
