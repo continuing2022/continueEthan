@@ -8,6 +8,11 @@ const output = process.env.ROOM_SHOTS
 if (output) await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome', args: ['--enable-unsafe-swiftshader'] })
 const errors = []
+const noteRows = Array.from({ length: 8 }, (_, i) => ({
+  id: 'note-' + i,
+  title: i === 0 ? '一篇很长的测试笔记，用来检查软木板上便签的换行和折角' : '笔记 ' + i,
+  summary: '', tags: [], updated_at: `2026-11-${30 - i}T00:00:00Z`,
+}))
 
 async function room(touch, reduce) {
   const page = await browser.newPage({
@@ -21,7 +26,12 @@ async function room(touch, reduce) {
   })
   // Isolate the optional notes feed and remote game. Verify the local frame and controls.
   await page.route(/^https?:/, route => {
-    if (new URL(route.request().url()).origin === new URL(url).origin) return route.continue()
+    const request = new URL(route.request().url())
+    if (request.pathname === '/rest/v1/knowledge_cards') {
+      if (request.searchParams.get('select') === 'content') return route.fulfill({ json: [{ content: '测试正文' }] })
+      return route.fulfill({ json: request.searchParams.has('id') ? [] : noteRows })
+    }
+    if (request.origin === new URL(url).origin) return route.continue()
     if (route.request().isNavigationRequest()) return route.fulfill({ contentType: 'text/html', body: '<main>Game frame</main>' })
     return route.abort()
   })
@@ -43,6 +53,47 @@ async function screenshot(page, name) {
 
 const yaw = page => page.locator('.compass-dial__deg').evaluate(el => parseFloat(el.textContent))
 const delta = (a, b) => (b - a + 540) % 360 - 180
+
+async function checkWalls(page, activate, touch) {
+  const dialog = page.locator('.exhibit-modal')
+  await page.keyboard.press('4')
+  const cards = page.locator('.experience-timeline__entry')
+  await cards.first().waitFor()
+  assert.equal(await cards.count(), 3)
+  await screenshot(page, touch ? 'mobile-work' : 'work')
+  for (const card of await cards.all()) {
+    const title = (await card.getAttribute('aria-label')).split('：')[1]
+    await activate(card)
+    await dialog.waitFor()
+    assert.equal(await page.locator('#exhibit-modal-title').innerText(), title)
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    assert.equal(await yaw(page), 270)
+  }
+
+  await page.keyboard.press('1')
+  const notes = page.locator('.notes-wall__note')
+  await notes.first().waitFor()
+  assert.equal(await notes.count(), 7)
+  await screenshot(page, touch ? 'mobile-notes' : 'notes')
+  await activate(page.locator('.notes-wall__new'))
+  await page.locator('.diary-draft textarea').waitFor()
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+  const change = page.locator('.notes-wall__change')
+  await change.evaluate(button => button.scrollIntoView({ block: 'center', inline: 'center' }))
+  assert.equal(await page.locator('.css3d-renderer-root').evaluate(root => root.scrollLeft), 0)
+  await activate(change)
+  assert.equal(await notes.count(), 1)
+  await activate(notes.first())
+  await page.waitForURL('**/notes#note-7')
+  await page.goBack()
+  await notes.first().waitFor()
+  assert.equal(await notes.count(), 1)
+  assert.equal(await yaw(page), 0)
+  await activate(page.locator('.notes-wall__change'))
+  assert.equal(await notes.count(), 7)
+}
 
 async function sweep(page, touch, direction) {
   const { width, height } = page.viewportSize()
@@ -139,6 +190,7 @@ try {
     await sweep(page, touch, 1)
     for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowDown')
     await sweep(page, touch, -1)
+    await checkWalls(page, activate, touch)
     await page.close()
   }
 

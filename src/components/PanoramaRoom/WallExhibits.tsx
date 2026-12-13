@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { DeskDesktop } from './DeskDesktop'
+import { CityPostcard } from './CityPostcard'
 import type { CardId } from '../../config/cards'
 import { content, resumeProfile } from '../../pages/content'
 
@@ -19,33 +20,68 @@ const timelineEntries = content.experience.slice(0, 3).reverse()
 export function ExperienceTimeline({ onOpen, onNavigateSection }: ExhibitCallbacks) {
   return (
     <section className="experience-timeline" aria-labelledby="experience-timeline-title">
-      <svg className="experience-timeline__cord" viewBox="0 0 960 54" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M 6 8 Q 480 55 954 8" fill="none" stroke="currentColor" strokeWidth="4" />
-        <circle cx="6" cy="8" r="5" /><circle cx="954" cy="8" r="5" />
+      <svg className="experience-timeline__cord" viewBox="0 0 1340 54" aria-hidden="true">
+        <defs>
+          <radialGradient id="postcard-glow">
+            <stop stopColor="#ffe190" stopOpacity=".96" />
+            <stop offset=".42" stopColor="#ffa933" stopOpacity=".45" />
+            <stop offset="1" stopColor="#ff9f30" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <path d="M15 12 Q670 66 1325 12" fill="none" stroke="currentColor" strokeWidth="5" />
+        <g fill="#ecad51" stroke="currentColor" strokeWidth="4">
+          <circle cx="15" cy="12" r="10" /><circle cx="1325" cy="12" r="10" />
+        </g>
+        {[0.07, 0.28, 0.39, 0.61, 0.72, 0.93].map(t => (
+          <g key={t} className="experience-timeline__bulb" transform={`translate(${15 + 1310 * t} ${12 + 108 * t * (1 - t)})`}>
+            <circle r="100" fill="url(#postcard-glow)" />
+            <circle r="10" fill="#fffad2" stroke="#ffca48" strokeWidth="3" />
+          </g>
+        ))}
       </svg>
       <ol className="experience-timeline__entries" aria-label="经历起止月份">
         {timelineEntries.map(item => (
           <li key={item.id} data-current={item.current || undefined}>
             <button
               type="button"
-              className="experience-timeline__entry sticker-edge"
+              className="experience-timeline__entry"
               onClick={() => onOpen({ section: 'experience', entryId: item.id })}
               aria-label={`查看经历：${item.title}`}
               aria-describedby={`experience-period-${item.id}`}
             >
+              <CityPostcard id={item.id} />
               <span className="experience-timeline__period" id={`experience-period-${item.id}`}>{item.period ?? item.meta}</span>
-              {item.current && <span className="sticker-pill experience-timeline__current">现在</span>}
               <strong>{item.shortTitle ?? item.title}</strong>
-              <span className="sticker-pill experience-timeline__role">{item.role}</span>
+              <span className="experience-timeline__role">{item.role}</span>
               <span className="experience-timeline__summary">{item.detail}</span>
+              <svg className="experience-timeline__arrow" viewBox="0 0 44 44" aria-hidden="true">
+                <circle cx="22" cy="22" r="20" fill="var(--accent)" stroke="currentColor" strokeWidth="3" />
+                <path d="M13 22H31M23 14L31 22L23 30" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+              </svg>
             </button>
-            <span className="experience-timeline__star" aria-hidden="true" />
           </li>
         ))}
       </ol>
       <footer className="experience-timeline__footer">
-        <h2 id="experience-timeline-title">实习与工作</h2>
-        <button type="button" className="sticker-action sticker-edge" onClick={() => onNavigateSection('experience')}>完整履历 ↗</button>
+        <h2 id="experience-timeline-title">
+          <svg viewBox="0 0 78 70" aria-hidden="true" stroke="currentColor" strokeWidth="4" strokeLinejoin="round">
+            <path d="M25 19V12Q25 5 31 5H47Q53 5 53 12V19" fill="none" />
+            <rect x="4" y="16" width="70" height="48" rx="10" fill="#ec674d" />
+            <path d="M5 33Q39 48 73 33M17 17V63M61 17V63" fill="none" />
+            <rect x="30" y="35" width="18" height="13" rx="3" fill="#ffdc67" />
+          </svg>
+          实习与工作
+        </h2>
+        <svg className="experience-timeline__route" viewBox="0 0 630 90" aria-hidden="true">
+          <path d="M10 52C124 -6 158 92 268 58C377 25 275 -21 268 29C261 79 398 87 495 38" fill="none"
+            stroke="currentColor" strokeWidth="5" strokeDasharray="12 15" strokeLinecap="round" />
+          <g stroke="currentColor" strokeWidth="4.5" strokeLinejoin="round">
+            <path fill="#fffaf0" d="M513 32L617 9L568 81L550 53Z" />
+            <path fill="#79bde8" d="M550 53L617 9L541 42L530 70Z" />
+            <path fill="#e15e44" d="M530 70L550 53L557 64Z" />
+          </g>
+        </svg>
+        <button type="button" onClick={() => onNavigateSection('experience')}>完整履历 ↗</button>
       </footer>
     </section>
   )

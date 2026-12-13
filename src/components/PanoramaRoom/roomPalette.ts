@@ -20,8 +20,8 @@ export const readingLamp = [readingSeat[0] - 0.45, readingSeat[1], readingSeat[2
 export const shiroSeat = [readingSeat[0] + 0.53, readingSeat[1], readingSeat[2] + 0.54] as const
 
 export const experienceWallLayout = {
-  center: [-3.776, 1.53, -0.80],
-  compactZ: -0.04,
+  center: [-3.776, 1.33, -0.44],
+  compactZ: 0,
   scale: 0.00315,
 } as const
 

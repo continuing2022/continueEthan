@@ -380,6 +380,8 @@ export function PanoramaStage({
 
     const cssRenderer = new CSS3DRenderer()
     cssRenderer.domElement.className = 'css3d-renderer-root'
+    // Focusing a transformed button must never scroll the exhibits away from the WebGL walls.
+    cssRenderer.domElement.style.overflow = 'clip'
     cssRenderer.domElement.style.pointerEvents = 'none'
     const innerView = cssRenderer.domElement.firstElementChild as HTMLElement | null
     if (innerView) innerView.style.pointerEvents = 'none'
@@ -579,15 +581,17 @@ export function PanoramaStage({
       if (!width || !height) return
       const aspect = width / height
       const compact = width <= 600 && aspect < 1
+      // The offset beside the reading lamp needs more room than a portrait tablet has.
+      const narrowWall = aspect < 1.2
       setCompactExhibits(compact)
-      built.setCompactExhibits(compact)
+      built.setCompactExhibits(narrowWall)
       if (notesSlot) {
-        notesSlot.obj.scale.setScalar(compact ? 0.0037 : notesWall.scale)
+        notesSlot.obj.scale.setScalar(compact ? 0.0037 : narrowWall ? 0.00285 : notesWall.scale)
         notesSlot.obj.position.y = notesWall.pos[1] + (compact ? 0.045 : 0)
       }
       if (experienceSlot) {
         experienceSlot.obj.position.set(...experienceWall.pos)
-        if (compact) experienceSlot.obj.position.z = experienceWallLayout.compactZ
+        if (narrowWall) experienceSlot.obj.position.z = experienceWallLayout.compactZ
       }
       camera.aspect = aspect
       camera.fov = roomVerticalFovDeg(aspect, roomPanoramaLayout)
