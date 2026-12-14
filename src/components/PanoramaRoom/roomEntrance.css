@@ -1,65 +1,98 @@
 .room-entry {
-  --light-origin: 20% 24%;
-  --entry-haze: color-mix(in srgb, var(--entry-sky) 28%, #152333);
-  --entry-shadow: #101925;
-  --veil-center: var(--entry-ray);
-  --veil-edge: color-mix(in srgb, var(--entry-sky) 38%, var(--entry-dust));
+  --halo: #444f82;
+  --edge: #070c20;
   position: absolute;
   inset: 0;
   z-index: 24;
   overflow: hidden;
   isolation: isolate;
-  background: radial-gradient(ellipse at var(--light-origin), var(--entry-haze), var(--entry-shadow) 82%);
-  color: var(--entry-dust);
-  font-family: Georgia, "Songti SC", "Noto Serif SC", serif;
+  color: #ffebcb;
+}
+.room-entry[data-period="morning"] {
+  --halo: #41668a;
+  --edge: #0a192f;
 }
 .room-entry[data-period="afternoon"] {
-  --light-origin: 78% 58%;
-  --entry-haze: color-mix(in srgb, var(--entry-sun) 18%, #211511);
-  --entry-shadow: #17120f;
-  --veil-center: color-mix(in srgb, var(--entry-ray) 35%, #fff4dc);
-  --veil-edge: #e5c5a8;
+  --halo: #7b475e;
+  --edge: #190f24;
 }
-.room-entry[data-period="night"] {
-  --light-origin: 76% 23%;
-  --entry-haze: color-mix(in srgb, var(--entry-sky) 48%, #101725);
-  --entry-shadow: #080d19;
-  --veil-center: color-mix(in srgb, var(--entry-ray) 30%, var(--entry-sky));
-  --veil-edge: #1c243b;
-}
-.room-entry[data-reveal] { animation: room-entry-dissolve .9s ease both; }
-@keyframes room-entry-dissolve { to { opacity: 0; } }
-
-.room-entry__particles, .room-entry__veil {
+.room-entry::before, .room-entry__particles {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  display: block;
   pointer-events: none;
 }
-.room-entry__veil {
-  background: radial-gradient(ellipse at var(--light-origin), var(--veil-center), var(--veil-edge) 80%);
-  opacity: 0;
+.room-entry::before {
+  content: "";
+  opacity: var(--sky-opacity, 1);
+  background:
+    radial-gradient(ellipse 32% 30% at 50% 50%, #ffbd7330, transparent),
+    radial-gradient(ellipse 45% 46% at 71% 13%, color-mix(in srgb, var(--entry-sky) 23%, transparent), transparent),
+    radial-gradient(ellipse 66% 57% at 50% 48%, var(--halo), var(--edge));
 }
-.room-entry__particles {
-  mask-image: linear-gradient(to bottom, #0009, #000 15%, #000 74%, #0007);
+.room-entry__status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .room-entry__word {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  color: var(--entry-ray);
   font: italic 600 clamp(48px, 11vw, 132px)/1 Georgia, serif;
 }
-.room-entry__brand {
+.room-entry__caption {
   position: absolute;
-  left: max(24px, env(safe-area-inset-left));
-  top: calc(22px + env(safe-area-inset-top));
-  opacity: .85;
-  font: italic 600 20px/1 Georgia, serif;
+  left: 50%;
+  top: calc(50% + min(7.6vw, 9.9vh));
+  display: flex;
+  align-items: center;
+  gap: 1.4em;
+  transform: translate(-50%, calc((1 - var(--title-opacity, 0)) * 10px));
+  opacity: var(--title-opacity, 0);
+  font: 500 clamp(10px, 1.75vmin, 15px)/1.5 Georgia, serif;
+  letter-spacing: .38em;
+  white-space: nowrap;
+  text-transform: uppercase;
+  text-shadow: 0 1px 6px #1a1133;
 }
+.room-entry__caption::before, .room-entry__caption::after {
+  content: "";
+  width: 3em;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #ffdc97);
+}
+.room-entry__caption::after { transform: rotate(180deg); }
+.room-entry__skip {
+  position: absolute;
+  bottom: calc(clamp(14px, 3.6vmin, 38px) + env(safe-area-inset-bottom));
+  right: calc(clamp(14px, 3.6vmin, 38px) + env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  font-size: 13px;
+  letter-spacing: .13em;
+  background: transparent;
+  border: none;
+  color: #fff4df;
+  opacity: calc(.85 * var(--sky-opacity, 1));
+  cursor: pointer;
+}
+.room-entry__skip:hover, .room-entry__skip:focus-visible { color: #ffda86; }
+.room-entry + .home-pano__shell :is(.pano-topbar, .compass-dock, .pano-touch-hint, .life-keys) {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-pano__shell :is(.pano-topbar, .compass-dock, .pano-touch-hint, .life-keys) {
+    transition: opacity .38s ease-out;
+  }
+}
+
 .room-entry-replay {
   display: grid;
   place-items: center;

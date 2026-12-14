@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { motion as animate } from 'framer-motion'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ProjectVideo } from '../components/PanoramaRoom/ProjectVideo'
+import { ProjectMedia } from '../components/PanoramaRoom/ProjectMedia'
 import { SiteBrand } from '../components/Theme/Theme'
 import { cardList, cards, type CardId } from '../config/cards'
 import { motion } from '../config/motion'
@@ -126,9 +126,9 @@ export function SectionPage({ id }: { id: CardId }) {
                 data-highlighted={isHighlighted || undefined}
                 style={{ '--entry-accent': entry.accent ?? '#58ae95' } as React.CSSProperties}
               >
-                {id === 'projects' && entry.recording && (
+                {id === 'projects' && (
                   <div className="section-item__preview">
-                    <ProjectVideo entry={entry} />
+                    <ProjectMedia entry={entry} />
                   </div>
                 )}
 

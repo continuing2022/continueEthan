@@ -63,7 +63,7 @@ export function ProjectShowcase({ project, trigger, onClose }: {
           aria-label="关闭项目展示" onClick={dismiss}>×</button>
         <div className="project-showcase__scroll">
           <header className="project-showcase__header">
-            <img src={project.cover} width="150" height="96" alt={`${project.title} 项目截图`} />
+            <img src={project.cover} width="150" height="96" alt={`${project.title} 项目封面`} />
             <div>
               <span className="project-showcase__index">
                 项目 {String(project.index).padStart(2, '0')} / {String(project.total).padStart(2, '0')}

@@ -1,8 +1,8 @@
 import {
-  Group, LatheGeometry, MeshToonMaterial, Object3D, CatmullRomCurve3, TubeGeometry, CanvasTexture, RepeatWrapping,
+  Group, LatheGeometry, MeshToonMaterial, Object3D, CatmullRomCurve3, TubeGeometry, CanvasTexture, RepeatWrapping, PlaneGeometry,
   PointLight, SphereGeometry, TorusGeometry, Vector2, Vector3, type Texture,
 } from 'three'
-import { fibres } from './textilePatterns'
+import { fibres, textileTexture } from './textilePatterns'
 import { createLandscape, createReadingRug, createShiroLamp, pleatedSilk } from './readingNook'
 import { createSofa } from './createSofa'
 import { loungeRug } from './loungeRug'
@@ -158,6 +158,7 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     // Grow the bed toward the room while keeping the headboard and outer rail clear of the walls.
     const bed = group(root, [2.80, 0, 2.60], Math.PI)
     bed.scale.setScalar(1.18)
+    bed.userData.staticFurniture = true
     const oak = finish('#C89058')
     const oakLight = finish('#D7A068')
     const oakDeep = finish('#A9723F')
@@ -186,6 +187,13 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     const toyBlue = finish('#4B88C8')
     const toyYellow = finish('#F4C246')
     const toyCream = finish('#FFF2DC')
+    const eyes = finish('#402825')
+    const blush = finish('#FD8879')
+    const pair = [-1, 1]
+    function smile(host: Object3D, y: number, z: number, w: number) {
+      const arc = new CatmullRomCurve3([-1, 0, 1].map(t => new Vector3(t * w, y + t * t * w * 0.48, z)))
+      mesh(host, track(new TubeGeometry(arc, 8, 0.0017, 5)), eyes, [0, 0, 0])
+    }
 
     // Little green Waniyama-san / frog collectible on the far left of the ledge
     const frog = group(bed, [-0.67, 0.801, -0.845], 0.22)
@@ -193,12 +201,28 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     oval(frog, [0.022, 0.016, 0.018], [0, 0.018, 0.012], toyCream)
     for (const s of [-1, 1]) oval(frog, [0.009, 0.01, 0.009], [s * 0.014, 0.046, 0.006], dinoGreen)
 
+    frog.scale.setScalar(1.85)
+    for (const side of pair) {
+      oval(frog, [0.005, 0.006, 0.004], [side * 0.014, 0.047, 0.014], eyes)
+      oval(frog, [0.005, 0.003, 0.002], [side * 0.017, 0.029, 0.021], blush)
+      oval(frog, [0.011, 0.007, 0.014], [side * 0.018, 0.006, 0.01], dinoGreen)
+    }
+    smile(frog, 0.023, 0.031, 0.008)
+
     // Tiny Action-Kamen hero figurine beside the leaning comic cards
     const hero = group(bed, [-0.14, 0.801, -0.838], -0.15)
     cylinder(hero, 0.016, 0.018, 0.036, [0, 0.018, 0], toyBlue)
     oval(hero, [0.019, 0.018, 0.018], [0, 0.048, 0], toyCream)
     oval(hero, [0.02, 0.012, 0.019], [0, 0.056, -0.002], toyBlue)
     oval(hero, [0.006, 0.008, 0.005], [0.008, 0.063, 0.012], toyRed)
+
+    hero.scale.setScalar(1.83)
+    for (const side of pair) {
+      oval(hero, [0.005, 0.004, 0.003], [side * 0.008, 0.047, 0.016], eyes)
+      oval(hero, [0.01, 0.007, 0.014], [side * 0.011, 0.006, 0.009], toyRed)
+      oval(hero, [0.008, 0.012, 0.008], [side * 0.02, 0.024, 0], toyBlue)
+    }
+    cylinder(hero, 0.0175, 0.0185, 0.006, [0, 0.016, 0], toyYellow)
 
     // Chubby blue-and-red monster plush sitting on the right side of the headboard shelf
     const plush = group(bed, [0.46, 0.801, -0.875], -0.18)
@@ -212,10 +236,18 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     }
     oval(plush, [0.014, 0.01, 0.008], [0, 0.104, 0.042], toyYellow)
 
+    plush.scale.setScalar(1.32)
+    plush.rotation.y = 0.35
+    for (const side of pair) {
+      oval(plush, [0.0045, 0.006, 0.004], [side * 0.022, 0.085, 0.055], eyes)
+      oval(plush, [0.014, 0.024, 0.018], [side * 0.065, 0.055, 0.009], toyBlue)
+    }
+    smile(plush, 0.063, 0.061, 0.011)
     createBedding(bed, track, finish, maxAnisotropy, wake)
 
     // Matching warm-oak nightstand with upper drawer & open lower storage cubby
     const stand = group(root, [1.59, 0, 3.53], Math.PI)
+    stand.userData.staticFurniture = true
     const postPositions = [[-0.205, -0.165], [0.205, -0.165], [-0.205, 0.165], [0.205, 0.165]] as const
     for (const [px, pz] of postPositions) {
       box(stand, [0.038, 0.46, 0.038], [px, 0.23, pz], oak, 0.007)
@@ -235,13 +267,43 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     // Tidy storage basket & stacked comic books tucked inside the open lower cubby
     box(stand, [0.21, 0.105, 0.24], [-0.07, 0.132, 0.01], finish('#8FB379'), 0.016)
     box(stand, [0.19, 0.024, 0.22], [-0.07, 0.188, 0.01], finish('#F3E8D0'), 0.008)
-    box(stand, [0.13, 0.026, 0.18], [0.115, 0.094, 0.02], toyYellow, 0.005)
-    box(stand, [0.125, 0.024, 0.175], [0.112, 0.119, 0.025], toyRed, 0.005)
+
+    // Recessed drawer reveal, brass pull and a woven willow basket.
+    box(stand, [0.4, 0.156, 0.005], [0, 0.368, 0.167], wood)
+    for (const x of [-0.051, 0.051]) {
+      cylinder(stand, 0.009, 0.009, 0.03, [x, 0.405, 0.194], brass).rotation.x = Math.PI / 2
+    }
+    rod(stand, [-0.056, 0.405, 0.209], [0.056, 0.405, 0.209], 0.008, brass)
+    const wicker = track(textileTexture(384, 168, maxAnisotropy, ctx => {
+      ctx.fillStyle = '#92663F'
+      ctx.fillRect(0, 0, 384, 168)
+      for (let y = 0; y < 8; y++) for (let x = -1; x < 8; x++) {
+        ctx.fillStyle = (x + y) % 2 ? '#DFAC65' : '#ECC682'
+        ctx.fillRect(x * 48 + (y % 2) * 24, y * 21, 44, 17)
+      }
+    }))
+    mesh(stand, track(new PlaneGeometry(0.194, 0.082)), finish('#FFFFFF', { map: wicker }), [-0.07, 0.132, 0.131])
+    box(stand, [0.064, 0.022, 0.01], [-0.07, 0.143, 0.134], wood)
+    for (let i = 0; i < 3; i++) {
+      const y = 0.096 + i * 0.026
+      box(stand, [0.136, 0.024, 0.192], [0.114, y, 0.046], [toyYellow, toyRed, toyBlue][i])
+      box(stand, [0.098, 0.013, 0.004], [0.126, y, 0.143], toyCream)
+    }
 
     // Glowing warm round orb lamp + tiny bedside trinkets on top of the nightstand
     cylinder(stand, 0.056, 0.068, 0.024, [-0.03, 0.498, -0.02], toyYellow)
     cylinder(stand, 0.024, 0.032, 0.022, [-0.03, 0.518, -0.02], oak)
-    const orbMat = finish('#FFF3BE', { style: 'flat' })
+    const frosted = track(textileTexture(256, 128, maxAnisotropy, ctx => {
+      const fade = ctx.createLinearGradient(0, 0, 0, 128)
+      fade.addColorStop(0, '#FFF5DC')
+      fade.addColorStop(0.38, '#FFFFFF')
+      fade.addColorStop(0.78, '#FFE7BB')
+      fade.addColorStop(1, '#D4935B')
+      ctx.fillStyle = fade
+      ctx.fillRect(0, 0, 256, 128)
+    }))
+    const orbMat = finish('#FFF3BE', { style: 'flat', map: frosted })
+    ring(stand, 0.063, 0.005, [-0.03, 0.507, -0.02], brass).rotation.x = Math.PI / 2
     orbMat.userData.lampEmissive = true
     oval(stand, [0.106, 0.098, 0.106], [-0.03, 0.608, -0.02], orbMat)
 
@@ -253,6 +315,18 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     oval(miniCat, [0.028, 0.024, 0.026], [0, 0.023, 0], finish('#DCE5EE'))
     oval(miniCat, [0.016, 0.012, 0.012], [0, 0.04, 0.008], toyRed)
 
+    daruma.scale.setScalar(1.54)
+    miniCat.scale.setScalar(1.48)
+    miniCat.position.x = -0.163
+    miniCat.rotation.y = 0.52
+    daruma.rotation.y = 0.1
+    for (const side of pair) {
+      oval(daruma, [0.003, 0.004, 0.002], [0.007 * side, 0.032, 0.027], eyes)
+      oval(miniCat, [0.003, 0.004, 0.002], [0.01 * side, 0.025, 0.025], eyes)
+      cylinder(miniCat, 0.002, 0.01, 0.019, [side * 0.016, 0.046, 0], toyCream).rotation.z = -side * 0.24
+    }
+    smile(miniCat, 0.016, 0.025, 0.005)
+    smile(daruma, 0.024, 0.027, 0.005)
     const bedsideLight = track(new PointLight('#FFC573', 1.3, 3.2, 1.5))
     bedsideLight.position.set(-0.03, 0.68, 0.08)
     stand.add(bedsideLight)

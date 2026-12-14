@@ -11,17 +11,17 @@ import faceUrl from './shiroStitches.png'
 // Pixel rectangles in the baked 1024² atlas. Leave gutters for mip filtering.
 const atlas = {
   sheet: [644, 792, 376, 228],
-  duvet: [4, 4, 632, 476], cuff: [4, 488, 632, 104], fleece: [644, 4, 376, 284],
+  duvet: [4, 4, 632, 476], cuff: [4, 488, 632, 104],
   left: [644, 296, 376, 240], right: [644, 544, 376, 240],
   plush: [4, 600, 316, 284], shiro: [328, 600, 308, 192],
   earL: [328, 804, 128, 72], earR: [464, 804, 128, 72],
 } as const
 
 type Panel = keyof typeof atlas
-type Fibre = 'cotton' | 'fleece' | 'minky'
+type Fibre = 'cotton' | 'minky'
 
 export function bedFabrics(parent: Object3D, track: Track, finish: RoomFinish, anisotropy: number, wake: () => void) {
-  const sources = { cotton: fibres('cotton'), fleece: fibres('fleece'), minky: fibres('minky') }
+  const sources = { cotton: fibres('cotton'), minky: fibres('minky') }
   const filter = <T extends Texture>(map: T) => {
     map.anisotropy = Math.max(1, anisotropy)
     map.generateMipmaps = true
@@ -62,7 +62,9 @@ export function bedFabrics(parent: Object3D, track: Track, finish: RoomFinish, a
     for (let i = 0; i < uv.count; i++) {
       const u = uv.getX(i)
       const v = uv.getY(i)
-      ao.setXY(i, (x + u * w) / 1024, 1 - (y + (1 - v) * h) / 1024)
+      // Mirror the clean side of the duvet AO, avoiding the baked throw shadow from u ≈ 0.45.
+      const aoU = name === 'duvet' ? Math.min(u, 1 - u, 0.42) : u
+      ao.setXY(i, (x + aoU * w) / 1024, 1 - (y + (1 - v) * h) / 1024)
     }
     geometry.setAttribute('uv1', ao)
 

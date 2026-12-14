@@ -539,7 +539,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     desk.deskLampBulbMat.color.lerp(isNight ? bulbNight : bulbDay, step)
 
     const { bedsideLamp } = furniture
-    bedsideLamp.light.intensity = blend(bedsideLamp.light.intensity, theme.accentLampIntensity * 0.95, step)
+    bedsideLamp.light.intensity = blend(bedsideLamp.light.intensity, theme.accentLampIntensity * 0.36, step)
     bedsideLamp.orbMat.color.lerp(isNight ? orbNight : orbDay, step)
 
     loungeBounce.intensity = blend(loungeBounce.intensity, isNight ? 1.58 : 1.18, step)
@@ -549,7 +549,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     shiroLamp.material.color.lerp(isNight ? shiroNight : shiroDay, step)
     shiroHalo.opacity = blend(shiroHalo.opacity, 0.43 * targetHalo, step)
     floorLampHalo.opacity = blend(floorLampHalo.opacity, 0.07 + 0.24 * targetHalo, step)
-    bedsideHalo.opacity = blend(bedsideHalo.opacity, 0.56 * targetHalo, step)
+    bedsideHalo.opacity = blend(bedsideHalo.opacity, 0.29 * targetHalo, step)
     deskLampHalo.opacity = blend(deskLampHalo.opacity, 0.44 * targetHalo, step)
 
     dustMat.color.lerp(tint.set(theme.dustColor), step)

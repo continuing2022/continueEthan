@@ -7,11 +7,13 @@ import type { Track } from './roomModel'
 import type { RoomFinish } from './roomToon'
 import { fibres, textileTexture } from './textilePatterns'
 import aoUrl from './loungeAO.png'
+import rugUrl from './lounge-rug-oatmeal.webp'
 
 const width = 2.92
 const depth = width / 1.5
 const centerZ = -1.88
 const radius = 0.095
+export const tableShift = 0.12
 export const rugHeight = 0.012
 
 function outline(inset: number) {
@@ -27,38 +29,29 @@ function outline(inset: number) {
 }
 
 export function loungeRug(parent: Object3D, track: Track, finish: RoomFinish, anisotropy: number, wake: () => void) {
-  function load(baseColor: string, urls: string[]) {
+  function load(baseColor: string, url: string) {
     const map: Texture = track(textileTexture(1, 1, anisotropy, ctx => {
       ctx.fillStyle = baseColor
       ctx.fillRect(0, 0, 1, 1)
     }))
-    let image: HTMLImageElement | undefined
-    function next() {
-      const url = urls.shift()
-      if (!url) return
-      image = new Image()
-      image.decoding = 'async'
-      image.onload = () => {
-        // The previous mip chain may already be allocated at the preview size.
-        map.dispose()
-        map.image = image!
-        map.needsUpdate = true
-        wake()
-        next()
-      }
-      image.onerror = next
-      image.src = url
+    const image = new Image()
+    image.decoding = 'async'
+    image.onload = () => {
+      // Release the 1x1 placeholder before allocating the full mip chain.
+      map.dispose()
+      map.image = image
+      map.needsUpdate = true
+      wake()
     }
-    next()
-    track({ dispose: () => { if (image) image.onload = image.onerror = null } })
+    image.src = url
+    track({ dispose: () => { image.onload = null } })
     return map
   }
 
-  const aoMap = load('#FFFFFF', [aoUrl])
+  const aoMap = load('#FFFFFF', aoUrl)
   aoMap.colorSpace = NoColorSpace
   aoMap.channel = 1
-  const sizes = window.matchMedia('(any-pointer: coarse)').matches || anisotropy < 8 ? [2048] : [2048, 4096]
-  const map = load('#8AAB93', sizes.map(size => `${import.meta.env.BASE_URL}scene/lounge-rug-${size}.webp`))
+  const map = load('#EAD5B8', rugUrl)
   // Three clamps this value to the driver's EXT_texture_filter_anisotropic maximum.
   map.anisotropy = 16
   map.generateMipmaps = true
@@ -79,6 +72,24 @@ export function loungeRug(parent: Object3D, track: Track, finish: RoomFinish, an
   surface.setAttribute('uv1', ao)
   const rug = new Mesh(surface, finish.fabric({ map, aoMap, aoMapIntensity: 0.85, roughness: 0.94,
     bumpMap: pile, bumpScale: 0.17 }))
+  // Remap the baked table contact patch only. The sofa and sleeping plush stay fixed.
+  const mat = rug.material
+  const lighting = mat.onBeforeCompile
+  mat.onBeforeCompile = function (shader, renderer) {
+    lighting.call(this, shader, renderer)
+    shader.uniforms.tableShift = { value: tableShift }
+    shader.fragmentShader = 'uniform float tableShift;\n' + shader.fragmentShader.replace(
+      '#include <aomap_fragment>',
+      `vec2 footprint = vec2((vAoMapUv.x * 1024.0 - 4.0) / 594.0, ((1.0 - vAoMapUv.y) * 1024.0 - 4.0) / 396.0);
+       float underTable = (1.0 - smoothstep(0.17, 0.24, abs(footprint.x - 0.377)))
+         * smoothstep(0.106, 0.19, footprint.y) * (1.0 - smoothstep(0.36, 0.54, footprint.y));
+       vec2 rugContact = vAoMapUv + vec2(0.0, underTable * tableShift * 396.0 / (1024.0 * ${depth}));
+       #define vAoMapUv rugContact
+       #include <aomap_fragment>
+       #undef vAoMapUv`,
+    )
+  }
+  mat.customProgramCacheKey = () => 'rug-contact'
   rug.name = 'lounge-rug'
   rug.userData.loungeAO = true
   rug.userData.noOutline = true
@@ -88,7 +99,7 @@ export function loungeRug(parent: Object3D, track: Track, finish: RoomFinish, an
 
   const base = new Mesh(track(new ExtrudeGeometry(outline(0.003), {
     depth: 0.004, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 3, curveSegments: 12,
-  })), finish('#294C4A'))
+  })), finish('#C6A886'))
   base.position.set(0, 0.003, centerZ)
   base.rotation.x = -Math.PI / 2
   base.userData.noOutline = true
@@ -111,14 +122,14 @@ export function loungeRug(parent: Object3D, track: Track, finish: RoomFinish, an
   band.setIndex(indices)
   band.computeVertexNormals()
   const thread = track(textileTexture(32, 48, anisotropy, ctx => {
-    ctx.fillStyle = '#32635D'
+    ctx.fillStyle = '#DCC3A3'
     ctx.fillRect(0, 0, 32, 48)
-    ctx.fillStyle = '#E8C985'
+    ctx.fillStyle = '#F1DFC6'
     ctx.fillRect(0, 8, 32, 4)
     ctx.fillRect(13, 8, 5, 31)
   }))
   thread.wrapS = RepeatWrapping
-  const seam = new Mesh(band, finish('#FFFFFF', { map: thread }))
+  const seam = new Mesh(band, finish.fabric({ map: thread, roughness: 0.94 }))
   seam.rotation.x = -Math.PI / 2
   seam.position.set(0, 0.0104, centerZ)
   seam.userData.noOutline = true

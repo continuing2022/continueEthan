@@ -61,7 +61,10 @@ export const QUICK_PROMPTS: readonly QuickPrompt[] = [
  * 接入真实 API 时可直接作为 system message 发送，无需重复维护人设。
  */
 export function buildCompanionSystemPrompt(ctx: CompanionContext): string {
-  const projectSummary = content.projects.map((p) => `- 《${p.title}》(${p.meta})：${p.detail}`).join('\n')
+  const projectSummary = content.projects.map((p) => {
+    const keywords = p.aliases ? `，检索词包括 ${p.aliases.join('、')}` : ''
+    return `- 《${p.title}》(${p.meta}${keywords})：${p.detail}`
+  }).join('\n')
   const expSummary = content.experience.map((e) => `- ${e.title} (${e.meta})：${e.detail}`).join('\n')
   const noteSummary = ctx.notes.slice(0, 5).map((n) => `- 《${n.title}》：${n.detail}`).join('\n')
 
@@ -222,13 +225,18 @@ function buildMockReply(input: string, ctx: CompanionContext): CompanionReplyRes
     }
   }
 
-  if (/项目|作品|投影|project|foliora|dailo|foodnote/.test(q)) {
-    const picked = content.projects.find(project => q.includes(project.id)) ?? content.projects[0]
+  const picked = content.projects.find(project =>
+    q.includes(project.id) || q.includes(project.title.toLowerCase()) || project.aliases?.some(alias => q.includes(alias)),
+  )
+  if (picked || /项目|作品|投影|插件|project/.test(q)) {
+    const projects = picked ? [picked] : content.projects.filter(project => !q.includes('插件') || project.meta.includes('插件'))
     return {
-      content: `带你看看南墙的项目投影。《${picked.title}》等三个项目的操作录屏会自动循环播放。`,
+      content: picked
+        ? `《${picked.title}》· ${picked.meta}\n${picked.detail}`
+        : `南墙的投影会轮播 ${content.projects.length} 个项目。点下面的项目名，就能查看详情。`,
       mood: 'talking',
       autoActions: [{ type: 'turn_to_zone', zone: 'projects' }],
-      suggestedActions: content.projects.map(project => ({
+      suggestedActions: projects.map(project => ({
         label: `查看 ${project.title}`,
         action: { type: 'open_exhibit', section: 'projects', entryId: project.id },
       })),

@@ -25,8 +25,9 @@ export function ProjectProjection({ active, onViewProject }: {
       >
         <div className="project-projection__tabs" role="group" aria-label="切换放映项目">
           {projects.map((item, itemIndex) => (
-            <button type="button" className="sticker-edge" key={item.id} aria-pressed={itemIndex === index} onClick={() => setIndex(itemIndex)}>
-              {item.title}
+            <button type="button" className="sticker-edge" key={item.id} aria-pressed={itemIndex === index}
+              title={item.shortTitle ? item.title : undefined} onClick={() => setIndex(itemIndex)}>
+              {item.shortTitle ?? item.title}
             </button>
           ))}
         </div>
@@ -63,7 +64,7 @@ function ProjectionSlide({ project, number, active, hold, onAdvance, onViewProje
   const [mediaState, setMediaState] = useState<'poster' | 'playing' | 'ended'>('poster')
   const [failed, setFailed] = useState(false)
   const [muted, setMuted] = useState(true)
-  const poster = project.cover ?? project.recording?.poster
+  const poster = project.cover
   const source = failed ? undefined : project.recording?.src
 
   useEffect(() => {
@@ -160,7 +161,7 @@ function ProjectionSlide({ project, number, active, hold, onAdvance, onViewProje
         <span className="sticker-pill project-projection__number">
           项目 {String(number).padStart(2, '0')} / {String(projects.length).padStart(2, '0')}
         </span>
-        <h2>{project.title}</h2>
+        <h2 className={project.shortTitle ? 'project-projection__long-title' : undefined}>{project.title}</h2>
         <ul className="project-projection__tags" aria-label="项目标签">
           {(project.tags ?? project.meta.split(' · ')).map(tag => <li className="sticker-pill" key={tag}>{tag}</li>)}
         </ul>

@@ -13,7 +13,7 @@ export interface Entry {
   tags?: string[]
   highlights?: string[]
   cover?: string
-  recording?: { src: string; poster?: string }
+  recording?: { src: string }
   accent?: string
   linkLabel?: string
   linkUrl?: string
@@ -51,8 +51,9 @@ export interface ProjectShowcaseData {
 }
 
 type ProjectSource = Entry & Pick<ProjectShowcaseData, 'stack' | 'features'> & {
-  recording: ReturnType<typeof projectRecording>
+  cover: string
   linkUrl: string
+  aliases?: string[]
 }
 
 // Configure a real contact email via VITE_CONTACT_EMAIL when deploying.
@@ -85,7 +86,7 @@ export const resumeProfile: ResumeProfile = {
 
 function projectRecording(id: string) {
   const base = `${import.meta.env.BASE_URL}projects/${id}`
-  return { src: `${base}.mp4`, poster: `${base}.jpg` }
+  return { cover: `${base}.jpg`, recording: { src: `${base}.mp4` } }
 }
 
 /**
@@ -100,7 +101,7 @@ function defineProjects(entries: ProjectSource[]) {
       subtitle: entry.detail,
       index: index + 1,
       total: entries.length,
-      cover: entry.cover ?? entry.recording.poster,
+      cover: entry.cover,
       githubUrl: entry.linkUrl,
       stack,
       features,
@@ -108,7 +109,7 @@ function defineProjects(entries: ProjectSource[]) {
   }))
 }
 
-export const content: Record<Exclude<CardId, 'notes'>, Entry[]> & { projects: ReturnType<typeof defineProjects> } = {
+export const content: Record<Exclude<CardId, 'notes' | 'projects'>, Entry[]> & { projects: ReturnType<typeof defineProjects> } = {
   projects: defineProjects([
     {
       id: 'foliora',
@@ -118,7 +119,7 @@ export const content: Record<Exclude<CardId, 'notes'>, Entry[]> & { projects: Re
       accent: '#b57632',
       linkLabel: 'GitHub 仓库',
       linkUrl: 'https://github.com/continuing2022/Foliora',
-      recording: projectRecording('foliora'),
+      ...projectRecording('foliora'),
       stack: [
         { layer: '前端', color: 'blue', items: ['Vue 3', 'Element Plus'] },
         { layer: '后端', color: 'pink', items: ['Express', 'JWT'] },
@@ -141,7 +142,7 @@ export const content: Record<Exclude<CardId, 'notes'>, Entry[]> & { projects: Re
       accent: '#557d66',
       linkLabel: 'GitHub 仓库',
       linkUrl: 'https://github.com/continuing2022/Dailo',
-      recording: projectRecording('dailo'),
+      ...projectRecording('dailo'),
       stack: [
         { layer: '前端', color: 'blue', items: ['Swift', 'iOS', 'WidgetKit'] },
         { layer: '数据', color: 'green', items: ['本地 JSON', 'App Groups'] },
@@ -162,7 +163,7 @@ export const content: Record<Exclude<CardId, 'notes'>, Entry[]> & { projects: Re
       accent: '#ab6647',
       linkLabel: 'GitHub 仓库',
       linkUrl: 'https://github.com/continuing2022/FoodNote',
-      recording: projectRecording('foodnote'),
+      ...projectRecording('foodnote'),
       stack: [
         { layer: '前端', color: 'blue', items: ['微信小程序', 'JavaScript'] },
         { layer: '后端', color: 'pink', items: ['Node.js'] },
@@ -174,6 +175,52 @@ export const content: Record<Exclude<CardId, 'notes'>, Entry[]> & { projects: Re
         { title: '照片风格化', desc: '选择喜欢的画风，为餐食照片生成风格图。' },
         { title: '份量调整', desc: '在餐食详情里修正份量、添加备注。' },
         { title: '饮食日历', desc: '按日期补记漏掉的一餐，翻看当天的照片拼贴。' },
+      ],
+    },
+    {
+      id: 'panoramic-room',
+      title: 'Panoramic Room',
+      shortTitle: '全景房间',
+      aliases: ['devc', 'harness', 'dsh', '全景房间'],
+      meta: 'DeepSeek Harness 插件',
+      tags: ['DeepSeek Harness', 'Three.js'],
+      detail: '用四张不同朝向的图片搭建 360° 房间，拖动就能环顾四周。',
+      accent: '#437e91',
+      linkLabel: 'GitHub 仓库',
+      linkUrl: 'https://github.com/continuing2022/dsh-plugin-panoramic-room',
+      cover: `${import.meta.env.BASE_URL}projects/panoramic-room.jpg`,
+      stack: [
+        { layer: '插件', color: 'blue', items: ['DeepSeek Harness', 'JavaScript', 'npm'] },
+        { layer: '场景', color: 'green', items: ['Three.js', 'TypeScript', 'CSS3D'] },
+      ],
+      features: [
+        { title: '全景搭建', desc: '从四张方向图、一张全景图或已有的 Three.js 场景开始。' },
+        { title: '原地环视', desc: '固定相机位置，拖动时转头，松手后靠惯性平滑停下。' },
+        { title: '墙面交互', desc: '把网页内容贴到墙上，设置可点击的展品和热点。' },
+        { title: '环视检查', desc: '转一整圈，检查画面接缝、缺失的墙面和视角偏移。' },
+      ],
+    },
+    {
+      id: 'feishu-lite-blocks',
+      title: 'Feishu Lite Blocks',
+      shortTitle: 'Obsidian',
+      aliases: ['obsidian', '飞书', 'feishu'],
+      meta: 'Obsidian 桌面插件',
+      tags: ['Obsidian', 'Markdown'],
+      detail: '在 Obsidian 里用飞书式段落排版，在空行输入 / 就能插入表格、任务和附件。',
+      accent: '#7863b3',
+      linkLabel: 'GitHub 仓库',
+      linkUrl: 'https://github.com/continuing2022/Feishu-Lite-Blocks',
+      cover: `${import.meta.env.BASE_URL}projects/feishu-lite-blocks.svg`,
+      stack: [
+        { layer: '编辑', color: 'blue', items: ['Obsidian API', 'CodeMirror 6'] },
+        { layer: '开发', color: 'pink', items: ['TypeScript', 'CSS', 'esbuild'] },
+      ],
+      features: [
+        { title: '段落排版', desc: '按 Enter 分段，Shift + Enter 在段内换行，阅读时保留段落间距。' },
+        { title: '选区工具栏', desc: '选中文字就能加粗、添加删除线或更改文字颜色。' },
+        { title: '快捷插入', desc: '点击行首的加号或在空行输入 /，插入标题、任务、代码块和表格。' },
+        { title: '本地附件', desc: '将选中的文件复制到笔记库的附件目录，并在正文插入链接或嵌入内容。' },
       ],
     },
   ]),

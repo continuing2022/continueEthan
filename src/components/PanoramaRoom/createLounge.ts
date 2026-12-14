@@ -1,13 +1,14 @@
 import { CircleGeometry, CylinderGeometry, LatheGeometry, PlaneGeometry, TorusGeometry, Vector2, type Object3D } from 'three'
-import { rugHeight } from './loungeRug'
+import { rugHeight, tableShift } from './loungeRug'
 import { roomModel, type Track } from './roomModel'
 import type { RoomFinish } from './roomToon'
 import { paintConfetti, textileTexture } from './textilePatterns'
 
 export function createLounge(parent: Object3D, track: Track, finish: RoomFinish, anisotropy: number) {
   const { group, mesh, cylinder, box } = roomModel(track, finish)
-  const table = group(parent, [-0.36, rugHeight, -2.50], -0.08)
+  const table = group(parent, [-0.36, rugHeight, -2.50 + tableShift], -0.08)
   table.scale.setScalar(0.82)
+  table.userData.staticFurniture = true
   table.name = 'lounge-table'
   const walnut = finish('#926143')
   const profile = [[0, 0.337], [0.54, 0.337], [0.57, 0.35], [0.58, 0.379], [0.566, 0.396], [0, 0.396]]
@@ -51,7 +52,8 @@ export function createLounge(parent: Object3D, track: Track, finish: RoomFinish,
   veneer.receiveShadow = true
   veneer.userData.noOutline = true
   const edge = mesh(table, track(new TorusGeometry(0.564, 0.004, 6, 80)), finish('#F4C68F'), [0, 0.396, 0])
-  edge.rotation.x = Math.PI / 2
+  // Match the veneer: positive local Y points toward the sofa on both surfaces.
+  edge.rotation.x = -Math.PI / 2
   edge.scale.y = 0.61
   edge.userData.noOutline = true
   // The original oval ran into the cushions. Ease only its rear arc inwards,

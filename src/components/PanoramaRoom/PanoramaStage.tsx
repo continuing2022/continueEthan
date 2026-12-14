@@ -459,7 +459,9 @@ export function PanoramaStage({
       if (!active) projectionSlot?.el.querySelector('video')?.pause()
       setProjectionActive(active)
     }
+    let warmingUp = modalOpen && !reducedMotion && renderer.extensions.has('KHR_parallel_shader_compile')
     function renderCurrentFrame(forceProjection = false, forceNotify = false) {
+      if (warmingUp) return
       const st = motionState.current
       const zoomBlend = st.monitorZoom * st.monitorZoom * (3 - 2 * st.monitorZoom)
       const parallaxScale = reducedMotion ? 0 : 1 - zoomBlend
@@ -558,7 +560,10 @@ export function PanoramaStage({
         saveTimer = window.setTimeout(() => saveRoomView(wrappedYaw, st.pitch), 180)
       }
     }
-    renderNowRef.current = renderCurrentFrame
+    renderNowRef.current = (forceProjection, forceNotify) => {
+      if (warmingUp && !callbacksRef.current.modalOpen) startRendering()
+      else renderCurrentFrame(forceProjection, forceNotify)
+    }
 
     const notesSlot = slots.find(slot => slot.key === 'notes')
     const experienceSlot = slots.find(slot => slot.key === 'experience')
@@ -575,6 +580,7 @@ export function PanoramaStage({
     }
     let firstFrame = true
     function resize() {
+      if (warmingUp) return
       if (!root) return
       const width = root.clientWidth
       const height = root.clientHeight
@@ -615,7 +621,7 @@ export function PanoramaStage({
 
     function stepFrame(now: number) {
       rafId = 0
-      if (document.hidden) return
+      if (document.hidden || warmingUp) return
       // Render slow ambient changes at 24 Hz. Pointer and keyboard input wake full-rate frames.
       if (ambientOnly && now - lastTime < 1000 / 24 - 0.5) {
         rafId = window.requestAnimationFrame(stepFrame)
@@ -943,8 +949,20 @@ export function PanoramaStage({
     root.addEventListener('click', onClickCapture, true)
     root.addEventListener('wheel', onWheel, { passive: false })
 
-    resize()
-    wakeLoop()
+    // Compile the room in parallel with the title sequence. Skipping the
+    // entrance can still force the first frame immediately.
+    function startRendering() {
+      if (builtRef.current !== built) return
+      warmingUp = false
+      resize()
+      wakeLoop()
+    }
+    if (warmingUp) {
+      const finishWarmup = () => { if (warmingUp) startRendering() }
+      void renderer.compileAsync(built.scene, camera).then(finishWarmup, finishWarmup).catch(() => {
+        if (builtRef.current === built) callbacksRef.current.onWebGLStatus(false)
+      })
+    } else startRendering()
 
     return () => {
       window.cancelAnimationFrame(rafId)

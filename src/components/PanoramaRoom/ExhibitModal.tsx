@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent }
 import { cards, type CardId } from '../../config/cards'
 import { content, resumeProfile } from '../../pages/content'
 import type { ExhibitSelection } from './WallExhibits'
-import { ProjectVideo } from './ProjectVideo'
+import { ProjectMedia } from './ProjectMedia'
 import { NotesStatus, PublishedNoteBody, usePublishedNotes } from '../PublishedNotes'
 
 const FOCUSABLE_SELECTOR =
@@ -197,7 +197,7 @@ export function ExhibitModal({
           aria-labelledby={activeTabId}
           className="exhibit-modal__body"
         >
-          {section === 'projects' && <ProjectVideo key={activeEntry.id} entry={activeEntry} />}
+          {section === 'projects' && <ProjectMedia key={activeEntry.id} entry={activeEntry} />}
 
           {section === 'resume' && (
             <div className="resume-card-sheet">

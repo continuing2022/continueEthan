@@ -2,8 +2,6 @@ import {
   BufferAttribute,
   BufferGeometry,
   DoubleSide,
-  ExtrudeGeometry,
-  Mesh,
   PlaneGeometry,
   Shape,
   SphereGeometry,
@@ -320,8 +318,7 @@ function createQuiltGeometry(
   const uVals = Array.from({ length: segU + 1 }, (_, i) => param(i, segU))
   const vVals = Array.from({ length: segV + 1 }, (_, j) => param(j, segV))
 
-  // Sample once and use neighbouring grid points for the two tangents. In particular
-  // the throw is itself an offset of the duvet, so resampling it per tangent is costly.
+  // Sample once and use neighbouring grid points for the two tangents.
   const centers = vVals.flatMap(v => uVals.map(u => {
     // Ease the square cut into a rounded, sewn corner on both skins.
     const a = Math.max(0, 1 - Math.min(u, 1 - u) / rimU)
@@ -430,7 +427,7 @@ function createQuiltGeometry(
 }
 
 export function createBedding(parent: Object3D, track: Track, finish: RoomFinish, anisotropy: number, wake: () => void) {
-  const { box, group, mesh, oval } = roomModel(track, finish)
+  const { box, group, mesh } = roomModel(track, finish, true)
 
   const panel = bedFabrics(parent, track, finish, anisotropy, wake)
   const sheet = track(new RoundedBoxGeometry(1.46, 0.22, 1.71, 2, 0.068))
@@ -443,78 +440,55 @@ export function createBedding(parent: Object3D, track: Track, finish: RoomFinish
   const resolution = window.matchMedia('(any-pointer: coarse)').matches || anisotropy < 4 ? 1024 : 2048
 
   // Work in units of fabric length. The UVs below follow the arc of the folded surface.
-  function print(width: number, height: number, style: 'duvet' | 'cuff' | 'fleece') {
-    const isThrow = style === 'fleece'
+  function print(width: number, height: number, style: 'duvet' | 'cuff') {
     const isCuff = style === 'cuff'
-    const size = isThrow ? 1024 : resolution
+    const size = resolution
     const rows = isCuff ? size / 4 : size
     return track(textileTexture(size, rows, anisotropy, ctx => {
       ctx.scale(size / width, rows / height)
-      ctx.fillStyle = isThrow ? '#2069BC' : isCuff ? '#FFC64A' : '#FFBF29'
+      ctx.fillStyle = isCuff ? '#FFC64A' : '#FFBF29'
       ctx.fillRect(0, 0, width, height)
-      const cols = isThrow ? 7 : isCuff ? 5 : 6
-      const lines = isThrow ? 4 : isCuff ? 1 : 4
+      const cols = isCuff ? 5 : 6
+      const lines = isCuff ? 1 : 4
       const dx = width / cols
-      const start = isCuff || isThrow ? 0 : 0.224
+      const start = isCuff ? 0 : 0.224
       const dy = (height - start) / lines
-      const colors = ['#FFEDCA', '#F06456', '#63AB79']
       for (let row = 0; row < lines; row++) {
         for (let col = 0; col < cols; col++) {
           const id = row * cols + col
           const x = dx * (col + 0.5)
           const y = start + dy * (row + 0.5)
-          if (isThrow) {
-            ctx.save()
-            ctx.translate(x, y)
-            ctx.rotate(Math.sin(id * 17) * 0.22)
-            ctx.fillStyle = colors[(col + 2 * row + Math.floor(col / 3)) % 3]
-            ctx.beginPath()
-            if (id % 2) {
-              ctx.rotate(Math.PI / 4)
-              ctx.roundRect(-0.024, -0.024, 0.048, 0.048, 0.006)
-            } else {
-              for (let k = 0; k < 10; k++) {
-                const a = (k / 5 - 0.5) * Math.PI
-                const r = k % 2 ? 0.017 : 0.037
-                ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r)
-              }
-              ctx.closePath()
-            }
-            ctx.fill()
-            ctx.restore()
-          } else {
-            // The two pleated foot corners carry small accents, away from the face prints.
-            if (row === lines - 1 && !isCuff && (col === 0 || col === cols - 1)) {
-              paintConfetti(ctx, x, y, 0.058, 3, true)
-              continue
-            }
-            ctx.save()
-            ctx.translate(x, y)
-            ctx.rotate(0.115 * Math.sin(id * 7 + 2))
-            const scale = (isCuff ? 0.19 : 0.21) / 240
-            ctx.scale(scale, scale)
-            ctx.translate(-128, -124)
-            paintDuvetCharacter(ctx, (isCuff ? col === 2 : (col + row) % 3 === 0) ? 'shiro' : 'shin-chan')
-            ctx.restore()
-            for (let k = 0; k < 2; k++) {
-              const ox = (k ? 1 : -1) * dx * 0.38
-              const oy = (k ? -1 : 1) * dy * (0.26 + Math.sin(id * 5) * 0.04)
-              paintConfetti(ctx, x + ox, y + oy, 0.052, id * 3 + k, true)
-            }
+          // The two pleated foot corners carry small accents, away from the face prints.
+          if (row === lines - 1 && !isCuff && (col === 0 || col === cols - 1)) {
+            paintConfetti(ctx, x, y, 0.058, 3, true)
+            continue
+          }
+          ctx.save()
+          ctx.translate(x, y)
+          ctx.rotate(0.115 * Math.sin(id * 7 + 2))
+          const scale = (isCuff ? 0.19 : 0.21) / 240
+          ctx.scale(scale, scale)
+          ctx.translate(-128, -124)
+          paintDuvetCharacter(ctx, (isCuff ? col === 2 : (col + row) % 3 === 0) ? 'shiro' : 'shin-chan')
+          ctx.restore()
+          for (let k = 0; k < 2; k++) {
+            const ox = (k ? 1 : -1) * dx * 0.38
+            const oy = (k ? -1 : 1) * dy * (0.26 + Math.sin(id * 5) * 0.04)
+            paintConfetti(ctx, x + ox, y + oy, 0.052, id * 3 + k, true)
           }
         }
       }
       // A doubled binding with a narrow line of contrasting running stitch.
-      const hem = isThrow ? 0.022 : 0.025
+      const hem = 0.025
       ctx.lineJoin = 'round'
-      ctx.strokeStyle = isThrow ? '#124A8C' : '#CB7918'
+      ctx.strokeStyle = '#CB7918'
       ctx.lineWidth = hem * 2
       ctx.strokeRect(0, 0, width, height)
-      ctx.strokeStyle = isThrow ? '#538FCB' : '#F49720'
+      ctx.strokeStyle = '#F49720'
       ctx.lineWidth = hem * 0.65
       ctx.strokeRect(hem * 0.47, hem * 0.47, width - hem * 0.94, height - hem * 0.94)
       ctx.lineCap = 'round'
-      ctx.strokeStyle = isThrow ? '#BBD6E9' : '#FFEDB0'
+      ctx.strokeStyle = '#FFEDB0'
       ctx.lineWidth = 0.0022
       ctx.setLineDash([0.007, 0.006])
       const d = hem * 0.73
@@ -538,7 +512,9 @@ export function createBedding(parent: Object3D, track: Track, finish: RoomFinish
     const sign = Math.sign(u - 0.5)
     const corner = side * foot
     const drape = Math.max(side, foot)
-    const puff = (1 - drape) * (
+    const crease = 0.007 * Math.sin(u * 37 + v * 6) * Math.exp(-((v - 0.28) ** 2) * 36)
+      + 0.009 * Math.sin(v * 28 + u * 8) * Math.exp(-((u - 0.78) ** 2) * 65)
+    const puff = (1 - drape) * (crease +
       Math.sin(u * 10) * Math.sin(v * 10) * 0.012 + Math.sin(u * 9.5 + v * 4.2) * 0.006 +
       Math.cos(u * 5.2 - v * 6.4) * 0.007 + Math.sin(u * 21 - v * 7) * 0.003
     )
@@ -562,9 +538,9 @@ export function createBedding(parent: Object3D, track: Track, finish: RoomFinish
     return [b.x, b.y, b.z]
   }
 
-  function cover(style: 'duvet' | 'cuff' | 'fleece', sheet: ReturnType<typeof createQuiltGeometry>) {
+  function cover(style: 'duvet' | 'cuff', sheet: ReturnType<typeof createQuiltGeometry>) {
     const { geometry, width, height } = sheet
-    panel(style, track(geometry), print(width, height, style), style === 'fleece' ? 'fleece' : 'cotton', width, height)
+    panel(style, track(geometry), print(width, height, style), 'cotton', width, height)
   }
   cover('duvet', createQuiltGeometry(80, 64, 0.028, 0.01, 0.04, 0.05, duvetSurface))
 
@@ -573,19 +549,6 @@ export function createBedding(parent: Object3D, track: Track, finish: RoomFinish
     const [x, y, z] = duvetSurface(s, v)
     const [nx, ny, nz] = duvetNormal(s, v)
     const lift = 0.042 + Math.sin(t * Math.PI) * 0.017 + Math.sin(s * 18) * 0.004
-    return [x + nx * lift, y + ny * lift, z + nz * lift]
-  }))
-
-  cover('fleece', createQuiltGeometry(58, 44, 0.017, 0.007, 0.05, 0.065, (s, t) => {
-    const u = 0.53 + s * 0.458 + (1 - s) * ((t - 0.5) * 0.095 + Math.sin(t * 5.8) * 0.02)
-      + s * 0.009 * Math.sin(t * 7)
-    const v = 0.33 + t * 0.48 - (s - 0.5) * 0.105 + Math.cos(s * 5.0) * 0.018
-    const [x, y, z] = duvetSurface(u, v)
-    const [nx, ny, nz] = duvetNormal(u, v)
-    const hanging = Math.max(0, (u - 0.89) / 0.11)
-    const fold = Math.sin(t * 20 + s * 6) * 0.5 + 0.5
-    const ripple = 0.009 * Math.sin(s * 15 + t * 5) + 0.006 * Math.cos(s * 8 - t * 10)
-    const lift = 0.05 + ripple + (0.012 + 0.026 * hanging) * fold ** 3
     return [x + nx * lift, y + ny * lift, z + nz * lift]
   }))
 
@@ -726,169 +689,82 @@ export function createBedding(parent: Object3D, track: Track, finish: RoomFinish
     cushion.rotation.set(-0.42, 0, 0.07)
   }
 
-  // 5. Leaning pastel illustrated comic/art cards on the headboard display ledge (matching reference photo)
-  for (const [idx, lx, w, h, bgHex] of [
-    [0, -0.49, 0.17, 0.22, '#FAF0DA'],
-    [1, -0.31, 0.165, 0.215, '#FBF3E2'],
-    [2, 0.03, 0.125, 0.155, '#F6B8BE'],
-  ] as const) {
-    const cardGroup = group(parent, [lx, 0.801, -0.925], idx === 2 ? -0.08 : 0.04 * (idx ? -1 : 1))
-    cardGroup.rotation.x = -0.14
-    box(cardGroup, [w, h, 0.012], [0, h / 2, 0], finish(bgHex), 0.004)
-    const artMap = track(
-      textileTexture(128, 160, anisotropy, ctx => {
-        ctx.fillStyle = bgHex
-        ctx.fillRect(0, 0, 128, 160)
-        ctx.strokeStyle = 'rgba(88, 62, 48, 0.25)'
-        ctx.lineWidth = 3
-        ctx.strokeRect(8, 8, 112, 144)
-        if (idx < 2) {
-          for (let k = 0; k < 5; k++) {
-            paintConfetti(ctx, 28 + (k % 2) * 68, 34 + Math.floor(k / 2) * 46, 22, k + idx * 3, true)
-          }
-          ctx.save()
-          ctx.translate(64, 88)
-          ctx.scale(0.32, 0.32)
-          ctx.translate(-128, -112)
-          paintCharacterFace(ctx, idx === 0 ? 'shin-chan' : 'shiro', true)
-          ctx.restore()
-        } else {
-          ellipse(ctx, 64, 78, 28, 26, '#FFE7EA')
-          ellipse(ctx, 54, 74, 4, 5, ink)
-          ellipse(ctx, 74, 74, 4, 5, ink)
-          ellipse(ctx, 64, 84, 7, 5, '#E45B64')
+  // Hardcover picture books: aim the covers at the room centre. Leave space
+  // for the spine and the turned upper corners behind the ledge.
+  const pages = finish('#FFF0CA')
+  const pageEdge = finish('#CCA66A')
+  const editions = [
+    { x: -0.493, w: 0.19, h: 0.268, cover: '#CE4B38', field: '#FFA932', title: '夏日' },
+    { x: -0.287, w: 0.175, h: 0.241, cover: '#397E73', field: '#98D4D9', title: '远足' },
+    { x: 0.111, w: 0.204, h: 0.277, cover: '#4269A5', field: '#36579E', title: '星空' },
+  ]
+  editions.forEach(({ x, w, h, cover, field, title }, index) => {
+    const book = group(parent, [x, 0.803, -0.88], 0.41 + index * 0.03)
+    book.rotation.order = 'YXZ'
+    book.rotation.x = -0.085
+    const cloth = finish(cover)
+    box(book, [w - 0.008, h - 0.009, 0.034], [0, h / 2, 0], pages, 0.003)
+    for (const z of [-0.02, 0.02]) box(book, [w, h, 0.005], [0, h / 2, z], cloth, 0.002).userData.noOutline = true
+    for (const z of [-0.01, -0.004, 0.005, 0.011]) {
+      box(book, [w - 0.009, 0.001, 0.0015], [0, h - 0.004, z], pageEdge, 0.0004).userData.noOutline = true
+    }
+    box(book, [0.018, h, 0.046], [-w / 2 + 0.004, h / 2, 0], cloth, 0.008)
+    for (const y of [0.035, h - 0.035]) box(book, [0.019, 0.008, 0.047], [-w / 2 + 0.004, y, 0], pages, 0.003)
+    const art = track(textileTexture(512, 704, anisotropy, ctx => {
+      ctx.fillStyle = field
+      ctx.fillRect(0, 0, 512, 704)
+      ctx.fillStyle = '#FFF4CF'
+      ctx.fillRect(0, 0, 512, 176)
+      ctx.fillStyle = cover
+      ctx.textAlign = 'center'
+      ctx.font = '900 140px "Microsoft YaHei", sans-serif'
+      ctx.fillText(title, 256, 142)
+      if (index === 0) {
+        // A cut watermelon slice on a sunny yellow cover.
+        ellipse(ctx, 253, 420, 177, 174, '#1A7A4F')
+        ellipse(ctx, 253, 420, 147, 147, '#FFF4CF')
+        ellipse(ctx, 253, 420, 133, 131, '#F04A36')
+        for (let i = 0; i < 7; i++) {
+          const a = Math.PI * 2 * i / 7
+          ellipse(ctx, 253 + Math.sin(a) * 81, 420 + Math.cos(a) * 81, 9, 17, ink, -a)
         }
-      }),
-    )
-    const artPlane = mesh(
-      cardGroup,
-      track(new PlaneGeometry(w - 0.016, h - 0.016)),
-      finish('#FFFFFF', { map: artMap, side: DoubleSide }),
-      [0, h / 2, 0.007],
-    )
-    artPlane.userData.noOutline = true
-  }
-
-  // 6. Soft cream cloud/bear-outline tufted rug tucked under the front-outer corner of the bed
-  const rugShape = new Shape()
-  rugShape.moveTo(-0.48, 0.04)
-  rugShape.bezierCurveTo(-0.56, -0.22, -0.34, -0.40, -0.10, -0.35)
-  rugShape.bezierCurveTo(0.08, -0.44, 0.38, -0.40, 0.48, -0.18)
-  rugShape.bezierCurveTo(0.60, 0.02, 0.52, 0.28, 0.28, 0.34)
-  rugShape.bezierCurveTo(0.10, 0.44, -0.22, 0.42, -0.36, 0.28)
-  rugShape.bezierCurveTo(-0.50, 0.22, -0.52, 0.12, -0.48, 0.04)
-  rugShape.closePath()
-
-  const rugGeo = track(
-    new ExtrudeGeometry(rugShape, {
-      depth: 0.012,
-      bevelEnabled: true,
-      bevelSize: 0.014,
-      bevelThickness: 0.006,
-      bevelSegments: 2,
-      curveSegments: 16,
-    }),
-  )
-  rugGeo.rotateX(Math.PI / 2)
-  {
-    const pos = rugGeo.attributes.position
-    const uv = rugGeo.attributes.uv
-    for (let i = 0; i < pos.count; i++) {
-      uv.setXY(i, (pos.getX(i) + 0.58) / 1.16, 1 - (pos.getZ(i) + 0.46) / 0.92)
-    }
-  }
-  const rugMap = track(
-    textileTexture(512, 416, anisotropy, ctx => {
-      ctx.fillStyle = '#F3E9D8'
-      ctx.fillRect(0, 0, 512, 416)
-      for (let i = 0; i < 160; i++) {
-        ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.22)' : 'rgba(186,158,126,0.10)'
+      } else if (index === 1) {
+        ellipse(ctx, 361, 290, 64, 64, '#FFDE73')
+        ctx.fillStyle = '#286757'
         ctx.beginPath()
-        ctx.arc(((i * 79) % 496) + 8, ((i * 113) % 400) + 8, 6 + (i % 5) * 3, 0, Math.PI * 2)
+        ctx.moveTo(-54, 649)
+        ctx.lineTo(216, 257)
+        ctx.lineTo(367, 485)
+        ctx.lineTo(434, 397)
+        ctx.lineTo(610, 640)
         ctx.fill()
+        ctx.fillStyle = '#FFF4CF'
+        ctx.beginPath()
+        ctx.moveTo(127, 386)
+        ctx.lineTo(216, 257)
+        ctx.lineTo(297, 379)
+        ctx.lineTo(232, 351)
+        ctx.lineTo(193, 390)
+        ctx.fill()
+        ellipse(ctx, 191, 653, 430, 133, '#7DBA59')
+      } else {
+        ellipse(ctx, 246, 417, 146, 146, '#FFCD56')
+        ellipse(ctx, 315, 357, 125, 125, field)
+        for (const [sx, sy, size] of [[331, 332, 115], [82, 234, 55], [420, 510, 64], [200, 620, 65]]) {
+          paintConfetti(ctx, sx, sy, size, 23)
+        }
       }
-      // Minimalist dark-brown tufted cartoon bear/puppy ear outline stitched into the cream rug
-      ctx.strokeStyle = '#6B5546'
-      ctx.lineWidth = 4.5
-      ctx.lineCap = 'round'
-      ctx.beginPath()
-      ctx.arc(210, 225, 36, Math.PI * 0.85, Math.PI * 1.92)
-      ctx.stroke()
-      ctx.beginPath()
-      ctx.arc(335, 215, 34, Math.PI * 1.12, Math.PI * 0.2)
-      ctx.stroke()
-      ctx.beginPath()
-      ctx.moveTo(238, 210)
-      ctx.quadraticCurveTo(274, 194, 306, 212)
-      ctx.stroke()
-      ellipse(ctx, 254, 248, 5, 6.5, '#6B5546')
-      ellipse(ctx, 298, 246, 5, 6.5, '#6B5546')
-      ellipse(ctx, 276, 266, 10, 7, '#6B5546')
-    }),
-  )
-  const bedsideRug = new Mesh(
-    rugGeo,
-    finish('#FFFFFF', {
-      map: rugMap,
-      emissiveMap: rugMap,
-      emissive: '#FFF7EA',
-      emissiveIntensity: 0.08,
-    }),
-  )
-  bedsideRug.position.set(0.46, 0.019, 1.06)
-  bedsideRug.userData.noOutline = true
-  bedsideRug.receiveShadow = true
-  parent.add(bedsideRug)
-
-  // 7. Pair of cozy pastel-pink Shin-chan plush slippers neatly parked beside the bed
-  const slipperFaceMap = track(
-    textileTexture(256, 220, anisotropy, ctx => {
-      ctx.fillStyle = '#F1B3B8'
-      ctx.fillRect(0, 0, 256, 220)
-      ctx.save()
-      ctx.translate(128, 114)
-      ctx.scale(0.8, 0.8)
-      ctx.translate(-128, -104)
-      paintCharacterFace(ctx, 'shin-chan', false)
-      ctx.restore()
-    }),
-  )
-  const slipperPink = finish('#EBA7AE', { emissive: '#FAD4D8', emissiveIntensity: 0.09 })
-  const slipperSole = finish('#D78F96')
-  const slipperLining = finish('#FAF0E2')
-  const slipperVampMat = finish('#FFFFFF', {
-    map: slipperFaceMap,
-    emissiveMap: slipperFaceMap,
-    emissive: '#FAD8DC',
-    emissiveIntensity: 0.11,
-  })
-  const vampGeo = track(new SphereGeometry(1, 28, 20))
-  {
-    vampGeo.rotateX(-Math.PI / 2)
-    const pos = vampGeo.attributes.position
-    const uv = vampGeo.attributes.uv
+      ctx.strokeStyle = '#FFEBB8'
+      ctx.lineWidth = 8
+      ctx.strokeRect(12, 13, 488, 679)
+    }))
+    const coverGeo = track(new PlaneGeometry(w - 0.022, h - 0.012, 12, 12))
+    const pos = coverGeo.attributes.position
     for (let i = 0; i < pos.count; i++) {
-      const x0 = pos.getX(i)
-      const y0 = pos.getY(i)
-      const z0 = pos.getZ(i)
-      const px = x0 * 0.068
-      const py = (y0 > 0 ? y0 ** 0.78 : y0 * 0.35) * 0.048
-      const pz = z0 * 0.074
-      pos.setXYZ(i, px, py, pz)
-      uv.setXY(i, x0 * 0.5 + 0.5, 0.5 - z0 * 0.48)
+      const tip = Math.max(0, pos.getX(i) / w + pos.getY(i) / h - 0.73)
+      pos.setZ(i, tip * tip * 0.25)
     }
-    vampGeo.computeVertexNormals()
-  }
-
-  const slippers = group(parent, [1.03, 0, 0.46], -0.46)
-  for (const [sx, sz, yaw] of [
-    [-0.078, -0.01, 0.06],
-    [0.078, 0.015, -0.04],
-  ] as const) {
-    const shoe = group(slippers, [sx, 0, sz], yaw)
-    box(shoe, [0.128, 0.024, 0.258], [0, 0.012, 0], slipperSole, 0.056)
-    box(shoe, [0.122, 0.022, 0.246], [0, 0.026, 0], slipperPink, 0.052)
-    oval(shoe, [0.046, 0.012, 0.068], [0, 0.036, 0.052], slipperLining)
-    mesh(shoe, vampGeo, slipperVampMat, [0, 0.036, -0.032])
-  }
+    coverGeo.computeVertexNormals()
+    mesh(book, coverGeo, finish('#FFFFFF', { map: art, emissiveMap: art, emissive: '#FFFDFA', emissiveIntensity: 0.22 }), [0.006, h / 2, 0.023])
+  })
 }

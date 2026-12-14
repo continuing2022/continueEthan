@@ -4,7 +4,7 @@
 
 沙发墙的软木板从 Driftglass 读取已发布笔记，每批最多七篇。点击便签打开该篇正文，「换一批」循环翻阅，「全部笔记」打开完整目录。「+ 新笔记」打开当前浏览器的本地草稿。
 
-床头墙静音轮播 Foliora、Dailo 和 FoodNote 的实操录屏，单张封面停留约 12 秒。落地灯墙从早到晚展示三段真实经历，照片挂在晾衣绳上方。项目、录屏路径和经历统一在 [src/pages/content.ts](src/pages/content.ts) 维护，两个插画位在 [src/pages/roomExhibits.ts](src/pages/roomExhibits.ts) 配置。
+床头墙轮播 Foliora、Dailo 和 FoodNote 的实操录屏，以及 Panoramic Room（DeepSeek Harness 插件）和 Feishu Lite Blocks（Obsidian 插件）的封面。录屏默认静音，单张封面停留约 12 秒。落地灯墙从早到晚展示三段真实经历，照片挂在晾衣绳上方。项目、媒体路径和经历统一在 [src/pages/content.ts](src/pages/content.ts) 维护，两个插画位在 [src/pages/roomExhibits.ts](src/pages/roomExhibits.ts) 配置。
 
 仓库的 `.env` 提供 Driftglass 站点公开使用的项目地址和 publishable key，本地和生产构建共用。需要更换数据源时，可在 `.env.local` 或构建环境中覆盖 `VITE_SUPABASE_URL` 和 `VITE_SUPABASE_PUBLISHABLE_KEY`。
 

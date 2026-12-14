@@ -1,260 +1,280 @@
 import {
-  BufferAttribute, BufferGeometry, Color, MathUtils, PerspectiveCamera, Points, Scene,
-  ShaderMaterial, WebGLRenderer,
+  AdditiveBlending, BufferAttribute, BufferGeometry, Color, MathUtils, Mesh, PerspectiveCamera,
+  PlaneGeometry, Points, Scene, ShaderMaterial, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import type { LightingTheme } from '../../config/roomZones'
+import { makeMiniature, windowTarget } from './entryMiniature'
 
-const count = 16000
-const random = MathUtils.randFloat
-const pick = <T,>(values: readonly T[]) => values[Math.floor(Math.random() * values.length)]
+const smooth = MathUtils.smoothstep
+const count = 18500
+const stars = 1350
+const orbit = 3600
 
 function sampleWord(word: string) {
   const mask = document.createElement('canvas')
-  mask.width = 1200
-  mask.height = 300
-  const ctx = mask.getContext('2d')
+  mask.width = 1400
+  mask.height = 340
+  const ctx = mask.getContext('2d', { willReadFrequently: true })
   if (!ctx) throw new Error('Text sampling unavailable')
-  ctx.fillStyle = '#fff'
+  ctx.font = 'italic 600 244px Georgia, "Times New Roman", serif'
   ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.font = 'italic 600 230px Georgia, "Songti SC", serif'
-  ctx.fillText(word, 600, 150)
-  const pixels = ctx.getImageData(0, 0, 1200, 300).data
+  ctx.fillText(word, 700, 254, 1330)
+  const pixels = ctx.getImageData(0, 0, mask.width, mask.height).data
   const samples: number[] = []
-  for (let y = 0; y < 300; y += 2) {
-    for (let x = 0; x < 1200; x += 2) {
-      const i = y * 1200 + x
-      if (pixels[i * 4 + 3] > 140) samples.push(i)
+  let left = mask.width, right = 0, top = mask.height, bottom = 0
+  for (let y = 0; y < mask.height; y++) {
+    for (let x = 0; x < mask.width; x++) {
+      const i = y * mask.width + x
+      if (pixels[i * 4 + 3] < 128) continue
+      samples.push(i)
+      left = Math.min(left, x)
+      right = Math.max(right, x)
+      top = Math.min(top, y)
+      bottom = Math.max(bottom, y)
     }
   }
   if (!samples.length) throw new Error('Empty word mask')
-  return samples
+  return () => {
+    const i = samples[Math.floor(Math.random() * samples.length)]
+    return [
+      (i % mask.width - (left + right) / 2) / (right - left),
+      ((top + bottom) / 2 - Math.floor(i / mask.width)) / (right - left),
+    ]
+  }
 }
 
-type RoomPoint = [number, number, number, number]
-
-function sampleRoom(): RoomPoint[] {
-  const points: RoomPoint[] = []
-  const oak = 0xd9b284, walnut = 0x9a6a44, cream = 0xfffdf6, oat = 0xe4d2b0, gold = 0xf2b84b
-
-  function box(x: number, y: number, z: number, w: number, h: number, d: number, n: number, color: number) {
-    for (let i = 0; i < n; i++) {
-      const face = Math.floor(Math.random() * 6)
-      const axis = Math.floor(face / 2)
-      const side = face % 2 ? .5 : -.5
-      points.push([
-        x + w * (axis === 0 ? side : random(-.5, .5)),
-        y + h * (axis === 1 ? side : random(-.5, .5)),
-        z + d * (axis === 2 ? side : random(-.5, .5)), color,
-      ])
+function makeDust(word: string, sampler: ReturnType<typeof makeMiniature>['sampler']) {
+  const glyph = sampleWord(word)
+  const total = count + stars + orbit
+  const positions = new Float32Array(total * 3)
+  const letters = new Float32Array(total * 2)
+  const seeds = new Float32Array(total * 4)
+  const point = new Vector3()
+  for (let i = 0; i < total; i++) {
+    if (i < count) {
+      sampler.sample(point)
+      point.toArray(positions, i * 3)
+      letters.set(glyph(), i * 2)
     }
+    const kind = i < count ? -2 : i < count + stars ? -1 : (i - count - stars) / orbit
+    seeds.set([Math.random(), Math.random(), Math.random(), kind], i * 4)
   }
-
-  function sphere(x: number, y: number, z: number, radius: number, n: number, color: number) {
-    for (let i = 0; i < n; i++) {
-      const angle = random(0, Math.PI * 2)
-      const height = random(-1, 1)
-      const ring = radius * Math.sqrt(1 - height * height)
-      points.push([x + Math.cos(angle) * ring, y + height * radius, z + Math.sin(angle) * ring, color])
-    }
-  }
-
-  function frame(x: number, y: number, z: number, w: number, h: number, n: number, color: number, side = false) {
-    for (let i = 0; i < n; i++) {
-      const horizontal = Math.random() < w / (w + h)
-      const across = horizontal ? random(0, w) : (Math.random() < .5 ? 0 : w)
-      const up = horizontal ? (Math.random() < .5 ? 0 : h) : random(0, h)
-      points.push([x + (side ? 0 : across), y + up, z + (side ? across : 0), color])
-    }
-  }
-
-  for (let i = 0; i < 4200; i++) {
-    const x = random(-2, 2)
-    points.push([x, -1.2, random(-1.6, 1.6), Math.floor((x + 2) / .4) % 2 ? oak : 0xc79b6c])
-  }
-  for (let i = 0; i < 1900; i++) {
-    points.push([random(-2, 2), random(-1.2, 1.3), -1.6, 0xf1e6d2])
-    points.push([-2, random(-1.2, 1.3), random(-1.6, 1.6), oat])
-  }
-
-  // Bed, pillows and bedside lamp.
-  box(-1.15, -1.07, -.97, 1.66, .26, 1.24, 420, walnut)
-  box(-1.12, -.84, -.97, 1.6, .22, 1.2, 760, 0x2f6b63)
-  box(-1.75, -.66, -1.25, .34, .12, .5, 130, cream)
-  box(-1.75, -.66, -.7, .34, .12, .5, 130, oat)
-  box(-.1, -1, -1.4, .34, .4, .34, 260, walnut)
-  sphere(-.1, -.68, -1.4, .14, 170, gold)
-
-  for (const x of [-1.5, -.95, -.4]) frame(x, .15, -1.58, .45, .5, 140, cream)
-  frame(-1.98, -.2, 0, 1, 1, 220, gold, true)
-  box(1.35, -.8, -1.25, 1.1, .06, .55, 330, walnut)
-  for (const x of [.85, 1.85]) box(x, -1, -1.25, .06, .4, .5, 100, walnut)
-
-  // Concentric rug stitching, the boy and the cat in the foreground.
-  for (const [rx, rz, n, color] of [[.85, .6, 520, cream], [.5, .35, 300, oat]]) {
-    for (let i = 0; i < n; i++) {
-      const a = random(0, 2 * Math.PI)
-      points.push([-.8 + Math.cos(a) * rx, -1.19, .95 + Math.sin(a) * rz, color])
-    }
-  }
-  sphere(-.8, -.55, .95, .17, 280, 0xf6d2b0)
-  sphere(-.8, -.44, .95, .19, 260, gold)
-  box(-.8, -.85, .95, .3, .36, .22, 330, 0x2b3f6b)
-  box(-.8, -1.1, .95, .5, .1, .3, 150, oat)
-  box(-.3, -1.08, 1.1, .2, .2, .2, 120, cream)
-  sphere(-.3, -.94, 1.1, .09, 70, cream)
-  return points
-}
-
-function particleGeometry(word: string) {
-  const glyphs = sampleWord(word)
-  const room = sampleRoom()
-  const positions = new Float32Array(count * 3)
-  const text = new Float32Array(count * 3)
-  const model = new Float32Array(count * 3)
-  const seeds = new Float32Array(count * 3)
-  const roomColors = new Uint8Array(count * 3)
-  function rgb(bytes: Uint8Array, offset: number, hex: number) {
-    bytes[offset] = hex >> 16
-    bytes[offset + 1] = (hex >> 8) & 255
-    bytes[offset + 2] = hex & 255
-  }
-  for (let i = 0; i < count; i++) {
-    const k = i * 3
-    const pixel = pick(glyphs)
-    const [x, y, z, color] = room[i] ?? pick(room)
-    positions.set([random(-8, 8), random(-4.5, 4.5), random(-5, 4)], k)
-    text.set([((pixel % 1200) - 600) * 7.6 / 1200, (150 - Math.floor(pixel / 1200)) * 1.9 / 300, random(-.28, .28)], k)
-    model.set([x, y, z], k)
-    seeds.set([Math.random(), Math.random(), Math.random()], k)
-    rgb(roomColors, k, color)
-  }
-
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new BufferAttribute(positions, 3))
-  geometry.setAttribute('aText', new BufferAttribute(text, 3))
-  geometry.setAttribute('aRoom', new BufferAttribute(model, 3))
-  geometry.setAttribute('aSeed', new BufferAttribute(seeds, 3))
-  geometry.setAttribute('aRoomColor', new BufferAttribute(roomColors, 3, true))
-  return geometry
+  geometry.setAttribute('glyph', new BufferAttribute(letters, 2))
+  geometry.setAttribute('seed', new BufferAttribute(seeds, 4))
+  const material = new ShaderMaterial({
+    transparent: true, depthWrite: false, blending: AdditiveBlending,
+    uniforms: {
+      time: { value: 0 }, play: { value: 0 }, height: { value: 0 },
+      scale: { value: new Vector2() }, size: { value: 1 }, sky: { value: new Color() },
+    },
+    vertexShader: `
+      attribute vec4 seed;
+      attribute vec2 glyph;
+      uniform float time, play, size, height;
+      uniform vec2 scale;
+      uniform vec3 sky;
+      varying vec4 tint;
+      varying float flare;
+      const float tau = 6.2831853;
+      const vec3 gold = vec3(1.,.63,.27);
+      const vec3 ivory = vec3(1.,.91,.7);
+      vec2 rotate(vec2 v, float a) {
+        return mat2(cos(a),sin(a),-sin(a),cos(a)) * v;
+      }
+      void main() {
+        float a = seed.x, b = seed.y, c = seed.z;
+        float pulse = .55 + .45 * sin(time * (2. + 3. * a) + b * 81.);
+        flare = 0.;
+        float diameter;
+        if (seed.w == -1.) {
+          // Distant stars, with occasional defocused sparks in front of the lens.
+          vec2 p = vec2(a,b) * 2.22 - 1.11;
+          p += vec2(sin(time * .45 + a * 24.),time * .64) * (.005 + .025 * c);
+          p = mod(p + 1.11,2.22) - 1.11;
+          gl_Position = vec4(p,.999,1.);
+          flare = step(.975,c);
+          diameter = 1. + 3.8 * c * c + flare * (7. + 12. * pulse);
+          float alpha = (.18 + .72 * pulse) * (.35 + .65 * c);
+          if (c > .994) { diameter = 30. + 36. * pulse; alpha *= .13; flare = 0.; }
+          tint = vec4(mix(sky,ivory,b), alpha);
+        } else if (seed.w >= 0.) {
+          // One comet loops around the title, then falls into orbit around the model.
+          float tail = seed.w;
+          float angle = time * 2.6 - 2.5 - tail * tau;
+          float form = smoothstep(2.05,3.32,play);
+          float scatter = (b - .5) * (.001 + .067 * tail * tail) * step(.44,a);
+          vec2 ring = vec2(.651,.238) * (1. + scatter) * vec2(cos(angle), sin(angle));
+          vec4 titleOrbit = vec4(rotate(ring,.205) * scale,.6,1.);
+          vec3 path = vec3(3.58 * cos(angle),.69 + .52 * cos(angle),-3.24 * sin(angle));
+          vec4 orbit = projectionMatrix * modelViewMatrix * vec4(path * (1. + scatter),1.);
+          gl_Position = mix(titleOrbit * orbit.w, orbit, form);
+          float head = 1. - smoothstep(0.,.013,tail);
+          flare = 1. - step(.0005,tail);
+          diameter = 1.35 + c * c * 2. + head * 6. + flare * 39.;
+          tint = vec4(mix(gold,ivory,c), (.07 + pow(1. - tail,4.) * .6 + head) * (.4 + .6 * pulse) + flare);
+        } else {
+          // A ribbon of light contracts into the word. Each point then flies to a
+          // sampled surface, reaching the lower boards before the upper trim.
+          float arrive = smoothstep(0.,.91,play - .35 * (glyph.x + .5) - .25 * b);
+          float level = position.y + .16 * position.x + .1 * position.z;
+          float form = smoothstep(0.,.95,play - 2. - .15 * level - .28 * c);
+          float angle = tau * a + 2.35 * play + 1.3 * arrive;
+          float radius = .58 + (b - .5) * (.13 + .52 * c) + .32 * pow(c,8.);
+          vec2 ribbon = vec2(cos(angle),.43 * sin(angle)) * radius;
+          ribbon.y += .082 * sin(3. * angle + b * 2. + play);
+          ribbon = rotate(ribbon,.32);
+          vec2 letter = glyph * (.955 + .025 * play) + vec2(0.,.034);
+          vec2 p = mix(ribbon, letter, arrive);
+          p = rotate(p, form * 2.9);
+          p += vec2(cos(angle),sin(angle)) * form * (1. - form) * (.28 + .78 * b);
+          vec4 dest = projectionMatrix * modelViewMatrix * vec4(position,1.);
+          gl_Position = mix(vec4(p * scale,.2,1.) * dest.w, dest, form);
+          float shine = exp(-18. * abs(glyph.x - (play - 1.66) * 1.23)) * arrive;
+          float edge = 1. - smoothstep(.0,.4,abs(level - height));
+          float fade = 1. - smoothstep(-.19,.39,height - level);
+          float glint = step(.998,c) * pulse;
+          flare = glint;
+          diameter = 1.7 + 3. * c * c + .65 * arrive * (1. - form) + 2.1 * shine + 2. * edge + glint * 21.;
+          vec3 color = mix(sky, gold, smoothstep(.13,.86,b));
+          color = mix(color, mix(gold,ivory,a), arrive * (1. - form));
+          tint = vec4(color + shine * .36, fade * (.27 + .44 * pulse + .2 * arrive + edge * .55));
+        }
+        tint.a *= 1. - smoothstep(4.55,5.2,play);
+        gl_PointSize = max(1.25,diameter * size);
+      }`,
+    fragmentShader: `
+      varying vec4 tint;
+      varying float flare;
+      void main() {
+        vec2 p = abs(gl_PointCoord * 2. - 1.);
+        float r = length(p);
+        float glow = exp(-5. * r * r);
+        float crossLight = exp(-35. * min(p.x,p.y)) * (1. - smoothstep(0.,1.,r));
+        gl_FragColor = vec4(tint.rgb,tint.a * mix(glow, .23 * glow + crossLight * 2.,flare));
+      }`,
+  })
+  const dust = new Points(geometry, material)
+  dust.frustumCulled = false
+  return dust
+}
+
+function makeWindow() {
+  const pane = new Mesh(new PlaneGeometry(2.48, 1.62), new ShaderMaterial({
+    transparent: true,
+    uniforms: {
+      sky: { value: new Color() }, daylight: { value: 0 }, height: { value: 0 }, open: { value: 0 },
+    },
+    vertexShader: `
+      varying vec2 v;
+      varying vec3 p;
+      void main() {
+        v = uv;
+        p = position + modelMatrix[3].xyz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+      }`,
+    fragmentShader: `
+      varying vec2 v;
+      varying vec3 p;
+      uniform float height, daylight, open;
+      uniform vec3 sky;
+      void main() {
+        if (height < p.y + .16 * p.x + .1 * p.z) discard;
+        vec2 q = (v - vec2(.66,.7)) * vec2(1.53,1.);
+        float r = length(q);
+        vec3 horizon = mix(vec3(.79,.49,.63),vec3(1.,.86,.62),daylight);
+        vec3 c = mix(horizon,sky,smoothstep(.16,.98,v.y));
+        float star = step(.974, fract(sin(dot(floor(v * 34.),vec2(31.3,12.7))) * 915.));
+        c += star * (1. - smoothstep(.0,.12,length(fract(v * 34.)-.5))) * (1.-daylight);
+        c += vec3(1.,.77,.46) * (.6 * exp(-8. * r) + 1.-smoothstep(.092,.1,r));
+        float hill = .31 + .052 * cos(12. * v.x) + .033 * sin(19. * v.x);
+        if (v.y < hill) c = mix(vec3(.26,.28,.49),vec3(.35,.57,.58),daylight);
+        // Pass through the disc of light. Its feathered edge uncovers the live room.
+        float iris = smoothstep(-.17, .09, .47 * open - .17 - r);
+        vec3 bloom = vec3(1.,.73,.46) * open * exp(-3. * r);
+        gl_FragColor = vec4(c + bloom, 1. - iris);
+      }`,
+  }))
+  pane.position.set(.62, 1.84, -1.84)
+  return pane
 }
 
 export function createIntroParticles(canvas: HTMLCanvasElement, word: string) {
-  const geometry = particleGeometry(word)
-  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: 'low-power' })
+  const { mesh, sampler } = makeMiniature()
+  const dust = makeDust(word, sampler)
+  const pane = makeWindow()
+  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' })
   renderer.setClearColor(0, 0)
   const scene = new Scene()
-  const camera = new PerspectiveCamera(45, 1, .1, 100)
-  const uniforms = {
-    uWord: { value: 0 }, uRoom: { value: 0 }, uTime: { value: 0 },
-    uFit: { value: 1 }, uSize: { value: 36 }, uSweep: { value: -6 },
-    uSky: { value: new Color() }, uSun: { value: new Color() },
-    uRay: { value: new Color() }, uDust: { value: new Color() }, uAmbient: { value: 1 },
-  }
-  const material = new ShaderMaterial({
-    uniforms, transparent: true, depthWrite: false,
-    vertexShader: `
-      uniform float uWord, uRoom, uTime, uFit, uSize, uSweep;
-      uniform vec3 uSky, uSun, uRay, uDust;
-      uniform float uAmbient;
-      attribute vec3 aText, aRoom, aSeed, aRoomColor;
-      varying vec3 vColor;
-      varying float vAlpha;
-      void main() {
-        float word = smoothstep(aSeed.x * .45, aSeed.x * .45 + .55, uWord);
-        float room = smoothstep(aSeed.y * .45, aSeed.y * .45 + .55, uRoom);
-        vec3 p = mix(mix(position, aText * uFit, word), aRoom * uFit, room);
-        float motion = word * (1. - word) + room * (1. - room);
-        float angle = motion * 7. * (aSeed.z - .5);
-        p.xz = mat2(cos(angle), -sin(angle), sin(angle), cos(angle)) * p.xz;
-        vec3 noise = vec3(sin(uTime * .9 + aSeed.z * 40. + p.y * 1.3),
-                          cos(uTime * .8 + aSeed.x * 37. + p.x * 1.1),
-                          sin(uTime * .7 + aSeed.y * 29. + p.z));
-        p += noise * (motion * 1.5 + (1. - word) * .3 + .012) * mix(1., uFit, word);
-        float sweep = (1. - smoothstep(0., .9, abs(p.x / uFit - uSweep))) * word * (1. - room);
-        vec4 mv = modelViewMatrix * vec4(p, 1.);
-        gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp(uSize * (.55 + aSeed.z * .9) * (1. + motion * 2. + sweep * 1.4)
-                             * mix(1., uFit, word) / max(.1, -mv.z), 1., 100.);
-        float glint = smoothstep(.72, .98, aSeed.z);
-        vec3 dust = mix(mix(uSky, uSun, aSeed.x), uDust, glint);
-        vec3 lettering = mix(mix(uSun, uRay, aSeed.y), uDust, glint);
-        vec3 roomLight = mix(vec3(1.), mix(uSky, uSun, .4), .55) * (.52 + .5 * uAmbient);
-        // Keep a pool of lamplight around the sampled bedside lamp as daylight fades.
-        vec3 toLamp = aRoom - vec3(-.1, -.68, -1.4);
-        float lamp = exp(-2. * dot(toLamp, toLamp)) * (1. - .75 * uAmbient);
-        vec3 miniature = mix(aRoomColor * roomLight, aRoomColor * uDust + .15 * uDust, lamp);
-        vColor = mix(mix(dust, lettering, word), miniature, room) + .48 * uRay * sweep;
-        vAlpha = .62 + .38 * aSeed.x;
-      }`,
-    fragmentShader: `
-      varying vec3 vColor;
-      varying float vAlpha;
-      void main() {
-        float d = length(gl_PointCoord - .5);
-        if (d > .5) discard;
-        gl_FragColor = vec4(vColor, (1. - smoothstep(.12, .5, d)) * vAlpha);
-      }`,
-  })
-  const cloud = new Points(geometry, material)
-  cloud.frustumCulled = false
-  scene.add(cloud)
+  scene.add(mesh, pane, dust)
+  const camera = new PerspectiveCamera(34, 1, .025, 90)
+  const target = new Vector3()
+  const u = dust.material.uniforms
+  const room = mesh.material.uniforms
+  const glass = pane.material.uniforms
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas
     if (!width || !height) return
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.75)
     renderer.setPixelRatio(dpr)
     renderer.setSize(width, height, false)
     camera.aspect = width / height
     camera.updateProjectionMatrix()
-    uniforms.uFit.value = Math.min(1, camera.aspect * .97)
-    uniforms.uSize.value = 36 * dpr * height / 800
+    const span = Math.min(width * .76, height * .99)
+    u.scale.value.set(2 * span / width, 2 * span / height)
+    u.size.value = dpr * Math.max(.46, Math.min(1.45, span / 680))
   }
   resize()
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
-  let pointerX = 0, pointerY = 0
-  let tiltX = 0, tiltY = 0
+  let pointerX = 0, pointerY = 0, tiltX = 0, tiltY = 0
   function move(event: PointerEvent) {
     pointerX = event.clientX / window.innerWidth * 2 - 1
     pointerY = event.clientY / window.innerHeight * 2 - 1
   }
   window.addEventListener('pointermove', move, { passive: true })
 
-  let currentTheme: LightingTheme | undefined
+  const sky = new Color()
+  const blue = new Color(.36, .68, 1)
   return {
-    draw(progress: number, seconds: number, theme: LightingTheme) {
-      if (theme !== currentTheme) {
-        // The unlit shader mixes display-space RGB, matching the miniature's byte colors.
-        uniforms.uSky.value.set(theme.skyColor).convertLinearToSRGB()
-        uniforms.uSun.value.set(theme.sunColor).convertLinearToSRGB()
-        uniforms.uRay.value.set(theme.rayColor).convertLinearToSRGB()
-        uniforms.uDust.value.set(theme.dustColor).convertLinearToSRGB()
-        uniforms.uAmbient.value = theme.ambientIntensity
-        currentTheme = theme
-      }
-      const word = MathUtils.clamp((progress - .05) / .4, 0, 1)
-      const room = MathUtils.clamp((progress - .55) / .33, 0, 1)
-      const turn = MathUtils.smoothstep(room, 0, 1)
-      const fly = MathUtils.smoothstep(progress, .9, 1)
-      tiltX += (pointerX - tiltX) * .05
-      tiltY += (pointerY - tiltY) * .05
-      uniforms.uWord.value = word
-      uniforms.uRoom.value = room
-      uniforms.uTime.value = seconds
-      uniforms.uSweep.value = ((seconds * .9) % 2.4) * 5 - 6
-      cloud.rotation.y = MathUtils.lerp(seconds * .04 * (1 - word), -.6, turn) + tiltX * .16
-      cloud.rotation.x = .4 * turn + tiltY * .08
-      camera.position.set(0, -fly * .35, MathUtils.lerp(9, 1.6 * uniforms.uFit.value, fly * fly))
-      camera.lookAt(0, -fly * .3, 0)
+    draw(play: number, time: number, theme: LightingTheme) {
+      const daylight = theme.id === 'night' ? 0 : theme.id === 'morning' ? 1 : .72
+      sky.set(theme.skyColor).convertLinearToSRGB()
+      glass.sky.value.copy(sky)
+      room.sky.value.set(sky.r, sky.g, sky.b)
+      u.sky.value.copy(sky).lerp(blue, .52)
+      room.daylight.value = glass.daylight.value = daylight
+      u.time.value = time
+      u.play.value = play
+      u.height.value = room.height.value = glass.height.value = (play - 2.89) * 3.66 - .94
+      const open = smooth(play, 5.2, 5.98)
+      glass.open.value = open
+      mesh.visible = pane.visible = play >= 2.89
+      dust.visible = play < 5.2
+      tiltX += (pointerX - tiltX) * .07
+      tiltY += (pointerY - tiltY) * .07
+      const align = smooth(play, 4.25, 5.46)
+      const turn = smooth(play, 2.12, 4.86)
+      const theta = (1.14 - .62 * turn + .135 * tiltX) * (1 - align)
+      const pitch = (.54 - .115 * turn + .07 * tiltY) * (1 - align)
+      const distance = Math.max(12.7, 12.1 / camera.aspect) - .92 * turn
+      const push = smooth(play, 4.35, 6)
+      // Interpolate magnification logarithmically, so portrait screens land in the same window.
+      const radius = distance * Math.pow(.14 / distance, push * push)
+      target.set(0, .97 + .044 * Math.sin(time * 2), 0).lerp(windowTarget, align)
+      camera.position.setFromSphericalCoords(radius, Math.PI / 2 - pitch, theta).add(target)
+      camera.lookAt(target)
       renderer.render(scene, camera)
-      return MathUtils.smoothstep(fly, .55, 1)
+      return open
     },
     dispose() {
       observer.disconnect()
       window.removeEventListener('pointermove', move)
-      geometry.dispose()
-      material.dispose()
+      for (const obj of [mesh, dust, pane]) {
+        obj.geometry.dispose()
+        obj.material.dispose()
+      }
       renderer.dispose()
       renderer.forceContextLoss()
     },
