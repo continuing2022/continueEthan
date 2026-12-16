@@ -548,7 +548,7 @@ export function NoteDeleteConfirm({
   return (
     <div className="note-delete-confirm" role="alertdialog" aria-label={`确认删除笔记：${title}`}>
       <span className="note-delete-confirm__msg">
-        {error ? `删除失败：${error}` : `确定从 Supabase 永久删除「${title}」吗？`}
+        {error ? `删除失败：${error}` : `确定删除「${title}」吗？删除后将归档，不再公开展示。`}
       </span>
       <div className="note-delete-confirm__btns">
         <button

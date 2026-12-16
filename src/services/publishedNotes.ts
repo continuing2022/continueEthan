@@ -470,6 +470,8 @@ export async function updatePublishedNote(
   return { entry: rowToEntry(rows[0]), content }
 }
 
+// knowledge_cards 的 DELETE 权限被共享 schema 有意收回（grant 只有 select / insert / update），
+// 因此删除沿用 Driftglass 的归档语义：把 status 置为 archived，公开读取（status=eq.published）即不可见。
 export async function deletePublishedNote(id: string): Promise<void> {
   const { headers, authenticated } = await buildMutationHeaders()
   const url = new URL('/rest/v1/knowledge_cards', projectUrl)
@@ -479,8 +481,9 @@ export async function deletePublishedNote(id: string): Promise<void> {
   }).toString()
 
   const response = await fetch(url, {
-    method: 'DELETE',
+    method: 'PATCH',
     headers,
+    body: JSON.stringify({ status: 'archived', modified_ts: new Date().toISOString() }),
   })
 
   if (!response.ok) {
@@ -494,7 +497,7 @@ export async function deletePublishedNote(id: string): Promise<void> {
     }
     const existing = await loadPublishedBody(id).catch(() => undefined)
     if (existing !== undefined) {
-      throw new NoteAuthRequiredError('当前凭证没有删除这篇笔记的权限，请检查 RLS 策略或使用 Secret Key。')
+      throw new NoteAuthRequiredError('当前账号没有删除这篇笔记的权限，请确认邮箱已加入 app_owners 白名单或改用 Secret Key。')
     }
   }
 }
