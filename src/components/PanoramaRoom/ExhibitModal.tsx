@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { cards, type CardId } from '../../config/cards'
 import { content, resumeProfile } from '../../pages/content'
-import type { ExhibitSelection } from './WallExhibits'
+import { NOTE_CATEGORIES } from '../../services/publishedNotes'
+import { NoteDeleteConfirm, NoteEditor } from '../NoteEditor'
+import { NotesAuthBadge, NotesStatus, PublishedNoteBody, usePublishedNotes } from '../PublishedNotes'
 import { ProjectMedia } from './ProjectMedia'
-import { NotesStatus, PublishedNoteBody, usePublishedNotes } from '../PublishedNotes'
+import type { ExhibitSelection } from './WallExhibits'
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -14,27 +16,9 @@ function getFocusableElements(container: HTMLElement): HTMLElement[] {
   )
 }
 
-const draftKey = 'continue-diary-2026-12'
-
-function DecemberDraft() {
-  const [text, setText] = useState(() => {
-    try { return localStorage.getItem(draftKey) ?? '' } catch { return '' }
-  })
-  const [storageFailed, setStorageFailed] = useState(false)
-  return (
-    <label className="diary-draft">
-      这个月，写点什么？
-      <textarea value={text} onChange={event => {
-        const value = event.target.value
-        setText(value)
-        try {
-          localStorage.setItem(draftKey, value)
-          setStorageFailed(false)
-        } catch { setStorageFailed(true) }
-      }} />
-      <small role="status">{storageFailed ? '浏览器无法保存，请在关闭前复制草稿。' : '草稿自动保存在当前浏览器。'}</small>
-    </label>
-  )
+function getCategoryLabel(category?: string): string | null {
+  if (!category) return null
+  return NOTE_CATEGORIES.find((c) => c.value === category)?.label ?? null
 }
 
 export function ExhibitModal({
@@ -54,7 +38,19 @@ export function ExhibitModal({
   const previousFocusRef = useRef<HTMLElement | null>(null)
   const wasOpenRef = useRef(false)
   const isOpen = Boolean(selection)
-  const { notes } = usePublishedNotes()
+  const { notes, deleteNote } = usePublishedNotes()
+
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+
+  // Reset inline edit/delete states when switching entries or closing
+  useEffect(() => {
+    setEditingNoteId(null)
+    setConfirmDeleteId(null)
+    setDeleteError('')
+  }, [selection?.section, selection?.entryId, selection?.draft])
 
   // Capture trigger focus when opening and restore it when closing
   useEffect(() => {
@@ -119,6 +115,9 @@ export function ExhibitModal({
   const activeEntry = list[activeIndex] ?? list[0]
   const sectionMeta = cards[section]
   const activeTabId = `exhibit-tab-${activeEntry?.id}`
+  const isEditingCurrent = Boolean(section === 'notes' && activeEntry && editingNoteId === activeEntry.id)
+  const isDeletingCurrent = Boolean(section === 'notes' && activeEntry && confirmDeleteId === activeEntry.id)
+  const categoryLabel = section === 'notes' ? getCategoryLabel(activeEntry?.category) : null
 
   function handleTabKeyDown(e: ReactKeyboardEvent<HTMLButtonElement>, idx: number) {
     let nextIdx: number | null = null
@@ -131,6 +130,28 @@ export function ExhibitModal({
     const nextItem = list[nextIdx]
     onSelect({ section, entryId: nextItem.id })
     tabRefs.current[nextIdx]?.focus()
+  }
+
+  async function handleConfirmDelete() {
+    if (!activeEntry || deleting) return
+    const targetId = activeEntry.id
+    const fallbackEntry = list[activeIndex + 1] ?? list[activeIndex - 1]
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      const ok = await deleteNote(targetId)
+      if (!ok) return
+      setConfirmDeleteId(null)
+      if (fallbackEntry) {
+        onSelect({ section: 'notes', entryId: fallbackEntry.id })
+      } else {
+        onSelect({ section: 'notes' })
+      }
+    } catch (err) {
+      setDeleteError((err as Error).message || '请稍后重试')
+    } finally {
+      setDeleting(false)
+    }
   }
 
   return (
@@ -148,10 +169,22 @@ export function ExhibitModal({
         aria-labelledby="exhibit-modal-title"
       >
         <header className="exhibit-modal__header">
-          <div>
-            <span className="exhibit-modal__section">{sectionMeta.title} · {sectionMeta.caption}</span>
-            <h2 id="exhibit-modal-title">{selection.draft ? '新笔记' : activeEntry?.title ?? sectionMeta.title}</h2>
-            <p className="exhibit-modal__meta">{selection.draft ? '2026.12' : activeEntry?.meta}</p>
+          <div className="exhibit-modal__title-wrap">
+            <span className="exhibit-modal__section">
+              {sectionMeta.title} · {sectionMeta.caption}
+            </span>
+            <h2 id="exhibit-modal-title">
+              {selection.draft
+                ? '新建 Markdown 笔记'
+                : isEditingCurrent
+                  ? `编辑 · ${activeEntry.title}`
+                  : activeEntry?.title ?? sectionMeta.title}
+            </h2>
+            <p className="exhibit-modal__meta">
+              {selection.draft
+                ? '同步发布至 Supabase knowledge_cards'
+                : [activeEntry?.meta, categoryLabel].filter(Boolean).join(' · ')}
+            </p>
           </div>
           <button
             ref={closeBtnRef}
@@ -164,106 +197,212 @@ export function ExhibitModal({
           </button>
         </header>
 
-        {selection.draft ? <DecemberDraft /> : !activeEntry ? <div className="exhibit-modal__body"><NotesStatus /></div> : <>
-        <div className="exhibit-modal__tabs" role="tablist" aria-label={`${sectionMeta.title}条目切换`}>
-          {list.map((item, idx) => {
-            const selected = item.id === activeEntry.id
-            return (
-              <button
-                key={item.id}
-                ref={(el) => {
-                  tabRefs.current[idx] = el
-                }}
-                id={`exhibit-tab-${item.id}`}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                aria-controls="exhibit-tabpanel"
-                tabIndex={selected ? 0 : -1}
-                className="exhibit-modal__tab"
-                data-selected={selected || undefined}
-                onClick={() => onSelect({ section, entryId: item.id })}
-                onKeyDown={(e) => handleTabKeyDown(e, idx)}
-              >
-                {item.title}
-              </button>
-            )
-          })}
-        </div>
+        {section === 'notes' && (
+          <div className="exhibit-modal__note-bar">
+            <NotesAuthBadge />
+            <div className="exhibit-modal__note-actions">
+              {!selection.draft && (
+                <button
+                  type="button"
+                  className="note-btn note-btn--accent note-btn--sm"
+                  onClick={() => onSelect({ section: 'notes', draft: true })}
+                >
+                  ＋ 新建笔记
+                </button>
+              )}
+              {!selection.draft && activeEntry && (
+                <>
+                  <button
+                    type="button"
+                    className="note-btn note-btn--sm"
+                    onClick={() => {
+                      setConfirmDeleteId(null)
+                      setEditingNoteId(isEditingCurrent ? null : activeEntry.id)
+                    }}
+                  >
+                    {isEditingCurrent ? '返回阅读' : '✎ 编辑'}
+                  </button>
+                  <button
+                    type="button"
+                    className="note-btn note-btn--danger note-btn--sm"
+                    disabled={deleting}
+                    onClick={() => {
+                      setDeleteError('')
+                      setConfirmDeleteId(isDeletingCurrent ? null : activeEntry.id)
+                    }}
+                  >
+                    🗑 删除
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
 
-        <div
-          id="exhibit-tabpanel"
-          role="tabpanel"
-          aria-labelledby={activeTabId}
-          className="exhibit-modal__body"
-        >
-          {section === 'projects' && <ProjectMedia key={activeEntry.id} entry={activeEntry} />}
+        {isDeletingCurrent && activeEntry && (
+          <div className="exhibit-modal__confirm-wrap">
+            <NoteDeleteConfirm
+              title={activeEntry.title}
+              deleting={deleting}
+              error={deleteError}
+              onConfirm={() => void handleConfirmDelete()}
+              onCancel={() => {
+                setConfirmDeleteId(null)
+                setDeleteError('')
+              }}
+            />
+          </div>
+        )}
 
-          {section === 'resume' && (
-            <div className="resume-card-sheet">
-              <div className="resume-card-sheet__head">
-                <div>
-                  <strong>{resumeProfile.name}</strong>
-                  <span>{resumeProfile.role}</span>
+        {selection.draft ? (
+          <NoteEditor
+            key="modal-create-note"
+            mode="create"
+            inModal
+            onSaved={(saved) => onSelect({ section: 'notes', entryId: saved.id })}
+            onCancel={
+              notes.length > 0
+                ? () => onSelect({ section: 'notes', entryId: notes[0].id })
+                : onClose
+            }
+          />
+        ) : !activeEntry ? (
+          <div className="exhibit-modal__body">
+            <NotesStatus />
+          </div>
+        ) : isEditingCurrent ? (
+          <NoteEditor
+            key={`modal-edit-${activeEntry.id}`}
+            mode="edit"
+            entry={activeEntry}
+            inModal
+            onSaved={(saved) => {
+              setEditingNoteId(null)
+              onSelect({ section: 'notes', entryId: saved.id })
+            }}
+            onCancel={() => setEditingNoteId(null)}
+          />
+        ) : (
+          <>
+            <div
+              className="exhibit-modal__tabs"
+              role="tablist"
+              aria-label={`${sectionMeta.title}条目切换`}
+            >
+              {list.map((item, idx) => {
+                const selected = item.id === activeEntry.id
+                return (
+                  <button
+                    key={item.id}
+                    ref={(el) => {
+                      tabRefs.current[idx] = el
+                    }}
+                    id={`exhibit-tab-${item.id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    aria-controls="exhibit-tabpanel"
+                    tabIndex={selected ? 0 : -1}
+                    className="exhibit-modal__tab"
+                    data-selected={selected || undefined}
+                    onClick={() => onSelect({ section, entryId: item.id })}
+                    onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                  >
+                    {item.title}
+                  </button>
+                )
+              })}
+            </div>
+
+            <div
+              id="exhibit-tabpanel"
+              role="tabpanel"
+              aria-labelledby={activeTabId}
+              className="exhibit-modal__body"
+            >
+              {section === 'projects' && <ProjectMedia key={activeEntry.id} entry={activeEntry} />}
+
+              {section === 'resume' && (
+                <div className="resume-card-sheet">
+                  <div className="resume-card-sheet__head">
+                    <div>
+                      <strong>{resumeProfile.name}</strong>
+                      <span>{resumeProfile.role}</span>
+                    </div>
+                    <small>{resumeProfile.location}</small>
+                  </div>
+                  <div className="resume-card-sheet__contacts">
+                    {resumeProfile.email ? (
+                      <a href={`mailto:${resumeProfile.email}`}>{resumeProfile.email}</a>
+                    ) : (
+                      <span>{resumeProfile.contactNote}</span>
+                    )}
+                    <a href={resumeProfile.githubUrl} target="_blank" rel="noreferrer">
+                      {resumeProfile.github}
+                    </a>
+                    <span>{resumeProfile.status}</span>
+                  </div>
                 </div>
-                <small>{resumeProfile.location}</small>
-              </div>
-              <div className="resume-card-sheet__contacts">
-                {resumeProfile.email ? (
-                  <a href={`mailto:${resumeProfile.email}`}>{resumeProfile.email}</a>
-                ) : (
-                  <span>{resumeProfile.contactNote}</span>
-                )}
-                <a href={resumeProfile.githubUrl} target="_blank" rel="noreferrer">
-                  {resumeProfile.github}
+              )}
+
+              {section === 'notes' ? (
+                <>
+                  {activeEntry.detail && (
+                    <p className="exhibit-modal__note-summary">{activeEntry.detail}</p>
+                  )}
+                  <div className="exhibit-modal__note-paper">
+                    <PublishedNoteBody key={activeEntry.id} entry={activeEntry} />
+                  </div>
+                </>
+              ) : (
+                <p className="exhibit-modal__detail">{activeEntry.detail}</p>
+              )}
+
+              {activeEntry.highlights && activeEntry.highlights.length > 0 && (
+                <div className="exhibit-modal__highlights">
+                  <h3>核心亮点</h3>
+                  <ul>
+                    {activeEntry.highlights.map((h) => (
+                      <li key={h}>{h}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {activeEntry.linkUrl && (
+                <a
+                  className="project-repository"
+                  href={activeEntry.linkUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {activeEntry.linkLabel}
                 </a>
-                <span>{resumeProfile.status}</span>
-              </div>
+              )}
+
+              {activeEntry.tags && activeEntry.tags.length > 0 && (
+                <div className="exhibit-modal__tags">
+                  {activeEntry.tags.map((t) => (
+                    <span key={t}>{t}</span>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
 
-          {section === 'notes' ? <PublishedNoteBody key={activeEntry.id} entry={activeEntry} /> :
-            <p className="exhibit-modal__detail">{activeEntry.detail}</p>}
-
-          {activeEntry.highlights && activeEntry.highlights.length > 0 && (
-            <div className="exhibit-modal__highlights">
-              <h3>核心亮点</h3>
-              <ul>
-                {activeEntry.highlights.map((h) => (
-                  <li key={h}>{h}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {activeEntry.linkUrl && (
-            <a className="project-repository" href={activeEntry.linkUrl} target="_blank" rel="noreferrer">
-              {activeEntry.linkLabel}
-            </a>
-          )}
-
-          {activeEntry.tags && activeEntry.tags.length > 0 && (
-            <div className="exhibit-modal__tags">
-              {activeEntry.tags.map((t) => (
-                <span key={t}>{t}</span>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <footer className="exhibit-modal__footer">
-          <button type="button" className="exhibit-modal__btn-ghost" onClick={onClose}>
-            继续逛房间
-          </button>
-          <button
-            type="button"
-            className="exhibit-modal__btn-primary"
-            onClick={() => onNavigateSection(section, activeEntry.id)}
-          >
-            打开完整「{sectionMeta.title}」页面 →
-          </button>
-        </footer>
-        </>}
+            <footer className="exhibit-modal__footer">
+              <button type="button" className="exhibit-modal__btn-ghost" onClick={onClose}>
+                继续逛房间
+              </button>
+              <button
+                type="button"
+                className="exhibit-modal__btn-primary"
+                onClick={() => onNavigateSection(section, activeEntry.id)}
+              >
+                打开完整「{sectionMeta.title}」页面 →
+              </button>
+            </footer>
+          </>
+        )}
       </div>
     </div>
   )

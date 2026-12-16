@@ -14,12 +14,14 @@ import type { RoomFinish } from './roomToon'
 import { paintConfetti, textileTexture } from './textilePatterns'
 import { bedFabrics } from './bedFabrics'
 import { shiroCushion } from './shiroCushion'
+import shiroProfiles from './shiroProfile.json'
 
 type Cushion = 'shin-chan' | 'shiro'
 
 const ink = '#2A1D1B'
 const peach = '#F9B07E'
-const ivory = '#FFF7EA'
+const shiroWhite = '#FFFDF8'
+const collarBlue = '#42A5E0'
 const shirtRed = '#DC392F'
 
 function ellipse(
@@ -35,6 +37,158 @@ function ellipse(
   ctx.ellipse(x, y, rx, ry, tilt, 0, Math.PI * 2)
   ctx.fillStyle = color
   ctx.fill()
+}
+
+// Trace a smoothed closed polar contour from shiroProfile.json using midpoint quadratic curves.
+function traceShiroProfile(
+  ctx: Pick<CanvasRenderingContext2D, 'moveTo' | 'quadraticCurveTo' | 'closePath'>,
+  partIndex: number,
+  mapX: (x: number) => number,
+  mapY: (y: number) => number,
+) {
+  const { cx, cy, radii } = shiroProfiles[partIndex]
+  const n = radii.length
+  const step = partIndex === 0 ? 2 : 1
+  const xs: number[] = []
+  const ys: number[] = []
+  for (let i = 0; i < n; i += step) {
+    const r =
+      (radii[(i - 2 + n) % n] +
+        2 * radii[(i - 1 + n) % n] +
+        4 * radii[i] +
+        2 * radii[(i + 1) % n] +
+        radii[(i + 2) % n]) /
+      10
+    const theta = (i * Math.PI * 2) / n
+    xs.push(mapX(cx + r * Math.cos(theta)))
+    ys.push(mapY(cy + r * Math.sin(theta)))
+  }
+  const m = xs.length
+  ctx.moveTo((xs[m - 1] + xs[0]) * 0.5, (ys[m - 1] + ys[0]) * 0.5)
+  for (let i = 0; i < m; i++) {
+    const next = (i + 1) % m
+    ctx.quadraticCurveTo(xs[i], ys[i], (xs[i] + xs[next]) * 0.5, (ys[i] + ys[next]) * 0.5)
+  }
+  ctx.closePath()
+}
+
+// Trace an outward-scalloped cotton-candy cloud silhouette (for Shiro's fluffy body & tail).
+function traceCloudLobes(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  lobes: number,
+  amp: number,
+  phase = 0,
+) {
+  const steps = 64
+  const xs: number[] = []
+  const ys: number[] = []
+  for (let i = 0; i < steps; i++) {
+    const theta = (i * Math.PI * 2) / steps
+    const puff = 1 + amp * Math.abs(Math.sin((lobes * theta) / 2 + phase))
+    xs.push(cx + rx * puff * Math.cos(theta))
+    ys.push(cy + ry * puff * Math.sin(theta))
+  }
+  ctx.beginPath()
+  ctx.moveTo((xs[steps - 1] + xs[0]) * 0.5, (ys[steps - 1] + ys[0]) * 0.5)
+  for (let i = 0; i < steps; i++) {
+    const next = (i + 1) % steps
+    ctx.quadraticCurveTo(xs[i], ys[i], (xs[i] + xs[next]) * 0.5, (ys[i] + ys[next]) * 0.5)
+  }
+  ctx.closePath()
+}
+
+// Paint Shiro's fluffy cloud head, floppy side ears, and peaceful face matching the bed's Shiro cushion.
+function paintShiroHead(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  scale: number,
+  lineWidth: number,
+) {
+  const mpX = (x: number) => cx + (x + 18) * scale
+  const mpY = (y: number) => cy + (y + 11) * scale
+
+  ctx.save()
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
+
+  // Floppy left & right ears tucked behind the fluffy cheeks (profiles[1] and profiles[2])
+  for (const earIdx of [1, 2] as const) {
+    ctx.beginPath()
+    traceShiroProfile(ctx, earIdx, mpX, mpY)
+    ctx.fillStyle = shiroWhite
+    ctx.fill()
+    ctx.strokeStyle = ink
+    ctx.lineWidth = lineWidth * 0.96
+    ctx.stroke()
+  }
+
+  // Fluffy scalloped cotton-candy cloud head (profiles[0])
+  ctx.beginPath()
+  traceShiroProfile(ctx, 0, mpX, mpY)
+  ctx.fillStyle = shiroWhite
+  ctx.fill()
+  ctx.strokeStyle = ink
+  ctx.lineWidth = lineWidth * 1.08
+  ctx.stroke()
+
+  // High, wide-set arched eyebrows matching shiroStitches.png
+  ctx.strokeStyle = ink
+  ctx.lineWidth = lineWidth * 1.02
+  ctx.beginPath()
+  ctx.moveTo(mpX(-502), mpY(-46))
+  ctx.bezierCurveTo(mpX(-442), mpY(-162), mpX(-364), mpY(-165), mpX(-302), mpY(-82))
+  ctx.moveTo(mpX(276), mpY(-80))
+  ctx.bezierCurveTo(mpX(336), mpY(-162), mpX(410), mpY(-160), mpX(465), mpY(-66))
+  ctx.stroke()
+
+  // Gently wavy closed sleeping/happy eyes
+  ctx.lineWidth = lineWidth * 0.98
+  ctx.beginPath()
+  ctx.moveTo(mpX(-456), mpY(36))
+  ctx.bezierCurveTo(mpX(-412), mpY(31), mpX(-376), mpY(15), mpX(-332), mpY(21))
+  ctx.moveTo(mpX(294), mpY(26))
+  ctx.bezierCurveTo(mpX(336), mpY(23), mpX(378), mpY(33), mpX(432), mpY(35))
+  ctx.stroke()
+
+  // Four cute coral-pink diagonal curved blush ticks on each cheek
+  ctx.strokeStyle = '#EC7974'
+  ctx.lineWidth = lineWidth * 0.82
+  const blushStrokes: ReadonlyArray<readonly [number, number, number, number, number, number]> = [
+    [-456, 94, -478, 114, -470, 131],
+    [-414, 85, -431, 109, -420, 130],
+    [-364, 82, -376, 100, -370, 114],
+    [-326, 84, -331, 93, -325, 102],
+    [325, 89, 310, 105, 317, 122],
+    [371, 92, 353, 110, 357, 128],
+    [415, 100, 405, 115, 407, 130],
+    [456, 114, 451, 125, 446, 134],
+  ]
+  ctx.beginPath()
+  for (const [x0, y0, x1, y1, x2, y2] of blushStrokes) {
+    ctx.moveTo(mpX(x0), mpY(y0))
+    ctx.quadraticCurveTo(mpX(x1), mpY(y1), mpX(x2), mpY(y2))
+  }
+  ctx.stroke()
+
+  // Signature thick dark horizontal peanut/bar mouth with tiny downward center dip
+  ctx.fillStyle = ink
+  ctx.beginPath()
+  ctx.moveTo(mpX(-146), mpY(205))
+  ctx.bezierCurveTo(mpX(-146), mpY(185), mpX(-106), mpY(184), mpX(-52), mpY(189))
+  ctx.bezierCurveTo(mpX(-8), mpY(192), mpX(40), mpY(186), mpX(88), mpY(174))
+  ctx.bezierCurveTo(mpX(118), mpY(170), mpX(132), mpY(198), mpX(114), mpY(216))
+  ctx.bezierCurveTo(mpX(94), mpY(224), mpX(44), mpY(217), mpX(4), mpY(223))
+  ctx.quadraticCurveTo(mpX(-14), mpY(242), mpX(-28), mpY(223))
+  ctx.bezierCurveTo(mpX(-72), mpY(221), mpX(-146), mpY(227), mpX(-146), mpY(205))
+  ctx.closePath()
+  ctx.fill()
+
+  ctx.restore()
 }
 
 // Closed 2D silhouette on a 256×220 logical grid for the 3D stuffed plush cushions.
@@ -53,139 +207,117 @@ function traceCushionOutline(
     path.bezierCurveTo(148, 202, 82, 206, 48, 184)
     path.bezierCurveTo(28, 170, 22, 142, 26, 118)
   } else {
-    // Fluffy white Shiro / kitty-eared plush head with plump cheeks and top cap bump
-    path.moveTo(26, 98)
-    path.bezierCurveTo(14, 60, 26, 22, 60, 34)
-    path.bezierCurveTo(80, 42, 92, 30, 128, 30)
-    path.bezierCurveTo(164, 30, 176, 42, 196, 34)
-    path.bezierCurveTo(230, 22, 242, 60, 230, 98)
-    path.bezierCurveTo(248, 134, 234, 176, 194, 186)
-    path.bezierCurveTo(156, 202, 100, 202, 62, 186)
-    path.bezierCurveTo(22, 176, 8, 134, 26, 98)
+    // Fluffy cotton-candy Shiro cloud head contour
+    path.moveTo(31, 112)
+    path.bezierCurveTo(28, 74, 62, 50, 128, 52)
+    path.bezierCurveTo(194, 50, 228, 74, 225, 112)
+    path.bezierCurveTo(228, 150, 192, 172, 128, 170)
+    path.bezierCurveTo(64, 172, 28, 150, 31, 112)
   }
   path.closePath()
 }
 
 export function paintCharacterFace(ctx: CanvasRenderingContext2D, character: Cushion, withCollar = true) {
+  if (character === 'shiro') {
+    ctx.save()
+    if (withCollar) {
+      ctx.fillStyle = collarBlue
+      ctx.strokeStyle = ink
+      ctx.lineWidth = 5
+      ctx.lineJoin = 'round'
+      ctx.beginPath()
+      ctx.moveTo(76, 154)
+      ctx.quadraticCurveTo(128, 166, 180, 154)
+      ctx.lineTo(174, 180)
+      ctx.quadraticCurveTo(128, 192, 82, 180)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+    }
+    paintShiroHead(ctx, 128, 110, 0.164, 5.8)
+    ctx.restore()
+    return
+  }
+
   ctx.save()
   ctx.beginPath()
   traceCushionOutline(ctx, character)
-  ctx.fillStyle = character === 'shin-chan' ? peach : ivory
+  ctx.fillStyle = peach
   ctx.fill()
   ctx.save()
   ctx.clip()
 
-  if (character === 'shin-chan') {
-    // Red T-shirt collar/shoulder band along the lower rim (matching reference plush)
-    if (withCollar) {
-      ctx.beginPath()
-      ctx.moveTo(8, 134)
-      ctx.bezierCurveTo(54, 162, 136, 170, 204, 152)
-      ctx.lineTo(215, 220)
-      ctx.lineTo(8, 220)
-      ctx.closePath()
-      ctx.fillStyle = shirtRed
-      ctx.fill()
-      ctx.strokeStyle = ink
-      ctx.lineWidth = 5.5
-      ctx.beginPath()
-      ctx.moveTo(12, 135)
-      ctx.bezierCurveTo(56, 162, 136, 170, 200, 153)
-      ctx.stroke()
-    }
-
-    // Smooth jet-black hair cap hugging top & left side behind ear
+  // Red T-shirt collar/shoulder band along the lower rim (matching reference plush)
+  if (withCollar) {
     ctx.beginPath()
-    ctx.moveTo(26, 86)
-    ctx.bezierCurveTo(42, 86, 46, 62, 68, 50)
-    ctx.bezierCurveTo(104, 34, 162, 42, 194, 72)
-    ctx.bezierCurveTo(202, 79, 208, 76, 210, 66)
-    ctx.lineTo(220, 4)
-    ctx.lineTo(12, 4)
+    ctx.moveTo(8, 134)
+    ctx.bezierCurveTo(54, 162, 136, 170, 204, 152)
+    ctx.lineTo(215, 220)
+    ctx.lineTo(8, 220)
     ctx.closePath()
-    ctx.fillStyle = ink
-    ctx.fill()
-
-    // Ear inner line
-    ctx.strokeStyle = ink
-    ctx.lineWidth = 4
-    ctx.lineCap = 'round'
-    ctx.beginPath()
-    ctx.arc(33, 102, 9, 0.5, 2.6)
-    ctx.stroke()
-
-    // Signature super-thick double-arch black eyebrows
-    ctx.strokeStyle = ink
-    ctx.lineWidth = 13.5
-    ctx.lineCap = 'round'
-    ctx.lineJoin = 'round'
-    ctx.beginPath()
-    ctx.moveTo(68, 82)
-    ctx.quadraticCurveTo(88, 58, 112, 75)
-    ctx.moveTo(136, 73)
-    ctx.quadraticCurveTo(160, 55, 181, 78)
-    ctx.stroke()
-
-    // Iconic Shin-chan big oval black eyes with large crisp white oval centers
-    for (const [ex, ey, rx, ry] of [
-      [94, 106, 19, 20],
-      [154, 104, 19, 20],
-    ] as const) {
-      ellipse(ctx, ex, ey, rx, ry, ink, -0.1)
-      ellipse(ctx, ex + 1, ey, rx * 0.48, ry * 0.48, '#FFFFFF', -0.1)
-    }
-
-    // Warm rosy cheeks & cute open 'o' mouth shifted toward his chubby right cheek
-    ellipse(ctx, 64, 132, 13, 6.5, '#F0856E', 0.08)
-    ellipse(ctx, 196, 128, 16, 8.5, '#F0856E', -0.08)
-
-    ctx.fillStyle = '#B83932'
-    ctx.strokeStyle = ink
-    ctx.lineWidth = 4.5
-    ctx.beginPath()
-    ctx.ellipse(166, 146, 12.5, 14.5, -0.18, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.stroke()
-    ellipse(ctx, 167, 151, 7.5, 5.5, '#F27D72', -0.1)
-  } else {
-    // Cute bright-red plush cap / bow accent on top of Shiro's fluffy head (matching reference photo)
-    ctx.beginPath()
-    ctx.moveTo(76, 40)
-    ctx.bezierCurveTo(96, 20, 160, 20, 180, 40)
-    ctx.bezierCurveTo(168, 56, 88, 56, 76, 40)
-    ctx.closePath()
-    ctx.fillStyle = '#E24339'
+    ctx.fillStyle = shirtRed
     ctx.fill()
     ctx.strokeStyle = ink
-    ctx.lineWidth = 4
-    ctx.stroke()
-    ellipse(ctx, 114, 39, 5, 3.2, '#FFF5E8', -0.2)
-
-    // Soft pink inner ear blush
-    ellipse(ctx, 50, 58, 13, 8, '#F3B6B0', 0.65)
-    ellipse(ctx, 206, 58, 13, 8, '#F3B6B0', -0.65)
-
-    // Cute button/curved eyes, rosy cheeks & fluffy puppy nose/whisker mark
-    ctx.fillStyle = ink
-    ellipse(ctx, 88, 112, 5.5, 7, ink)
-    ellipse(ctx, 168, 112, 5.5, 7, ink)
-    ellipse(ctx, 89.5, 109.5, 2, 2.4, '#FFFFFF')
-    ellipse(ctx, 169.5, 109.5, 2, 2.4, '#FFFFFF')
-
-    ellipse(ctx, 68, 128, 13, 6.5, '#F4B0AA')
-    ellipse(ctx, 188, 128, 13, 6.5, '#F4B0AA')
-
-    // Little dark nose & adorable moustache/mouth curve
-    ellipse(ctx, 128, 124, 8.5, 5.5, ink)
-    ctx.strokeStyle = ink
-    ctx.lineWidth = 4.5
-    ctx.lineCap = 'round'
+    ctx.lineWidth = 5.5
     ctx.beginPath()
-    ctx.moveTo(112, 135)
-    ctx.quadraticCurveTo(120, 144, 128, 132)
-    ctx.quadraticCurveTo(136, 144, 144, 135)
+    ctx.moveTo(12, 135)
+    ctx.bezierCurveTo(56, 162, 136, 170, 200, 153)
     ctx.stroke()
   }
+
+  // Smooth jet-black hair cap hugging top & left side behind ear
+  ctx.beginPath()
+  ctx.moveTo(26, 86)
+  ctx.bezierCurveTo(42, 86, 46, 62, 68, 50)
+  ctx.bezierCurveTo(104, 34, 162, 42, 194, 72)
+  ctx.bezierCurveTo(202, 79, 208, 76, 210, 66)
+  ctx.lineTo(220, 4)
+  ctx.lineTo(12, 4)
+  ctx.closePath()
+  ctx.fillStyle = ink
+  ctx.fill()
+
+  // Ear inner line
+  ctx.strokeStyle = ink
+  ctx.lineWidth = 4
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.arc(33, 102, 9, 0.5, 2.6)
+  ctx.stroke()
+
+  // Signature super-thick double-arch black eyebrows
+  ctx.strokeStyle = ink
+  ctx.lineWidth = 13.5
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  ctx.moveTo(68, 82)
+  ctx.quadraticCurveTo(88, 58, 112, 75)
+  ctx.moveTo(136, 73)
+  ctx.quadraticCurveTo(160, 55, 181, 78)
+  ctx.stroke()
+
+  // Iconic Shin-chan big oval black eyes with large crisp white oval centers
+  for (const [ex, ey, rx, ry] of [
+    [94, 106, 19, 20],
+    [154, 104, 19, 20],
+  ] as const) {
+    ellipse(ctx, ex, ey, rx, ry, ink, -0.1)
+    ellipse(ctx, ex + 1, ey, rx * 0.48, ry * 0.48, '#FFFFFF', -0.1)
+  }
+
+  // Warm rosy cheeks & cute open 'o' mouth shifted toward his chubby right cheek
+  ellipse(ctx, 64, 132, 13, 6.5, '#F0856E', 0.08)
+  ellipse(ctx, 196, 128, 16, 8.5, '#F0856E', -0.08)
+
+  ctx.fillStyle = '#B83932'
+  ctx.strokeStyle = ink
+  ctx.lineWidth = 4.5
+  ctx.beginPath()
+  ctx.ellipse(166, 146, 12.5, 14.5, -0.18, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  ellipse(ctx, 167, 151, 7.5, 5.5, '#F27D72', -0.1)
 
   ctx.restore()
   ctx.beginPath()
@@ -196,7 +328,7 @@ export function paintCharacterFace(ctx: CanvasRenderingContext2D, character: Cus
   ctx.restore()
 }
 
-// Full-body Shin-chan & Shiro prints for the sunny yellow duvet (red shirt + yellow shorts!)
+// Full-body Shin-chan & Shiro prints for the sunny yellow duvet (red shirt + yellow shorts & cushion-style fluffy Shiro!)
 function paintDuvetCharacter(ctx: CanvasRenderingContext2D, character: Cushion) {
   if (character === 'shin-chan') {
     ctx.save()
@@ -241,15 +373,48 @@ function paintDuvetCharacter(ctx: CanvasRenderingContext2D, character: Cushion) 
     ctx.restore()
   } else {
     ctx.save()
-    // Fluffy cotton-candy body underneath Shiro's head
-    ctx.fillStyle = ivory
+    ctx.lineJoin = 'round'
+    ctx.lineCap = 'round'
     ctx.strokeStyle = ink
-    ctx.lineWidth = 5
-    ctx.beginPath()
-    ctx.ellipse(128, 198, 56, 30, 0, 0, Math.PI * 2)
+
+    // Fluffy round cotton-ball tail peeking from Shiro's hip
+    traceCloudLobes(ctx, 187, 181, 16.5, 15, 6, 0.11, 0.4)
+    ctx.fillStyle = shiroWhite
     ctx.fill()
+    ctx.lineWidth = 5.4
     ctx.stroke()
-    paintCharacterFace(ctx, 'shiro', false)
+
+    // Plump outward-scalloped cotton-candy cloud body underneath head
+    traceCloudLobes(ctx, 128, 175, 57, 37, 9, 0.075, 0.2)
+    ctx.fillStyle = shiroWhite
+    ctx.fill()
+    ctx.lineWidth = 5.8
+    ctx.stroke()
+
+    // Classic curved sky-blue Shiro dog collar hugging snugly under the chin
+    ctx.beginPath()
+    ctx.moveTo(73, 138)
+    ctx.quadraticCurveTo(128, 149, 183, 138)
+    ctx.lineTo(176, 165)
+    ctx.quadraticCurveTo(128, 178, 80, 165)
+    ctx.closePath()
+    ctx.fillStyle = collarBlue
+    ctx.fill()
+    ctx.lineWidth = 5.5
+    ctx.stroke()
+
+    // Two adorable plump marshmallow front paws resting neatly in front
+    ctx.fillStyle = shiroWhite
+    ctx.lineWidth = 5.6
+    for (const side of [-1, 1] as const) {
+      ctx.beginPath()
+      ctx.ellipse(128 + side * 26.5, 210, 17.5, 13, -side * 0.14, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+    }
+
+    // Bed-cushion Shiro head, floppy ears, arched brows, sleeping eyes & blush ticks
+    paintShiroHead(ctx, 128, 92, 0.174, 6)
     ctx.restore()
   }
 }

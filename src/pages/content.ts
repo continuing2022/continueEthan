@@ -6,6 +6,7 @@ export interface Entry {
   shortTitle?: string
   meta: string
   detail: string
+  category?: string
   subtitle?: string
   period?: string
   current?: boolean
