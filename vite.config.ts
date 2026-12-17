@@ -3,7 +3,7 @@ import { DEEPSEEK_DEV_PATH, deepSeekDevProxy } from './server/deepseekDevProxy'
 
 const config = defineConfig({
   resolve: { dedupe: ['react', 'react-dom'] },
-  optimizeDeps: { include: ['react', 'react-dom/client', 'react-router-dom', 'framer-motion'] },
+  optimizeDeps: { include: ['react', 'react-dom/client', 'react-router-dom', 'framer-motion', 'gsap', '@gsap/react'] },
   build: {
     rollupOptions: {
       output: {

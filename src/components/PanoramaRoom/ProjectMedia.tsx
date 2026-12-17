@@ -1,6 +1,6 @@
 import type { Entry } from '../../pages/content'
 
-export function ProjectMedia({ entry }: { entry: Entry }) {
+export function ProjectMedia({ entry, autoPlay = false }: { entry: Entry; autoPlay?: boolean }) {
   return (
     <div className="project-media">
       {entry.recording ? (
@@ -9,6 +9,8 @@ export function ProjectMedia({ entry }: { entry: Entry }) {
           poster={entry.cover}
           aria-label={`${entry.title} 操作录屏`}
           preload="none"
+          autoPlay={autoPlay}
+          muted={autoPlay}
           playsInline
           controls
         />

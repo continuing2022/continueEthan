@@ -1,0 +1,290 @@
+.section-page:has(.kinder) {
+  background-image: radial-gradient(circle,#f6b65355 4px,transparent 5px), radial-gradient(circle,#ee826e45 4px,transparent 5px),
+    radial-gradient(circle,#71b4e74a 4px,transparent 5px), radial-gradient(circle,#88c76542 4px,transparent 5px);
+  background-position: 0 0, 86px 0, 43px 43px, 129px 43px;
+  background-size: 172px 86px;
+}
+.kinder {
+  width: min(90%, 1180px);
+  margin: auto;
+  padding: 30px 0 144px;
+  overflow-wrap: anywhere;
+}
+.kinder :is(h2,h3) { margin: 0; font: 28px/1.22 var(--marker); }
+.file-heading, .file-top, .badge-name, .contact-desk { display: flex; align-items: center; justify-content: center; }
+.file-heading { gap: 2%; }
+.kinder .file-heading h1 { font-size: clamp(32px,4vw,58px); }
+.kinder .smile-cloud { width: 10%; height: auto; filter: url(#crayon-line); }
+.kinder .file-heading .gold-star { width: 3.6%; height: auto; rotate: 12deg; }
+.kinder .file-heading .gold-star:nth-child(2), .file-heading .smile-cloud:last-child { rotate: -8deg; }
+.file-top { justify-content: space-between; margin: 26px auto 20px; }
+.name-badge {
+  width: 48%;
+  position: relative;
+  padding: 13% 0 7%;
+  transform-origin: 50% 10%;
+  z-index: 1;
+}
+.tulip { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(5px 8px #78422340); }
+.yellow-hat { width: 39%; position: absolute; top: -1%; right: -2%; filter: drop-shadow(2px 4px #78422359); }
+.status-flag {
+  position: absolute;
+  left: 0; top: 12%;
+  background: #dd4235;
+  color: white;
+  font: 18px/1.3 var(--marker);
+  text-wrap: pretty;
+  width: 58%;
+  padding: 7px 7% 7px 12px;
+  clip-path: polygon(0 0,100% 3%,90% 50%,100% 100%,0 96%);
+  border-left: 5px solid var(--ink);
+  transform-origin: left;
+  animation: wave-flag 3s ease-in-out infinite alternate;
+}
+@keyframes wave-flag {
+  from { transform: perspective(400px) rotateY(0deg) skewY(-4deg); }
+  to { transform: perspective(400px) rotateY(8deg) skewY(2deg); }
+}
+.badge-paper {
+  position: relative;
+  rotate: -2deg;
+  width: 78%;
+  margin: auto;
+  padding: 4% 5% 5%;
+  background: #fffdf2;
+  border: var(--line);
+  border-radius: 6% 4% 5% 4%;
+  box-shadow: 3px 4px #b66a27;
+}
+.badge-name { display: grid; grid-template-columns: 1fr 29%; gap: 4px; white-space: nowrap; font: clamp(17px,1.7vw,23px) var(--marker); }
+.badge-name strong { font: clamp(44px,5.3vw,73px)/1 var(--marker); }
+.badge-name span { color: #9e462d; align-self: flex-end; margin-bottom: 5px; }
+.puppy { grid-column: 2; grid-row: 1/3; width: 100%; margin-left: auto; rotate: 9deg; filter: drop-shadow(1px 3px #50301f55); }
+.badge-paper h2 { margin: 10px 0 15px; font-size: clamp(19px,1.75vw,24px); }
+.badge-paper .sticker { background: #b9eb9d; rotate: -1deg; }
+.badge-paper p { margin: 15px 0 0; font-size: 15px; line-height: 1.7; }
+.print-contact { display: none; }
+
+.report-card, .file-index {
+  position: relative;
+  background: #fffdf2;
+  border: var(--line);
+  box-shadow: 3px 4px, 7px 9px #5c311928;
+  border-radius: 7px 5px 10px 5px;
+  rotate: 1deg;
+  padding: 20px;
+}
+.report-card { width: 48%; }
+.report-card .tape { left: 4%; top: 2px; rotate: -28deg; }
+.report-card .tape:nth-child(2) { left: 96%; rotate: 28deg; --tape: #71c77a; }
+.report-card h2 {
+  padding: 12px 0;
+  border: 2px solid;
+  background: repeating-linear-gradient(135deg,#bfe4ff 0 5px,#cceaff 5px 7px);
+  text-align: center;
+}
+.report-card h2 small { margin-left: .7em; font: bold 16px var(--sans); }
+.subject { display: grid; grid-template-columns: 14% 1fr 16%; align-items: center; border: 2px solid; border-top: 0; }
+.subject h3 {
+  display: grid;
+  align-self: stretch;
+  place-items: center;
+  text-align: center;
+  font-size: 20px;
+  writing-mode: vertical-rl;
+  background: #fff0af;
+  border-right: 2px solid;
+  letter-spacing: 2px;
+  padding: 8px;
+}
+.subject:nth-of-type(2) h3 { background: #ffd1c5; }
+.subject:nth-of-type(3) h3 { background: #cdeeb1; }
+.skill-list { display: grid; grid-template-columns: 1fr 1fr; }
+.skill-list > div { text-align: center; padding: 10px 0; font-weight: bold; font-size: 15px; }
+.skill-list > div:nth-child(odd) { border-right: 1px dashed #be9a72; }
+.skill-list > div:nth-child(-n+2) { border-bottom: 1px dashed #be9a72; }
+.skill-list span { display: flex; justify-content: center; margin-top: 4px; gap: 2px; }
+.skill-list .gold-star { width: min(16%,25px); filter: drop-shadow(0 2px #c8812666); }
+.skill-list .gold-star:nth-child(odd) { rotate: -8deg; }
+.well-done { width: 90%; rotate: 9deg; color: #e04438; font: 18px var(--marker); }
+.subject:nth-of-type(2) .well-done { rotate: -9deg; }
+
+.diploma { position: relative; width: 92%; margin: 0 auto 58px; padding-top: 8%; }
+.diploma-roll { position: absolute; width: 100%; top: 0; left: 0; z-index: 1; filter: drop-shadow(0 5px #71421938); }
+.diploma-copy {
+  position: relative;
+  width: 94%;
+  margin: auto;
+  border: var(--line);
+  background: #fff4d4;
+  box-shadow: inset 0 0 0 9px #fff4d4, inset 0 0 0 11px #de9946, var(--cast);
+  padding: 35px 5% 28px;
+  text-align: center;
+  line-height: 1.65;
+}
+.diploma h2 { margin-bottom: 12px; letter-spacing: .16em; font-size: 34px; }
+.diploma strong { font: 22px/1.4 var(--marker); }
+.diploma p { margin: 10px 0; }
+.diploma ul { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.diploma li::before { content: "★ "; color: #be5e1e; }
+.principal {
+  position: absolute;
+  right: 4%; bottom: 12%;
+  padding: 5px;
+  border: 5px double;
+  color: #cb382c;
+  rotate: 8deg;
+  font: 23px/1 var(--marker);
+}
+.indexes { display: grid; grid-template-columns: .92fr 1.08fr; gap: 4%; }
+.file-index { display: flex; flex-direction: column; padding: 22px 26px; }
+.file-index:first-child { rotate: -1deg; background: #eff9df; }
+.file-index:last-child { --tape: #68aafb; background: #fff2d1; }
+.file-index h2 { margin: 4px 0 12px; }
+.file-index a {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  gap: 4px 12px;
+  position: relative;
+  border-top: 2px dashed #bb956b;
+  padding: 12px 24px 12px 0;
+  text-decoration: none;
+}
+.file-index a::after { content: "↗"; position: absolute; right: 0; font: 22px var(--marker); }
+.file-index a:hover { background: #ffdb577a; }
+.file-index strong { font: 20px var(--marker); }
+.file-index span { font-size: 13px; color: #7c4426; font-weight: bold; }
+.file-index p { margin: 0; font-size: 14px; line-height: 1.55; flex-basis: 100%; }
+.contact-desk { flex-wrap: wrap; gap: 18px; margin: 132px auto 0; position: relative; }
+.contact-desk .jelly { min-height: 50px; font-size: 20px; }
+.contact-desk a { background: white; }
+.contact-desk .print-file { background: #b9e8ff; }
+.launch-plane .letter-plane { width: 65px; rotate: -5deg; }
+.flight { position: absolute; width: 80%; height: 100px; bottom: 91%; left: 17%; pointer-events: none; z-index: 3; }
+.flight > svg:first-child { width: 100%; height: 100%; }
+.flight > svg:first-child path { stroke-dasharray: 7 7; opacity: 0; vector-effect: non-scaling-stroke; }
+.flight .letter-plane { position: absolute; width: 82px; left: 0; top: 0; opacity: 0; filter: drop-shadow(2px 5px #5c371a44); }
+.contact-desk [role=status]:not(:empty) {
+  position: absolute;
+  top: calc(100% + 18px);
+  border-radius: 16px;
+  font: 18px var(--marker);
+  background: #fcfff8;
+  box-shadow: var(--cast);
+  border: 2px solid;
+  padding: 10px 16px;
+}
+@media screen and (max-width: 1080px) {
+  .subject h3 { font-size: 17px; }
+  .skill-list > div { font-size: 14px; }
+  .badge-paper p { font-size: 14px; }
+  .status-flag { font-size: 16px; }
+  .diploma-copy { padding-bottom: 44px; }
+  .principal { font-size: 19px; bottom: 6%; }
+}
+@media screen and (max-width: 900px) {
+  .kinder { max-width: 570px; }
+  .file-top, .indexes { display: grid; grid-template-columns: 100%; gap: 46px; }
+  .file-top { margin-top: 15px; margin-bottom: 44px; }
+  .name-badge { padding: 27% 0 15%; }
+  .name-badge, .report-card, .diploma { width: 100%; }
+  .badge-name strong { font-size: min(12vw,64px); }
+  .file-heading { gap: 1.5%; }
+  .kinder .file-heading h1 { font-size: min(6.4vw,38px); }
+  .kinder .file-heading .gold-star { display: none; }
+  .diploma-copy { padding: 34px 6% 24px; }
+  .diploma strong { font-size: 19px; }
+  .diploma ul { padding-right: 55px; text-align: left; }
+  .principal { font-size: 17px; right: 5%; }
+  .contact-desk { gap: 14px; }
+  .contact-desk .jelly { font-size: 17px; }
+  .flight { left: 7%; width: 89%; height: 97px; }
+  .flight .letter-plane { width: 63px; }
+}
+@media screen and (max-width: 550px) {
+  .kinder { padding-top: 22px; padding-bottom: 184px; }
+  .status-flag { font-size: min(3.5vw,16px); width: 64%; top: 9%; text-wrap: balance; word-break: keep-all; overflow-wrap: normal; padding: 5px 7% 5px 5px; }
+  .yellow-hat { top: 3%; }
+  .badge-paper { padding: 4%; width: 81%; }
+  .badge-paper h2 { font-size: 16px; margin: 8px 0 10px; }
+  .badge-paper .sticker { font-size: 11px; }
+  .badge-paper p { margin-top: 10px; line-height: 1.55; font-size: 13px; }
+  .badge-name { font-size: 14px; }
+  .report-card, .file-index { padding: 13px; }
+  .report-card .tape { width: 65px; height: 18px; }
+  .kinder :is(.report-card,.file-index) h2 { font-size: 22px; }
+  .report-card h2 small { font-size: 12px; }
+  .subject { grid-template-columns: 12% 1fr 17%; }
+  .subject h3 { font-size: 15px; padding: 3px; }
+  .skill-list > div { font-size: 12px; }
+  .diploma { overflow: hidden; padding-top: 13%; margin-bottom: 44px; padding-bottom: 6px; }
+  .diploma-roll { width: 100%; height: 20vw; }
+  .diploma h2 { font-size: 26px; }
+  .diploma-copy { font-size: 14px; padding-top: 26px; }
+  .file-index strong { font-size: 18px; }
+  .contact-desk { margin-top: 118px; gap: 12px; }
+  .contact-desk .jelly { font-size: 16px; padding: 6px 9px; min-height: 43px; }
+  .launch-plane .letter-plane { width: 44px; }
+  .contact-desk [role=status]:not(:empty) { font-size: 16px; }
+}
+
+@media print {
+  @page { size: A4; margin: 13mm 16mm; }
+  html:has(.kinder), body:has(.kinder), .section-page:has(.kinder) { background: white; min-height: 0; overflow: visible; }
+  .section-page:has(.kinder)::after, .section-page:has(.kinder) > :not(.kinder),
+  .kinder :is(svg,.file-heading,.tape,.principal,.contact-desk), .file-index a::after { display: none; }
+  .kinder {
+    --marker: var(--sans);
+    width: 100%;
+    padding: 0;
+    font: 10pt/1.45 var(--sans);
+    color: #162439;
+  }
+  .kinder * {
+    background: none !important;
+    animation: none !important;
+    transform: none !important;
+    rotate: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0;
+    margin: 0;
+    text-align: left;
+  }
+  .kinder :is(.name-badge,.badge-paper,.report-card,.diploma,.diploma-copy,.file-index,.indexes,.file-top) {
+    display: block;
+    padding: 0;
+    width: 100%;
+    margin: 0;
+  }
+  .kinder .status-flag { position: static; float: right; width: auto; clip-path: none; color: inherit; font: 10pt var(--sans); }
+  .kinder .badge-name { display: inline-flex; gap: 12px; }
+  .badge-name strong { font: bold 23pt var(--sans); }
+  .badge-name span { font-size: 13pt; color: inherit; }
+  .kinder .badge-paper h2 { display: inline; margin-left: 18px; font-size: 12pt; }
+  .badge-paper .sticker { display: block; font-size: 10pt; }
+  .kinder .print-contact { display: block; font-weight: bold; }
+  .badge-paper p, .kinder .diploma-copy { font-size: 10pt; line-height: 1.55; }
+  .kinder :is(.report-card,.diploma,.file-index) h2 {
+    text-align: left;
+    padding: 0 0 3px;
+    margin: 13px 0 6px;
+    font: bold 13pt var(--sans);
+    letter-spacing: normal;
+    border-bottom: 1px solid #42586f !important;
+  }
+  .kinder .report-card small, .skill-list span { display: none; }
+  .subject { display: flex; gap: 10px; }
+  .subject h3 { text-align: left; display: block; writing-mode: horizontal-tb; width: 88px; font: bold 10pt var(--sans); letter-spacing: normal; }
+  .skill-list { display: flex; gap: 14px; }
+  .skill-list > div, .diploma ul { padding: 0; font: 10pt/1.55 var(--sans); }
+  .diploma li { display: inline; margin-right: 14px; }
+  .diploma li::before { content: "• "; color: inherit; }
+  .diploma strong, .file-index strong { font: bold 10.5pt var(--sans); }
+  .kinder .file-index a { display: block; margin-top: 11px; padding: 0; }
+  .file-index span { float: right; color: #35475e; font-size: 9.5pt; }
+  .file-index p { font-size: 10pt; }
+}

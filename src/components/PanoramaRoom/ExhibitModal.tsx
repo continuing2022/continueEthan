@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { cards, type CardId } from '../../config/cards'
 import { content, resumeProfile } from '../../pages/content'
+import { Weather } from '../../pages/sections/DiaryArt'
 import { NOTE_CATEGORIES } from '../../services/publishedNotes'
 import { NoteDeleteConfirm, NoteEditor } from '../NoteEditor'
 import { NotesAuthBadge, NotesStatus, PublishedNoteBody, usePublishedNotes } from '../PublishedNotes'
+import { CityPostcard } from './CityPostcard'
 import { ProjectMedia } from './ProjectMedia'
 import type { ExhibitSelection } from './WallExhibits'
+
+const SECTION_PLACE_BADGES: Record<CardId, { badge: string; cta: string }> = {
+  projects: { badge: '🎬 春日部电影院 · 放映速览', cta: '去电影院看全部作品' },
+  experience: { badge: '🚌 幼稚园巴士 · 站点明信片', cta: '坐上经历巴士看全路线' },
+  notes: { badge: '📔 小新的绘日记 · 手账便签', cta: '翻开完整绘日记本' },
+  resume: { badge: '🎒 双叶幼稚园 · 学生档案卡', cta: '打开完整学生档案' },
+}
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -154,6 +163,8 @@ export function ExhibitModal({
     }
   }
 
+  const placeMeta = SECTION_PLACE_BADGES[section]
+
   return (
     <div
       className="exhibit-modal-backdrop"
@@ -164,14 +175,18 @@ export function ExhibitModal({
       <div
         ref={modalRef}
         className={section === 'notes' ? 'exhibit-modal diary-reader' : 'exhibit-modal'}
+        data-section={section}
         role="dialog"
         aria-modal="true"
         aria-labelledby="exhibit-modal-title"
       >
+        <span className="exhibit-modal__tape exhibit-modal__tape--left" aria-hidden="true" />
+        <span className="exhibit-modal__tape exhibit-modal__tape--right" aria-hidden="true" />
+
         <header className="exhibit-modal__header">
           <div className="exhibit-modal__title-wrap">
             <span className="exhibit-modal__section">
-              {sectionMeta.title} · {sectionMeta.caption}
+              {placeMeta.badge}
             </span>
             <h2 id="exhibit-modal-title">
               {selection.draft
@@ -180,11 +195,18 @@ export function ExhibitModal({
                   ? `编辑 · ${activeEntry.title}`
                   : activeEntry?.title ?? sectionMeta.title}
             </h2>
-            <p className="exhibit-modal__meta">
-              {selection.draft
-                ? '同步发布至 Supabase knowledge_cards'
-                : [activeEntry?.meta, categoryLabel].filter(Boolean).join(' · ')}
-            </p>
+            <div className="exhibit-modal__meta-row">
+              {section === 'notes' && !selection.draft && activeEntry && (
+                <span className="exhibit-modal__weather" aria-hidden="true">
+                  <Weather id={activeEntry.id} />
+                </span>
+              )}
+              <p className="exhibit-modal__meta">
+                {selection.draft
+                  ? '写完直接贴上房间软木板与绘日记墙'
+                  : [activeEntry?.meta, categoryLabel].filter(Boolean).join(' · ')}
+              </p>
+            </div>
           </div>
           <button
             ref={closeBtnRef}
@@ -207,7 +229,7 @@ export function ExhibitModal({
                   className="note-btn note-btn--accent note-btn--sm"
                   onClick={() => onSelect({ section: 'notes', draft: true })}
                 >
-                  ＋ 新建笔记
+                  ＋ 写新日记
                 </button>
               )}
               {!selection.draft && activeEntry && (
@@ -224,14 +246,14 @@ export function ExhibitModal({
                   </button>
                   <button
                     type="button"
-                    className="note-btn note-btn--danger note-btn--sm"
+                    className="note-btn note-btn--eraser note-btn--sm"
                     disabled={deleting}
                     onClick={() => {
                       setDeleteError('')
                       setConfirmDeleteId(isDeletingCurrent ? null : activeEntry.id)
                     }}
                   >
-                    🗑 删除
+                    橡皮擦删除
                   </button>
                 </>
               )}
@@ -320,7 +342,18 @@ export function ExhibitModal({
               aria-labelledby={activeTabId}
               className="exhibit-modal__body"
             >
-              {section === 'projects' && <ProjectMedia key={activeEntry.id} entry={activeEntry} />}
+              {section === 'projects' && (
+                <div className="exhibit-modal__cinema-frame">
+                  <ProjectMedia key={activeEntry.id} entry={activeEntry} />
+                </div>
+              )}
+
+              {section === 'experience' && (
+                <div className="exhibit-modal__postcard">
+                  <CityPostcard id={activeEntry.id} />
+                  {activeEntry.current && <span className="exhibit-modal__stamp">在职站点 ★</span>}
+                </div>
+              )}
 
               {section === 'resume' && (
                 <div className="resume-card-sheet">
@@ -329,7 +362,7 @@ export function ExhibitModal({
                       <strong>{resumeProfile.name}</strong>
                       <span>{resumeProfile.role}</span>
                     </div>
-                    <small>{resumeProfile.location}</small>
+                    <small className="resume-card-sheet__badge">{resumeProfile.location}</small>
                   </div>
                   <div className="resume-card-sheet__contacts">
                     {resumeProfile.email ? (
@@ -340,7 +373,7 @@ export function ExhibitModal({
                     <a href={resumeProfile.githubUrl} target="_blank" rel="noreferrer">
                       {resumeProfile.github}
                     </a>
-                    <span>{resumeProfile.status}</span>
+                    <span className="resume-card-sheet__status">🚩 {resumeProfile.status}</span>
                   </div>
                 </div>
               )}
@@ -360,7 +393,7 @@ export function ExhibitModal({
 
               {activeEntry.highlights && activeEntry.highlights.length > 0 && (
                 <div className="exhibit-modal__highlights">
-                  <h3>核心亮点</h3>
+                  <h3><span>核心亮点</span></h3>
                   <ul>
                     {activeEntry.highlights.map((h) => (
                       <li key={h}>{h}</li>
@@ -371,12 +404,12 @@ export function ExhibitModal({
 
               {activeEntry.linkUrl && (
                 <a
-                  className="project-repository"
+                  className="project-repository exhibit-modal__repo"
                   href={activeEntry.linkUrl}
                   target="_blank"
                   rel="noreferrer"
                 >
-                  {activeEntry.linkLabel}
+                  {activeEntry.linkLabel} ↗
                 </a>
               )}
 
@@ -398,7 +431,7 @@ export function ExhibitModal({
                 className="exhibit-modal__btn-primary"
                 onClick={() => onNavigateSection(section, activeEntry.id)}
               >
-                打开完整「{sectionMeta.title}」页面 →
+                {placeMeta.cta} →
               </button>
             </footer>
           </>

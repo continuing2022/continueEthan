@@ -1,10 +1,17 @@
-/* ── Note Editor, Action Buttons & Supabase Auth Dialog ── */
+/* ── Note Editor, Action Buttons & Supabase Auth Dialog (Shin-chan Crayon Theme) ── */
 .note-editor,
 .note-auth-modal,
 .note-auth-badge,
 .note-delete-confirm,
 .note-btn {
-  font-family: "PingFang SC", "HarmonyOS Sans SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --note-ink: #2B2118;
+  --note-paper: #FFF8E7;
+  --note-yellow: #FFD23F;
+  --note-red: #E8382F;
+  --note-blue: #7bc6ff;
+  --note-pink: #ffbcb9;
+  --note-marker: "ZCOOL KuaiLe", "Zen Maru Gothic", var(--sans);
+  font-family: var(--sans);
 }
 
 .note-btn {
@@ -12,85 +19,99 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 36px;
+  min-height: 38px;
   padding: 6px 14px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(27, 47, 94, 0.24);
-  background: #fffdf8;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.2;
+  border-radius: 10px 8px 11px 7px;
+  border: 2.5px solid var(--note-ink);
+  background: #fffef9;
+  color: var(--note-ink);
+  box-shadow: 2px 3px 0 var(--note-ink);
+  font: 400 16px/1.15 var(--note-marker);
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.16s, border-color 0.16s, color 0.16s, transform 0.14s;
+  transition: transform 0.22s cubic-bezier(0.2, 1.85, 0.45, 1), background-color 0.15s;
 }
 
 .note-btn:hover:not(:disabled) {
-  background: #fff5df;
-  border-color: #b46d18;
+  background: #ffefb5;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .note-btn:hover:not(:disabled) {
+    transform: translateY(-2px) rotate(-1.5deg);
+  }
+  .note-btn--eraser:hover:not(:disabled) {
+    transform: translateY(-2px) rotate(-1deg);
+  }
+  .note-auth-badge--btn:hover {
+    transform: translateY(-2px) rotate(-1.5deg);
+  }
+}
+
+.note-btn:active:not(:disabled) {
+  transform: translate(1px, 2px);
+  box-shadow: 1px 1px 0 var(--note-ink);
 }
 
 .note-btn:disabled {
-  opacity: 0.52;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
-.note-btn--primary {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: #fffdf8;
-}
-
-.note-btn--primary:hover:not(:disabled) {
-  background: #274483;
-  border-color: #274483;
-  color: #fffdf8;
-}
-
+.note-btn--primary,
 .note-btn--accent {
-  border-color: #b46d18;
-  background: #fff2d2;
-  color: #5c3309;
+  background: var(--note-yellow);
+  color: var(--note-ink);
 }
 
+.note-btn--primary:hover:not(:disabled),
 .note-btn--accent:hover:not(:disabled) {
-  background: #ffe4a8;
-  border-color: #96570e;
+  background: #ffe066;
+  color: var(--note-ink);
 }
 
 .note-btn--danger {
-  border-color: rgba(185, 48, 48, 0.36);
-  background: #fff6f5;
-  color: #a82828;
+  background: var(--note-pink);
+  color: var(--note-ink);
 }
 
 .note-btn--danger:hover:not(:disabled) {
-  background: #fee6e4;
-  border-color: #b83232;
+  background: #ffa39f;
+}
+
+.note-btn--eraser {
+  background: linear-gradient(102deg, #86c7ff 0 18px, var(--note-ink) 18px 20.5px, #ffadb0 20.5px 100%);
+  padding-left: 28px;
+  color: var(--note-ink);
+  transform: rotate(1.5deg);
+}
+
+.note-btn--eraser:hover:not(:disabled) {
+  background: linear-gradient(102deg, #6dbaff 0 18px, var(--note-ink) 18px 20.5px, #ff979b 20.5px 100%);
 }
 
 .note-btn--danger-solid {
-  border-color: #b83232;
-  background: #b83232;
-  color: #fffdf8;
+  background: #ff7e79;
+  color: var(--note-ink);
 }
 
 .note-btn--danger-solid:hover:not(:disabled) {
-  background: #962424;
-  border-color: #962424;
-  color: #fffdf8;
+  background: #ff645e;
+  color: var(--note-ink);
 }
 
 .note-btn--ghost {
-  background: transparent;
-  border-color: rgba(27, 47, 94, 0.2);
+  background: #fffef9;
 }
 
 .note-btn--sm {
-  min-height: 32px;
-  padding: 4px 11px;
-  font-size: 12.5px;
+  min-height: 34px;
+  padding: 4px 12px;
+  font-size: 15px;
+}
+
+.note-btn--eraser.note-btn--sm {
+  padding-left: 27px;
 }
 
 /* ── Auth Status Badge ── */
@@ -98,32 +119,31 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 34px;
-  padding: 4px 11px;
-  border-radius: 999px;
-  border: 1px solid rgba(27, 47, 94, 0.2);
-  background: rgba(255, 253, 248, 0.92);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 600;
+  min-height: 36px;
+  padding: 5px 12px;
+  border-radius: 10px 8px 11px 7px;
+  border: 2.5px solid var(--note-ink);
+  background: #fffef9;
+  box-shadow: 2px 3px 0 var(--note-ink);
+  color: var(--note-ink);
+  font: 400 15px/1.15 var(--note-marker);
 }
 
 .note-auth-badge--btn {
   cursor: pointer;
-  transition: background-color 0.16s, border-color 0.16s;
+  transition: transform 0.22s cubic-bezier(0.2, 1.85, 0.45, 1), background-color 0.15s;
 }
 
 .note-auth-badge--btn:hover {
-  background: #fff4da;
-  border-color: #c47a1e;
+  background: #ffefb5;
 }
 
 .note-auth-badge__dot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: #3d9a6c;
-  box-shadow: 0 0 0 2px rgba(61, 154, 108, 0.22);
+  background: #55b959;
+  border: 1.5px solid var(--note-ink);
 }
 
 .note-auth-badge__label {
@@ -131,17 +151,18 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 700;
 }
 
 .note-auth-badge__action {
-  padding: 1px 6px;
+  padding: 1px 6px 1px 8px;
   border: 0;
-  border-left: 1px solid rgba(27, 47, 94, 0.16);
-  padding-left: 7px;
+  border-left: 2px dashed rgba(43, 33, 24, 0.3);
   background: transparent;
-  color: #9b3a26;
-  font-size: 11.5px;
-  font-weight: 700;
+  color: #b72b20;
+  font: 700 12px/1.1 var(--sans);
   cursor: pointer;
 }
 
@@ -157,16 +178,17 @@
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 10px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  border: 1.5px solid rgba(184, 50, 50, 0.34);
-  background: #fff5f4;
-  color: #7c2020;
-  font-size: 13px;
+  padding: 11px 14px;
+  border-radius: 12px 10px 13px 9px;
+  border: 2.5px solid var(--note-ink);
+  background: #ffe3e1;
+  box-shadow: 3px 4px 0 var(--note-ink);
+  color: var(--note-ink);
+  font-size: 13.5px;
 }
 
 .note-delete-confirm__msg {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .note-delete-confirm__btns {
@@ -180,17 +202,19 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 16px 20px 18px;
-  border-radius: 12px;
-  border: 1.5px solid rgba(27, 47, 94, 0.18);
-  background: #fffdf8;
-  color: var(--ink);
+  padding: 18px 20px 20px;
+  border-radius: 16px 18px 14px 16px;
+  border: 3px solid var(--note-ink);
+  background: var(--note-paper);
+  box-shadow: 5px 6px 0 var(--note-ink);
+  color: var(--note-ink);
 }
 
 .note-editor--modal {
   border: 0;
   border-radius: 0;
   background: transparent;
+  box-shadow: none;
   padding: 16px 24px 20px;
   flex: 1 1 auto;
   min-height: 0;
@@ -207,16 +231,15 @@
 
 .note-editor__heading {
   margin: 0;
-  font-weight: 700;
-  font-size: 17px;
-  line-height: 1.35;
-  color: var(--ink);
+  font: 400 23px/1.25 var(--note-marker);
+  color: var(--note-ink);
 }
 
 .note-editor__loading {
   padding: 26px 16px;
   text-align: center;
-  color: var(--muted);
+  color: #6a4d34;
+  font-weight: 700;
   font-size: 14px;
 }
 
@@ -227,7 +250,7 @@
 
 .note-editor__row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 156px;
+  grid-template-columns: minmax(0, 1fr) 164px;
   gap: 10px;
 }
 
@@ -239,40 +262,42 @@
 }
 
 .note-editor__field > span {
-  font-size: 12px;
-  font-weight: 700;
-  color: #5b4d3c;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #4f351e;
 }
 
 .note-editor__field input,
 .note-editor__field select {
   width: 100%;
-  min-height: 38px;
-  padding: 7px 11px;
-  border-radius: 8px;
-  border: 1.5px solid rgba(27, 47, 94, 0.2);
-  background: #ffffff;
-  color: var(--ink);
+  min-height: 40px;
+  padding: 7px 12px;
+  border-radius: 10px 8px 11px 9px;
+  border: 2.5px solid var(--note-ink);
+  background: #fffef9;
+  color: var(--note-ink);
   font: inherit;
   font-size: 14px;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  font-weight: 600;
+  box-shadow: inset 0 2px 0 rgba(43, 33, 24, 0.05);
 }
 
 .note-editor__field input:focus,
 .note-editor__field select:focus,
 .note-editor__textarea:focus {
   outline: none;
-  border-color: #d68b27;
-  box-shadow: 0 0 0 3px rgba(232, 166, 63, 0.22);
+  background: #ffffff;
+  box-shadow: 0 0 0 3px #FFD23F;
 }
 
 /* ── Markdown Workspace (Toolbar + Editor / Preview) ── */
 .note-editor__workspace {
   display: flex;
   flex-direction: column;
-  border-radius: 10px;
-  border: 1.5px solid rgba(27, 47, 94, 0.2);
-  background: #ffffff;
+  border-radius: 14px;
+  border: 2.5px solid var(--note-ink);
+  background: #fffef9;
+  box-shadow: 3px 4px 0 rgba(43, 33, 24, 0.18);
   overflow: hidden;
 }
 
@@ -282,60 +307,60 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 7px 10px;
-  background: #f6f0e2;
-  border-bottom: 1px solid rgba(27, 47, 94, 0.12);
+  padding: 8px 10px;
+  background: #ffeaac;
+  border-bottom: 2px solid var(--note-ink);
 }
 
 .note-editor__modes {
   display: inline-flex;
-  gap: 3px;
-  padding: 2px;
-  border-radius: 8px;
-  background: rgba(27, 47, 94, 0.08);
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 2px solid var(--note-ink);
+  background: #fff8df;
 }
 
 .note-editor__mode-btn {
-  padding: 4px 10px;
+  padding: 4px 11px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 7px;
   background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
+  color: #5f432b;
+  font-size: 12.5px;
+  font-weight: 700;
   cursor: pointer;
 }
 
 .note-editor__mode-btn[data-active] {
-  background: #ffffff;
-  color: var(--ink);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+  background: var(--note-yellow);
+  color: var(--note-ink);
+  box-shadow: 1px 2px 0 var(--note-ink);
 }
 
 .note-editor__tools {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 3px;
+  gap: 4px;
 }
 
 .note-editor__tool-btn {
   min-width: 28px;
   height: 28px;
   padding: 0 7px;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: #354463;
+  border-radius: 7px;
+  border: 1.5px solid transparent;
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--note-ink);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 
 .note-editor__tool-btn:hover {
-  background: #fffdf8;
-  border-color: rgba(27, 47, 94, 0.18);
-  color: var(--ink);
+  background: #fffef9;
+  border-color: var(--note-ink);
 }
 
 .note-editor__panes {
@@ -351,18 +376,20 @@
 .note-editor__textarea {
   width: 100%;
   min-height: 250px;
-  padding: 13px 15px;
+  padding: 14px 16px;
   border: 0;
   resize: vertical;
-  background: #fffefb;
-  color: #202d46;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 25px, rgba(185, 145, 98, 0.14) 25px 26px),
+    #fffef9;
+  color: var(--note-ink);
   font-family: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
   font-size: 13.75px;
-  line-height: 1.68;
+  line-height: 26px;
 }
 
 .note-editor__panes[data-view="split"] .note-editor__textarea {
-  border-right: 1px solid rgba(27, 47, 94, 0.12);
+  border-right: 2px dashed rgba(43, 33, 24, 0.25);
 }
 
 .note-editor__preview {
@@ -370,7 +397,7 @@
   min-height: 250px;
   max-height: 460px;
   overflow-y: auto;
-  background: #fffcf5;
+  background: #fffcf2;
 }
 
 .note-editor__tags-preview {
@@ -380,21 +407,32 @@
 }
 
 .note-editor__tags-preview span {
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: rgba(214, 139, 39, 0.15);
-  color: #6f420d;
-  font-size: 11.5px;
-  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: #b7defe;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 0 0 1.5px var(--note-ink);
+  color: var(--note-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.note-editor__tags-preview span:nth-child(2n) {
+  background: #ffbcb9;
+}
+
+.note-editor__tags-preview span:nth-child(3n) {
+  background: #c6eba8;
 }
 
 .note-editor__error {
   margin: 0;
   padding: 9px 12px;
-  border-radius: 8px;
-  border: 1px solid rgba(184, 50, 50, 0.35);
-  background: #fff4f3;
-  color: #a12626;
+  border-radius: 10px;
+  border: 2px solid var(--note-ink);
+  background: #ffe0de;
+  color: #8f1d18;
+  font-weight: 700;
   font-size: 13px;
 }
 
@@ -407,8 +445,9 @@
 }
 
 .note-editor__hint {
-  color: var(--muted);
+  color: #6a4d34;
   font-size: 12px;
+  font-weight: 700;
 }
 
 .note-editor__actions {
@@ -418,7 +457,7 @@
   margin-left: auto;
 }
 
-/* ── Supabase Admin Login Modal ── */
+/* ── Supabase Admin Login Modal (Crayon Notebook Pass Card) ── */
 .note-auth-backdrop {
   position: fixed;
   z-index: 60;
@@ -426,18 +465,38 @@
   display: grid;
   place-items: center;
   padding: 18px;
-  background: rgba(15, 23, 42, 0.56);
-  backdrop-filter: blur(6px);
+  background: rgba(43, 28, 18, 0.56);
+  backdrop-filter: blur(5px);
 }
 
 .note-auth-modal {
-  width: min(430px, 100%);
-  padding: 20px 22px 22px;
-  border-radius: 16px;
-  border: 2px solid var(--ink);
-  background: #fbf8f1;
-  box-shadow: 5px 7px 0 var(--card-shadow), 0 22px 52px rgba(15, 23, 42, 0.34);
-  color: var(--ink);
+  position: relative;
+  width: min(440px, 100%);
+  padding: 24px 24px 22px;
+  border-radius: 20px 24px 18px 22px;
+  border: 3.5px solid var(--note-ink);
+  background-color: var(--note-paper);
+  background-image:
+    radial-gradient(#edc8844d 2.3px, transparent 3px),
+    radial-gradient(#edc8844d 2.3px, transparent 3px);
+  background-position: 0 0, 26px 26px;
+  background-size: 52px 52px;
+  box-shadow: 8px 9px 0 var(--note-ink), 0 22px 52px rgba(24, 14, 6, 0.34);
+  color: var(--note-ink);
+}
+
+.note-auth-modal::before {
+  content: "";
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  width: 102px;
+  height: 26px;
+  transform: translateX(-50%) rotate(-3.5deg);
+  background: repeating-linear-gradient(53deg, rgba(255, 255, 255, 0.45) 0 4px, transparent 4px 10px), #ff7664;
+  border-block: 1px solid rgba(82, 46, 18, 0.45);
+  clip-path: polygon(0 4%, 100% 0, 96% 24%, 100% 48%, 96% 72%, 100% 96%, 0 100%, 4% 72%, 0 48%, 4% 24%);
+  pointer-events: none;
 }
 
 .note-auth-modal__head {
@@ -448,64 +507,79 @@
 }
 
 .note-auth-modal__eyebrow {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #925410;
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 8px;
+  border: 2px solid var(--note-ink);
+  background: #ffe375;
+  box-shadow: 2px 2px 0 var(--note-ink);
+  font: 400 13px/1.2 var(--note-marker);
+  color: var(--note-ink);
+  transform: rotate(-1.5deg);
 }
 
 .note-auth-modal__head h3 {
-  margin: 3px 0 0;
-  font-weight: 700;
-  font-size: 19px;
-  line-height: 1.3;
+  margin: 8px 0 0;
+  font: 400 26px/1.2 var(--note-marker);
+  color: var(--note-ink);
 }
 
 .note-auth-modal__close {
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
-  border: 1px solid rgba(27, 47, 94, 0.24);
-  background: #ffffff;
+  border: 2.5px solid var(--note-ink);
+  background: #fffef9;
+  color: var(--note-ink);
+  box-shadow: 2px 3px 0 var(--note-ink);
+  font-weight: 800;
   cursor: pointer;
   display: grid;
   place-items: center;
 }
 
+.note-auth-modal__close:hover {
+  background: var(--note-yellow);
+}
+
 .note-auth-modal__reason {
-  margin: 10px 0 0;
-  padding: 8px 11px;
-  border-radius: 8px;
-  background: rgba(232, 166, 63, 0.16);
-  color: #5f3a0d;
-  font-size: 12.5px;
+  margin: 12px 0 0;
+  padding: 9px 12px;
+  border-radius: 11px 9px 12px 8px;
+  border: 2px dashed rgba(43, 33, 24, 0.35);
+  background: #ffefc2;
+  color: #4f331b;
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1.5;
 }
 
 .note-auth-modal__tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px;
+  gap: 6px;
   margin-top: 14px;
-  padding: 3px;
-  border-radius: 10px;
-  background: rgba(27, 47, 94, 0.08);
+  padding: 4px;
+  border-radius: 12px;
+  border: 2.5px solid var(--note-ink);
+  background: #fff3cf;
 }
 
 .note-auth-modal__tabs button {
   padding: 7px 10px;
-  border: 0;
-  border-radius: 8px;
+  border: 2px solid transparent;
+  border-radius: 9px;
   background: transparent;
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 600;
+  color: #5f432b;
+  font: 400 15px/1.2 var(--note-marker);
   cursor: pointer;
 }
 
 .note-auth-modal__tabs button[data-active] {
-  background: #ffffff;
-  color: var(--ink);
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+  background: var(--note-yellow);
+  border-color: var(--note-ink);
+  color: var(--note-ink);
+  box-shadow: 2px 2px 0 var(--note-ink);
 }
 
 .note-auth-modal__form {
@@ -521,48 +595,59 @@
 }
 
 .note-auth-field > span {
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 800;
+  color: #4f351e;
 }
 
 .note-auth-field input {
-  min-height: 40px;
+  min-height: 42px;
   padding: 8px 12px;
-  border-radius: 9px;
-  border: 1.5px solid rgba(27, 47, 94, 0.24);
-  background: #ffffff;
-  color: var(--ink);
+  border-radius: 10px 8px 11px 9px;
+  border: 2.5px solid var(--note-ink);
+  background: #fffef9;
+  color: var(--note-ink);
   font: inherit;
   font-size: 14px;
+  font-weight: 600;
 }
 
 .note-auth-field input:focus {
   outline: none;
-  border-color: #d68b27;
-  box-shadow: 0 0 0 3px rgba(232, 166, 63, 0.22);
+  background: #ffffff;
+  box-shadow: 0 0 0 3px #FFD23F;
 }
 
 .note-auth-field small {
-  color: var(--muted);
+  color: #6a4d34;
   font-size: 11.5px;
+  font-weight: 600;
   line-height: 1.45;
 }
 
 .note-auth-modal__error {
   margin: 0;
-  padding: 8px 11px;
-  border-radius: 8px;
-  background: #fff2f1;
-  border: 1px solid rgba(184, 50, 50, 0.34);
-  color: #a82525;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #ffe0de;
+  border: 2px solid var(--note-ink);
+  color: #8f1d18;
+  font-weight: 700;
   font-size: 12.5px;
 }
 
 .note-auth-modal__actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 4px;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note-btn,
+  .note-auth-badge--btn {
+    transition: none;
+  }
 }
 
 @media (max-width: 680px) {
@@ -574,7 +659,7 @@
   }
   .note-editor__panes[data-view="split"] .note-editor__textarea {
     border-right: 0;
-    border-bottom: 1px solid rgba(27, 47, 94, 0.12);
+    border-bottom: 2px dashed rgba(43, 33, 24, 0.25);
   }
   .note-editor--modal {
     padding: 14px 16px 16px;

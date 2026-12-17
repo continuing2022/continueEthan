@@ -262,7 +262,8 @@ function NotesAuthModal({
         </form>
       </div>
     </div>,
-    document.body,
+    // Native modal dialogs make the rest of the document inert, including body portals.
+    document.querySelector('dialog[open][data-notes-dialog]') ?? document.body,
   )
 }
 
