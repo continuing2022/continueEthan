@@ -5,6 +5,7 @@ import {
   type LightingMode,
   type TimePeriod,
 } from '../../config/roomZones'
+import { HudIcon } from './HudIcon'
 import { activeZoneAtYaw, wrapAngle } from './panoramaMath'
 
 const COMPACT_ZONE_LABELS: Record<CardId, string> = {
@@ -34,16 +35,17 @@ export function CompassDock({
     <nav className="compass-dock" aria-label="房间四面快捷方位导航">
       <div className="compass-dial" title={`当前朝向 ${compassDeg}°（左右拖拽画面可 360° 环视）`}>
         <svg viewBox="0 0 56 56" className="compass-dial__svg" aria-hidden="true">
-          <circle cx="28" cy="28" r="25" className="compass-dial__ring" />
-          <text x="28" y="10.5" textAnchor="middle" className="compass-dial__cardinal compass-dial__cardinal--n">N</text>
-          <text x="46.5" y="30.5" textAnchor="middle" className="compass-dial__cardinal">E</text>
-          <text x="28" y="49" textAnchor="middle" className="compass-dial__cardinal">S</text>
-          <text x="9.5" y="30.5" textAnchor="middle" className="compass-dial__cardinal">W</text>
-
-          <g transform={`rotate(${yaw} 28 28)`}>
-            <path d="M28,28 L17,11 A20,20 0 0,1 39,11 Z" className="compass-dial__cone" />
-            <path d="M28,11 L31.2,28 L28,25.5 L24.8,28 Z" className="compass-dial__needle-north" />
-            <circle cx="28" cy="28" r="2.8" className="compass-dial__hub" />
+          <circle cx="28" cy="28" r="25.5" fill="#fffdf5" stroke="#2b2118" strokeWidth="3" />
+          <circle cx="28" cy="28" r="21" fill="none" stroke="#dcac58" strokeDasharray="2 3" strokeWidth="1.6" />
+          <g transform={`rotate(${yaw} 28 28)`} stroke="#2b2118" strokeWidth="2" strokeLinejoin="round">
+            <path d="M28 28 16 11Q28 3 40 11Z" fill="rgba(255,210,63,.52)" stroke="none" />
+            <path d="M28 12 34 28H22Z" fill="#e8382f" />
+            <path d="M28 44 34 28H22Z" fill="#7bc6ff" />
+            <circle cx="28" cy="28" r="4" fill="#ffd23f" />
+          </g>
+          <g textAnchor="middle" fill="#2b2118" fontSize="7">
+            <text x="28" y="10">N</text><text x="47.5" y="30">E</text>
+            <text x="28" y="51">S</text><text x="8.5" y="30">W</text>
           </g>
         </svg>
         <span className="compass-dial__deg">{compassDeg}°</span>
@@ -57,12 +59,16 @@ export function CompassDock({
               key={zone.id}
               type="button"
               className="compass-zone-btn"
+              data-zone={zone.id}
               data-active={active || undefined}
               aria-pressed={active}
+              aria-label={zone.label}
               onClick={() => onSelectZone(zone.id, zone.yaw, zone.pitch)}
               title={zone.hint}
             >
               <span className="compass-zone-btn__bearing">{zone.bearing}</span>
+              <HudIcon name={zone.id} className="compass-zone-btn__icon" />
+              {active && <HudIcon name="star" className="compass-zone-btn__star" />}
               <span className="compass-zone-btn__label compass-zone-btn__label--full">{zone.shortLabel}</span>
               <span className="compass-zone-btn__label compass-zone-btn__label--compact" aria-hidden="true">
                 {COMPACT_ZONE_LABELS[zone.id]}
@@ -80,41 +86,11 @@ export function CompassDock({
         title="唤醒角落里的小男孩进行互动对话"
       >
         <span className="compass-chat-btn__dot" data-awake={companionAwake || undefined} />
-        <span>{chatOpen ? '收起对话' : '找他聊聊'}</span>
+        <HudIcon name="bubble" className="compass-chat-btn__bubble" />
+        <span>{chatOpen ? '收起对话' : '找他聊聊!'}</span>
+        {!chatOpen && <HudIcon name="sparks" className="compass-chat-btn__sparks" />}
       </button>
     </nav>
-  )
-}
-
-function MoodIcon({ kind }: { kind: 'sunrise' | 'sun' | 'moon' }) {
-  if (kind === 'sunrise') {
-    return (
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-        <path d="M17 18a5 5 0 0 0-10 0" />
-        <line x1="12" y1="3" x2="12" y2="9" />
-        <line x1="4.22" y1="10.22" x2="5.64" y2="11.64" />
-        <line x1="19.78" y1="10.22" x2="18.36" y2="11.64" />
-        <line x1="2" y1="18" x2="22" y2="18" />
-      </svg>
-    )
-  }
-  if (kind === 'sun') {
-    return (
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-        <circle cx="12" cy="12" r="4.5" />
-        <line x1="12" y1="2" x2="12" y2="4.5" />
-        <line x1="12" y1="19.5" x2="12" y2="22" />
-        <line x1="4.93" y1="4.93" x2="6.7" y2="6.7" />
-        <line x1="17.3" y1="17.3" x2="19.07" y2="19.07" />
-        <line x1="2" y1="12" x2="4.5" y2="12" />
-        <line x1="19.5" y1="12" x2="22" y2="12" />
-      </svg>
-    )
-  }
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
-    </svg>
   )
 }
 
@@ -135,7 +111,7 @@ export function TimeLightingControls({
 }) {
   const theme = lightingThemes[effectivePeriod]
   const options: Array<{ value: LightingMode; label: string }> = [
-    { value: 'auto', label: '跟随时间' },
+    { value: 'auto', label: '跟随' },
     { value: 'morning', label: '清晨' },
     { value: 'afternoon', label: '午后' },
     { value: 'night', label: '夜晚' },
@@ -146,7 +122,7 @@ export function TimeLightingControls({
       {showLighting && (
         <div className="ambient-lighting" role="group" aria-label="房间时间光影氛围">
           <span className="ambient-lighting__current" title={`当前光影：${theme.label} (${theme.timeRange})`}>
-            <MoodIcon kind={theme.badgeIcon} />
+            <HudIcon name={effectivePeriod} />
             <strong>{theme.label}</strong>
           </span>
           <div className="ambient-lighting__modes">
@@ -155,11 +131,14 @@ export function TimeLightingControls({
                 key={opt.value}
                 type="button"
                 className="ambient-mode-btn"
+                title={opt.value === 'auto' ? '跟随系统时间' : opt.label}
                 data-active={mode === opt.value || undefined}
                 aria-pressed={mode === opt.value}
                 onClick={() => onChangeMode(opt.value)}
               >
+                <HudIcon name={opt.value} />
                 {opt.label}
+                {mode === opt.value && <HudIcon name="star" className="ambient-mode-btn__star" />}
               </button>
             ))}
           </div>
@@ -175,11 +154,16 @@ export function TimeLightingControls({
         onClick={onToggleRadio}
         title="微风和玻璃风铃 · 合上窗帘时声音变轻"
       >
-        <svg className="ambient-radio-btn__chime" viewBox="0 0 24 28" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 1V5M4 14C4 2 20 2 20 14Z" fill={radioPlaying ? '#BCE4F1' : 'none'} />
-          <path d="M12 14V19M10 19H15V26H10Z" />
-          <circle cx="14.5" cy="10" r="1.7" fill="#E95B3C" stroke="none" />
+        <span className="ambient-radio-btn__cord" aria-hidden="true" />
+        <svg className="ambient-radio-btn__chime" viewBox="0 0 24 32" aria-hidden="true"
+          fill="none" stroke="#2b2118" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 1v6" stroke="#e8382f" />
+          <path d="M2 15C2 2 22 2 22 15Z" fill={radioPlaying ? '#9ee2fa' : '#e3f5fc'} />
+          <path d="M6 11q1-2 4-2" stroke="#fff" />
+          <circle cx="15.5" cy="11" r="2.1" fill="#ff6650" stroke="none" />
+          <path d="M12 15v4M9 19h7v11H9Z" fill="#ffe169" />
         </svg>
+        {radioPlaying && <span className="ambient-radio-btn__badge" aria-hidden="true">♪ ON</span>}
         <span className="ambient-radio-btn__label">风铃</span>
       </button>
     </div>

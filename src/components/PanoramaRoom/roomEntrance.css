@@ -84,11 +84,11 @@
   cursor: pointer;
 }
 .room-entry__skip:hover, .room-entry__skip:focus-visible { color: #ffda86; }
-.room-entry + .home-pano__shell :is(.pano-topbar, .compass-dock, .pano-touch-hint, .life-keys) {
+.room-entry + .home-pano__shell :is(.pano-topbar, .compass-dock, .pano-touch-hint) {
   opacity: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .home-pano__shell :is(.pano-topbar, .compass-dock, .pano-touch-hint, .life-keys) {
+  .home-pano__shell :is(.pano-topbar, .compass-dock, .pano-touch-hint) {
     transition: opacity .38s ease-out;
   }
 }
@@ -96,15 +96,20 @@
 .room-entry-replay {
   display: grid;
   place-items: center;
-  min-width: 32px;
-  min-height: 32px;
-  margin: -6px -5px -6px -8px;
+  width: 30px;
+  height: 30px;
   padding: 0;
-  border: 0;
+  border: 2.5px solid var(--hud-ink);
   border-radius: 50%;
-  color: inherit;
-  background: transparent;
-  font: 18px/1 system-ui, sans-serif;
+  background: #fffdf6;
+  box-shadow: 2px 3px 0 var(--hud-shadow);
   cursor: pointer;
 }
-.room-entry-replay:hover { background: #ab927c24; }
+@media (prefers-reduced-motion: no-preference) {
+  .room-entry-replay { transition: transform .25s cubic-bezier(.2,1.8,.45,1); }
+  .room-entry-replay:hover { transform: rotate(18deg) scale(1.06); }
+}
+.room-entry-replay:active {
+  transform: translate(1px, 2px);
+  box-shadow: 1px 1px 0 var(--hud-shadow);
+}

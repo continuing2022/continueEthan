@@ -2,10 +2,6 @@ import { PlaneGeometry } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Track } from '../roomModel'
 
-export function damp(current: number, target: number, lambda: number, dt: number) {
-  return current + (target - current) * (1 - Math.exp(-lambda * dt))
-}
-
 /** Kicktails bend toward -Z (the grip side), with subtle lateral concave across X. */
 const deckContour = (x: number, y: number, length: number, width: number) =>
   -1.65 * Math.max(0, Math.abs(y) - length * 0.28) ** 2 - 0.0035 * (x / (width / 2)) ** 2

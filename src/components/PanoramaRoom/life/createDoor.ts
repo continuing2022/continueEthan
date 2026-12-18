@@ -1,13 +1,11 @@
 import { PlaneGeometry } from 'three'
 import { lifeTuning } from './params'
-import type { LifeContext, LifePart } from './types'
-import { damp } from './kit'
+import type { LifeContext } from './types'
 
 export function createDoor(ctx: LifeContext) {
   const { track, model, mats, root } = ctx
   const { group, box, cylinder, mesh } = model
-  const { position, width, height, openAngleDeg } = lifeTuning.door
-  const openAngle = (openAngleDeg * Math.PI) / 180
+  const { position, width, height } = lifeTuning.door
   const door = group(root, position)
   door.name = 'life-door'
 
@@ -35,34 +33,8 @@ export function createDoor(ctx: LifeContext) {
   const lever = cylinder(handle, 0.008, 0.008, 0.11, [0.04, 0, 0.012], mats.brass)
   lever.rotation.z = Math.PI / 2
 
-
   mesh(door, track(new PlaneGeometry(width, height)),
     model.finish('#563A30'), [0, height / 2, -0.019])
 
-  let angle = 0
-  let target = 0
-  const part: LifePart = { bake: [frame], noCast: [hinge] }
-  return {
-    part,
-    root: door,
-    toggle() {
-      const opening = target === 0
-      target = opening ? openAngle : 0
-      if (ctx.reduced) {
-        angle = target
-        hinge.rotation.y = angle
-      }
-      return opening
-    },
-    tick(dt: number) {
-      if (Math.abs(target - angle) < 0.004) {
-        angle = target
-        hinge.rotation.y = angle
-        return false
-      }
-      angle = damp(angle, target, 6.5, dt)
-      hinge.rotation.y = angle
-      return true
-    },
-  }
+  return { frame, hinge }
 }

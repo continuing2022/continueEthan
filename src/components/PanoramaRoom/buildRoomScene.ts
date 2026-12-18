@@ -9,7 +9,6 @@ import { configureShadow, shadowFurniture } from './roomShadows'
 import { createFurniture } from './createFurniture'
 import { createDeskSetup, type DeskSurfaceAnchor } from './createDeskSetup'
 import { mountLifeProps } from './life/mountLife'
-import type { LifePropId } from './life/params'
 import { lightingThemes, type TimePeriod } from '../../config/roomZones'
 import type { CompanionMood } from '../../services/companionApi'
 import { readingLamp, readingSeat, roomPalette, shiroSeat } from './roomPalette'
@@ -21,7 +20,7 @@ import { createPhotoGallery } from './createPhotoGallery'
 import { createProjector } from './createProjector'
 import { createWindowCurtains, type CurtainSide } from './createWindowCurtains'
 
-export type InteractivePropId = 'lamp' | 'desk-lamp' | 'shiro-lamp' | 'globe' | 'companion' | LifePropId
+export type InteractivePropId = 'lamp' | 'desk-lamp' | 'shiro-lamp' | 'globe' | 'companion'
 
 export type PropHit = { label: string } & (
   { id: InteractivePropId; curtain?: never } | { id?: never; curtain: CurtainSide }
@@ -40,8 +39,6 @@ export interface BuiltRoomScene {
   nudgeCompanion: () => void
   setHover: (id: InteractivePropId | null) => void
   toggleDeskLamp: () => boolean
-  toggleDoor: () => boolean
-  rollSkate: () => boolean
   consumingMotion: () => boolean
   tick: (dt: number, elapsed: number, windowVisible: boolean) => boolean
   dispose: () => void
@@ -259,14 +256,11 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   addContactShadow(readingLamp[0], carpetY, readingLamp[2], 0.58, 0.58, 0, 0.54)
   addContactShadow(3.08, 0.004, -3.72, 1.02, 0.22, 0, 0.22)      // Door threshold
 
-  const life = mountLifeProps(track, finish, reducedMotion)
-  scene.add(life.root)
+  scene.add(mountLifeProps(track, finish))
   tagInteractive(desk.deskLamp, 'desk-lamp', '台灯 · 调节灯臂')
   tagInteractive(furniture.floorLamp.lamp, 'lamp', '阅读灯 · 切换房间光影')
   tagInteractive(furniture.shiroLamp.root, 'shiro-lamp', '小白夜灯 · 切换房间光影')
   tagInteractive(furniture.globe, 'globe', '转动地球仪')
-  tagInteractive(life.door, 'door', '开门联系')
-  tagInteractive(life.skate, 'skate', '滑一下')
 
   scene.add(createProjector(track, finish))
 
@@ -568,7 +562,6 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   let companionBounce = 0
   let lampTarget = 0
   let lampTilt = 0
-  let propMoving = false
   applyTheme(1)
 
   function collectSolids() {
@@ -611,17 +604,13 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
       lampTarget = 1 - lampTarget
       return Boolean(lampTarget)
     },
-    toggleDoor: life.toggleDoor,
-    rollSkate: life.rollSkate,
-    consumingMotion: () => propMoving,
+    consumingMotion: () => lampTilt !== lampTarget,
     tick(dt: number, elapsed: number, windowVisible: boolean) {
-      propMoving = life.tick(dt)
       if (lampTarget !== lampTilt) {
         const step = reducedMotion ? 1 : Math.min(1, dt * 3.2)
         lampTilt += Math.sign(lampTarget - lampTilt) * Math.min(step, Math.abs(lampTarget - lampTilt))
         desk.tiltLamp(lampTilt * lampTilt * (3 - 2 * lampTilt))
         sun.shadow.needsUpdate = true
-        propMoving = lampTilt !== lampTarget || propMoving
       }
       let active = !reducedMotion
       if (transitionRemaining > 0) {

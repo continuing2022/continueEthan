@@ -61,9 +61,7 @@ export interface PanoramaStageHandle {
   nudgeCompanion: () => void
   setCompanionMood: (mood: CompanionMood) => void
   toggleDeskLamp: () => boolean
-  toggleDoor: () => boolean
   toggleCurtains: () => boolean
-  rollSkate: () => boolean
   getAngles: () => { yaw: number; pitch: number }
 }
 
@@ -263,21 +261,11 @@ export function PanoramaStage({
       wakeLoopRef.current()
       return tilted
     },
-    toggleDoor: () => {
-      const opening = builtRef.current?.toggleDoor() ?? false
-      wakeLoopRef.current()
-      return opening
-    },
     toggleCurtains: () => {
       const opened = builtRef.current?.curtains.toggle() ?? false
       wind.setOpening(opened ? 1 : 0)
       wakeLoopRef.current()
       return opened
-    },
-    rollSkate: () => {
-      const started = builtRef.current?.rollSkate() ?? false
-      wakeLoopRef.current()
-      return started
     },
     getAngles: () => ({
       yaw: signedAngle(motionState.current.yaw),

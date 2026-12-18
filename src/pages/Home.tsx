@@ -2,8 +2,7 @@ import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, use
 import { Link, useNavigate } from 'react-router-dom'
 import { CompanionChat } from '../components/PanoramaRoom/CompanionChat'
 import { CompassDock, TimeLightingControls } from '../components/PanoramaRoom/CompassDock'
-import { LifePropKeys } from '../components/PanoramaRoom/life/LifePropKeys'
-import { lifeKeys, lifeTuning, type LifePropId } from '../components/PanoramaRoom/life/params'
+import { HudIcon } from '../components/PanoramaRoom/HudIcon'
 import { ExhibitModal } from '../components/PanoramaRoom/ExhibitModal'
 import type { InteractivePropId } from '../components/PanoramaRoom/buildRoomScene'
 import {
@@ -53,6 +52,7 @@ class RoomStageBoundary extends Component<{ onUnavailable: () => void; children:
 const CYCLE_ORDER: readonly TimePeriod[] = ['morning', 'afternoon', 'night']
 const BOY_VIEW = { yaw: -129, pitch: -13 } as const
 const LIGHTING_STORAGE_KEY = 'continue-lighting-mode-v1'
+const HUD_HINT_KEY = 'continue-hud-hint-folded-v1'
 const TOUCH_HINT_DISMISSED_KEY = 'continue-touch-hint-v1'
 
 function detectWebGL2(): boolean {
@@ -135,6 +135,22 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
   const [chatBusy, setChatBusy] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const [radioPlaying, setRadioPlaying] = useState(false)
+  const [hudHintFolded, setHudHintFolded] = useState(() => {
+    try {
+      return sessionStorage.getItem(HUD_HINT_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  function toggleHudHint() {
+    setHudHintFolded(!hudHintFolded)
+    try {
+      if (hudHintFolded) sessionStorage.removeItem(HUD_HINT_KEY)
+      else sessionStorage.setItem(HUD_HINT_KEY, '1')
+    } catch {
+      // The toggle still works when browser storage is disabled.
+    }
+  }
   const [touchHintVisible, setTouchHintVisible] = useState(() => {
     try {
       return !sessionStorage.getItem(TOUCH_HINT_DISMISSED_KEY)
@@ -145,7 +161,6 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
 
   const companionTimer = useRef<number | undefined>(undefined)
   const toastTimer = useRef<number | undefined>(undefined)
-  const doorTimer = useRef<number | undefined>(undefined)
   const streamAbortRef = useRef<AbortController | null>(null)
   const wind = useMemo(createWindowWind, [])
 
@@ -182,7 +197,6 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
       wind.stop()
       window.clearTimeout(companionTimer.current)
       window.clearTimeout(toastTimer.current)
-      window.clearTimeout(doorTimer.current)
     }
   }, [wind])
 
@@ -424,35 +438,10 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
       }
       if (id === 'companion') {
         openCompanionChat(true)
-        return
-      }
-      if (id === 'door') {
-        const opening = stageRef.current?.toggleDoor() ?? false
-        window.clearTimeout(doorTimer.current)
-        if (!opening) {
-          showToast('门轻轻合上了')
-          return
-        }
-        doorTimer.current = window.setTimeout(() => {
-          setSelection({ section: 'resume', entryId: 'resume-overview' })
-          showToast('门开了，联系方式和简历在这里')
-        }, lifeTuning.door.actionDelayMs)
-        return
-      }
-      if (id === 'skate') {
-        if (stageRef.current?.rollSkate()) showToast('🛹 滑出去，又自己滚回来')
       }
     },
     [cycleLampMood, openCompanionChat, showToast],
   )
-
-  const triggerLife = useCallback((id: LifePropId, turn: boolean) => {
-    if (turn) {
-      const view = lifeTuning.views[id]
-      stageRef.current?.turnTo(view.yaw, view.pitch)
-    }
-    handlePropTrigger(id)
-  }, [handlePropTrigger])
 
   const handleViewChange = useCallback((nextYaw: number) => {
     setYaw(nextYaw)
@@ -487,7 +476,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
       const target = e.target as HTMLElement | null
       const tag = target?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return
-      // Pause room hotkeys (like D for door or Arrow keys) while playing on the desk monitor
+      // Pause room hotkeys while playing on the desk monitor
       if (gameFocused || (gameActive && target?.closest?.('.desk-panel'))) return
 
       if (!webglAvailable) return
@@ -510,16 +499,11 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
       } else if (e.key.toLowerCase() === 'c' && !e.repeat) {
         e.preventDefault()
         handleToggleCurtains()
-      } else {
-        const lifeKey = lifeKeys.find(item => item.key === e.key.toLowerCase())
-        if (!lifeKey || e.repeat) return
-        e.preventDefault()
-        triggerLife(lifeKey.id, true)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [selection, showEntrance, chatOpen, webglAvailable, handleToggleCurtains, triggerLife, gameActive, gameFocused, gameFallbackFullscreen, gameNativeFullscreen])
+  }, [selection, showEntrance, chatOpen, webglAvailable, handleToggleCurtains, gameActive, gameFocused, gameFallbackFullscreen, gameNativeFullscreen])
 
   return (
     <main className="home-pano" data-period={webglAvailable ? effectivePeriod : 'afternoon'}>
@@ -534,6 +518,11 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
       <div className="home-pano__shell" inert={Boolean(selection) || showEntrance || gameFallbackFullscreen}>
         <header className="pano-topbar">
           <div className="pano-topbar__brand">
+            <svg className="pano-topbar__clip" viewBox="0 0 34 10" aria-hidden="true">
+              <rect x="2" y="2" width="30" height="6.5" rx="3.2" fill="#d8e1eb" stroke="#2b2118" strokeWidth="2" />
+              <circle cx="6.5" cy="5.3" r="2.5" stroke="#2b2118" strokeWidth="1.8" fill="white" />
+            </svg>
+            <HudIcon name="tulip" />
             <SiteBrand home />
             {webglAvailable && !reduced && (
               <button
@@ -546,14 +535,24 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
                   restoreReplayFocus.current = true
                   setShowEntrance(true)
                 }}
-              >↻</button>
+              >
+                <HudIcon name="replay" />
+              </button>
             )}
-            <span className="pano-topbar__hint">
-              {webglAvailable
-                ? '拖拽 360° 环视房间 · 点击墙面展品或和小男孩对话'
-                : '静态导览模式 · 浏览内容或与小男孩对话'}
-            </span>
           </div>
+          {hudHintFolded ? (
+            <button type="button" className="pano-hint-restore" aria-label="展开操作提示"
+              title="查看房间操作提示" onClick={toggleHudHint}>?</button>
+          ) : (
+            <div className="pano-hint-note">
+              <HudIcon name="hand" />
+              <span>{webglAvailable
+                ? '拖动 360° 环视 · 点展品或叫醒小男孩'
+                : '静态导览模式 · 浏览内容或与小男孩对话'}</span>
+              <button type="button" className="pano-hint-note__toggle" aria-label="收起操作提示"
+                onClick={toggleHudHint}>×</button>
+            </div>
+          )}
 
           <TimeLightingControls
             mode={lightingMode}
@@ -616,7 +615,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
               <button
                 type="button"
                 className="pano-fallback__chat-cta"
-                onClick={() => openCompanionChat(false)}
+                onClick={() => chatOpen ? setChatOpen(false) : openCompanionChat(false)}
               >
                 <span className="compass-chat-btn__dot" data-awake={companionMood !== 'sleeping' || undefined} />
                 <span>{chatOpen ? '收起小男孩对话' : '和小男孩聊聊'}</span>
@@ -654,7 +653,8 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
             onClick={dismissTouchHint}
             aria-label="左右拖动可 360 度环视房间，点击关闭提示"
           >
-            <span>👆 左右拖动环视 360° 房间</span>
+            <HudIcon name="hand" />
+            <span>左右拖动环视 360° 房间</span>
             <span className="pano-touch-hint__close" aria-hidden="true">✕</span>
           </button>
         )}
@@ -685,13 +685,6 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
           }}
           onClose={() => setChatOpen(false)}
         />
-
-        {webglAvailable && (
-          <LifePropKeys
-            disabled={Boolean(selection)}
-            onTrigger={id => triggerLife(id, true)}
-          />
-        )}
 
         {webglAvailable && (
           <CompassDock

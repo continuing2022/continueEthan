@@ -1,7 +1,7 @@
-import { CircleGeometry, Group, Mesh } from 'three'
+import { CircleGeometry, Mesh } from 'three'
 import { deckFaceGeometry, deckGeometry } from './kit'
 import { lifeTuning } from './params'
-import type { LifeContext, LifePart } from './types'
+import type { LifeContext } from './types'
 
 export function createSkateboard(ctx: LifeContext) {
   const { track, model, mats, root } = ctx
@@ -12,7 +12,6 @@ export function createSkateboard(ctx: LifeContext) {
   const floorArtGeo = deckFaceGeometry(track, 0.78, 0.204, 0.014, 0.003, false)
   const gripMat = model.finish('#383431')
 
-  // Complete interactive floor skateboard, resting squarely on all four urethane wheels.
   const floor = lifeTuning.skate
   const skate = group(root, floor.position, floor.yaw)
   skate.name = 'life-floor-skate'
@@ -37,7 +36,6 @@ export function createSkateboard(ctx: LifeContext) {
   mesh(rig, floorGripGeo, gripMat, [0, 0, 0])
   mesh(rig, floorArtGeo, floorArtMat, [0, 0, 0])
 
-  const axles: Group[] = []
   for (const ty of [-0.235, 0.235]) {
     // Riser pad + cast aluminum baseplate + kingpin with orange urethane bushings + T-hanger.
     box(rig, [0.054, 0.072, 0.005], [0, ty, 0.019], mats.rubber, 0.002)
@@ -59,45 +57,7 @@ export function createSkateboard(ctx: LifeContext) {
       const nut = cylinder(axle, 0.0055, 0.0055, 0.035, [wx, 0, 0], mats.hardware)
       nut.rotation.z = Math.PI / 2
     }
-    axles.push(axle)
   }
 
-  let travel = 0
-  let rolling = false
-  let dir = 1
-  const part: LifePart = { bake: [], noCast: [skate] }
-  return {
-    part,
-    root: skate,
-    roll() {
-      if (rolling) return false
-      if (ctx.reduced) return true
-      rolling = true
-      dir = 1
-      return true
-    },
-    tick(dt: number) {
-      if (!rolling) return false
-      const span = floor.duration
-      travel += (dir * dt) / span
-      if (travel >= 1) {
-        travel = 1
-        dir = -1
-      }
-      if (travel <= 0 && dir < 0) {
-        travel = 0
-        rolling = false
-      }
-      const eased = travel * travel * (3 - 2 * travel)
-      const step = floor.distance * eased
-      skate.position.set(
-        floor.position[0] + Math.sin(floor.yaw) * step,
-        floor.position[1],
-        floor.position[2] + Math.cos(floor.yaw) * step,
-      )
-      const spin = dir * dt * 16
-      for (const axle of axles) axle.rotation.x += spin
-      return rolling
-    },
-  }
+  return skate
 }

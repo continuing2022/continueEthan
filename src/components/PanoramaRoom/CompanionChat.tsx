@@ -173,7 +173,7 @@ export function CompanionChat({
           type="text"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="问问我的项目、实习经历，或让我帮你关灯放歌…"
+          placeholder="问问项目、经历或简历…"
           aria-label="输入给小男孩的消息"
           maxLength={300}
         />
