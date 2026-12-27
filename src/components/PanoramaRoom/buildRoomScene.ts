@@ -41,7 +41,6 @@ export interface BuiltRoomScene {
   toggleDeskLamp: () => boolean
   consumingMotion: () => boolean
   tick: (dt: number, elapsed: number, windowVisible: boolean) => boolean
-  dispose: () => void
 }
 
 export const ROOM_SIZE = {
@@ -51,10 +50,17 @@ export const ROOM_SIZE = {
   eyeY: 1.5,
 } as const
 
-export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, reducedMotion: boolean, initialPeriod: TimePeriod, wake: () => void, wind: WindowWind): BuiltRoomScene {
+export function* buildRoomScene(
+  maxAnisotropy: number, shadowSize: 1024 | 2048, reducedMotion: boolean, initialPeriod: TimePeriod,
+  wake: () => void, wind: WindowWind, signal: AbortSignal,
+): Generator<void, BuiltRoomScene> {
   const scene = new Scene()
   scene.background = new Color(roomPalette.wall)
   const disposables: Array<{ dispose: () => void }> = []
+  signal.addEventListener('abort', () => {
+    for (const item of disposables) item.dispose()
+    disposables.length = 0
+  }, { once: true })
   const track = <T extends { dispose: () => void }>(item: T): T => {
     disposables.push(item)
     return item
@@ -201,8 +207,11 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   shadowFurniture(windowFrame)
   scene.add(windowFrame)
 
-  const furniture = createFurniture(track, finish, track(createGlobeTexture(maxAnisotropy)), maxAnisotropy, wake)
-  const desk = createDeskSetup(track, finish, maxAnisotropy)
+  yield
+  const furniture = yield* createFurniture(track, finish, track(createGlobeTexture(maxAnisotropy)), maxAnisotropy, wake)
+  yield
+  const desk = yield* createDeskSetup(track, finish, maxAnisotropy)
+  yield
   shadowFurniture(furniture.root)
   shadowFurniture(desk.root)
   const photoGallery = createPhotoGallery(track, finish, maxAnisotropy, wake)
@@ -256,12 +265,14 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   addContactShadow(readingLamp[0], carpetY, readingLamp[2], 0.58, 0.58, 0, 0.54)
   addContactShadow(3.08, 0.004, -3.72, 1.02, 0.22, 0, 0.22)      // Door threshold
 
+  yield
   scene.add(mountLifeProps(track, finish))
   tagInteractive(desk.deskLamp, 'desk-lamp', '台灯 · 调节灯臂')
   tagInteractive(furniture.floorLamp.lamp, 'lamp', '阅读灯 · 切换房间光影')
   tagInteractive(furniture.shiroLamp.root, 'shiro-lamp', '小白夜灯 · 切换房间光影')
   tagInteractive(furniture.globe, 'globe', '转动地球仪')
 
+  yield
   scene.add(createProjector(track, finish))
 
   const companionGroup = new Group()
@@ -324,12 +335,11 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     charTex.needsUpdate = true
   }
 
-  let disposed = false
   function loadImg(relPath: string, onDone: (img: HTMLImageElement) => void) {
     const img = new Image()
     img.decoding = 'async'
     img.onload = () => {
-      if (disposed) return
+      if (signal.aborted) return
       onDone(img)
       wake()
     }
@@ -384,6 +394,7 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
   Object.assign(sun.shadow.camera, { left: -5.6, right: 5.6, top: 5.0, bottom: -5.0, near: 0.1, far: 15 })
   sun.shadow.camera.updateProjectionMatrix()
 
+  yield
   const decor = createShinkaiDecor(track, finish, windowRect)
   const curtains = createWindowCurtains(track, finish, windowRect, maxAnisotropy)
   toon.curtainX.value = curtains.planeX
@@ -573,8 +584,9 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
     })
     return solids
   }
+  yield
   for (const mesh of collectSolids()) toon.outline(mesh)
-  batchFurniture(scene, track, finish)
+  yield* batchFurniture(scene, track, finish)
   const raycastMeshes = collectSolids()
 
   return {
@@ -664,10 +676,6 @@ export function buildRoomScene(maxAnisotropy: number, shadowSize: 1024 | 2048, r
         }
       }
       return active
-    },
-    dispose() {
-      disposed = true
-      for (const item of disposables) item.dispose()
     },
   }
 }

@@ -2,6 +2,7 @@ import {
   Group, LatheGeometry, MeshToonMaterial, Object3D, CatmullRomCurve3, TubeGeometry, CanvasTexture, RepeatWrapping, PlaneGeometry,
   PointLight, SphereGeometry, TorusGeometry, Vector2, Vector3, type Texture,
 } from 'three'
+import { loadQuilt, type BakedQuilt } from './quiltAsset'
 import { fibres, textileTexture } from './textilePatterns'
 import { createLandscape, createReadingRug, createShiroLamp, pleatedSilk } from './readingNook'
 import { createSofa } from './createSofa'
@@ -15,7 +16,7 @@ import type { RoomFinish } from './roomToon'
 
 type Finish = MeshToonMaterial
 
-export function createFurniture(track: Track, finish: RoomFinish, globeMap: Texture, maxAnisotropy: number, wake: () => void) {
+export function* createFurniture(track: Track, finish: RoomFinish, globeMap: Texture, maxAnisotropy: number, wake: () => void) {
   const root = new Group()
   const { group, mesh, box, rounded, rod, oval, cylinder } = roomModel(track, finish, true)
   const wood = finish(roomPalette.wood)
@@ -154,7 +155,7 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     return { globe, globeSphere }
   }
 
-  function makeBed() {
+  function* makeBed() {
     // Grow the bed toward the room while keeping the headboard and outer rail clear of the walls.
     const bed = group(root, [2.80, 0, 2.60], Math.PI)
     bed.scale.setScalar(1.18)
@@ -243,7 +244,10 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
       oval(plush, [0.014, 0.024, 0.018], [side * 0.065, 0.055, 0.009], toyBlue)
     }
     smile(plush, 0.063, 0.061, 0.011)
-    createBedding(bed, track, finish, maxAnisotropy, wake)
+    yield
+    if (!quilt) quiltRequest.abort()
+    yield* createBedding(bed, track, finish, maxAnisotropy, wake, quilt)
+    yield
 
     // Matching warm-oak nightstand with upper drawer & open lower storage cubby
     const stand = group(root, [1.59, 0, 3.53], Math.PI)
@@ -333,16 +337,27 @@ export function createFurniture(track: Track, finish: RoomFinish, globeMap: Text
     return { light: bedsideLight, orbMat }
   }
 
+  let quilt: BakedQuilt | undefined
+  const quiltRequest = new AbortController()
+  track({ dispose: () => quiltRequest.abort() })
+  void loadQuilt(quiltRequest.signal).then(result => { quilt = result })
+
   makeChair()
+  yield
   const aoMap = loungeRug(root, track, finish, maxAnisotropy, wake)
   const sofa = createSofa(root, track, finish, aoMap, maxAnisotropy)
+  yield
   createLounge(root, track, finish, maxAnisotropy)
+  yield
   createLoungePlushies(root, sofa, track, finish, maxAnisotropy)
+  yield
   const { globe, globeSphere } = makeGlobe(makeCredenza())
   const floorLamp = makeFloorLamp()
+  yield
   createLandscape(root, track, finish, maxAnisotropy)
   createReadingRug(root, track, finish, maxAnisotropy)
   const shiroLamp = createShiroLamp(root, track, finish, maxAnisotropy)
-  const bedsideLamp = makeBed()
+  yield
+  const bedsideLamp = yield* makeBed()
   return { root, floorLamp, globe, globeSphere, shiroLamp, bedsideLamp }
 }

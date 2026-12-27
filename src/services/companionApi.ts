@@ -72,7 +72,8 @@ export function buildCompanionSystemPrompt(ctx: CompanionContext): string {
     `你是住在这间 3D 清新小房间里的卷发小男孩（${resumeProfile.name} 的数字分身与房间小管家）。`,
     `语气温暖、自然、真诚、有一点点文艺与少年感，每次回答控制在 2～4 句以内，简洁好读。`,
     `当前房间光影：${ctx.currentPeriod}，窗边风铃状态：${ctx.radioPlaying ? '播放中' : '关闭'}。`,
-    `主人档案：${resumeProfile.name}，${resumeProfile.role}，${resumeProfile.summary}。${resumeProfile.email ? `邮箱：${resumeProfile.email}，` : ''}GitHub：${resumeProfile.github}。`,
+    `主人档案：${resumeProfile.name}（${resumeProfile.englishName}），求职方向为${resumeProfile.role}。${resumeProfile.email ? `邮箱：${resumeProfile.email}，` : ''}GitHub：${resumeProfile.github}。`,
+    ...content.resume.map(entry => [entry.title, entry.meta, entry.detail, ...(entry.highlights ?? [])].join(' · ')),
     `项目投影（南墙）：\n${projectSummary}`,
     `实习与工作经历（西墙时间轴）：\n${expSummary}`,
     `日常笔记（北墙）：\n${noteSummary}`,
@@ -256,12 +257,17 @@ function buildMockReply(input: string, ctx: CompanionContext): CompanionReplyRes
     }
   }
 
-  if (/简历|联系|邮箱|求职|技能|技术栈|学校|学历|resume|cv|email|github/.test(q)) {
+  if (/简历|联系|邮箱|求职|技能|技术栈|学校|学历|大学|专业|毕业|获奖|resume|cv|email|github/.test(q)) {
+    const { education, skillGroups, name, englishName, role } = resumeProfile
+    const school = `${name}（${englishName}）在${education.school}读的是${education.degree}（${education.period}）。`
+    const details = /学校|学历|大学|专业|毕业|获奖/.test(q)
+      ? [education.note, ...education.honors].join('。')
+      : `求职方向是${role}。常用技术包括 ${skillGroups.map(group => group.items.slice(0, 2).join('、')).join('、')}`
     const contactLine = resumeProfile.email
       ? `联系邮箱是 ${resumeProfile.email}，也可以访问 ${resumeProfile.github}`
       : `可以通过 GitHub 主页（${resumeProfile.github}）联系到他`
     return {
-      content: `看东边窗下的木书桌！Ethan 主修数字媒体与前端工程，擅长 ${resumeProfile.skillGroups[0].items.slice(0, 3).join(' / ')} 与 Three.js 创意交互。${contactLine}，桌上的简历卡点开就能翻阅全文～`,
+      content: `${school}${details}。${contactLine}。`,
       mood: 'talking',
       autoActions: [{ type: 'turn_to_zone', zone: 'resume' }],
       suggestedActions: [

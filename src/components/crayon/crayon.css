@@ -140,9 +140,9 @@
   rotate: -4deg;
   font: 17px/1.15 var(--marker);
 }
-.shiro { position: fixed; z-index: 5; right: 1.6%; bottom: -10px; width: 108px; pointer-events: none; }
+.shiro { position: fixed; z-index: 5; right: 1.6%; bottom: 8px; width: 126px; pointer-events: none; }
 .shiro svg { display: block; width: 100%; overflow: visible; }
-.shiro button { position: absolute; bottom: 10%; right: 10%; font-size: 15px; white-space: nowrap; padding: 4px 9px; pointer-events: auto; }
+.shiro button { position: absolute; bottom: 16%; right: 98%; font-size: 15px; white-space: nowrap; padding: 4px 9px; pointer-events: auto; }
 .section-title { text-align: center; }
 .section-title > div { display: inline-block; position: relative; }
 .section-title h1 {
@@ -184,7 +184,7 @@
 }
 @media (max-width: 960px) {
   .crayon-brand { display: none; }
-  .shiro { width: 75px; }
+  .shiro { width: 88px; }
 }
 @media (max-width: 720px) {
   .section-page { --header: 64px; }
@@ -197,6 +197,6 @@
   .section-nav__link[aria-current]::after { bottom: 0; height: 3px; }
   .notes-shelf :is(.note-btn,.jelly,.note-auth-badge) { padding: 6px 9px; font-size: 16px; }
   .notes-shelf .note-editor { padding: 10px; }
-  .shiro { width: 62px; bottom: -5px; }
-  .shiro button { min-height: 33px; font-size: 13px; right: 94%; bottom: 34%; }
+  .shiro { width: 74px; }
+  .shiro button { min-height: 33px; font-size: 13px; }
 }

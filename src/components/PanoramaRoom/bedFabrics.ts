@@ -76,7 +76,7 @@ export function bedFabrics(parent: Object3D, track: Track, finish: RoomFinish, a
         const canvas = document.createElement('canvas')
         canvas.width = image.width
         canvas.height = image.height
-        const ctx = canvas.getContext('2d')!
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })!
         // Invert the extracted embroidery, then break up the high spots with satin stitches.
         ctx.drawImage(image, 0, 0)
         ctx.globalCompositeOperation = 'difference'

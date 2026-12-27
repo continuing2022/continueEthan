@@ -270,7 +270,8 @@
   .movie { grid-area: 1 / 1; width: 42em; will-change: transform; }
   .movie[data-active] { z-index: 1; }
   .cinema ~ .shiro { width: min(8vw, 108px); }
-  .cinema ~ .shiro button { bottom: 27px; }
+  .cinema ~ .shiro:has(button) { width: min(10vw - 44px, 96px); padding-bottom: 40px; }
+  .cinema ~ .shiro button { right: 0; bottom: 0; }
   .movie[data-active] .poster {
     animation: poster-nod .6s ease-out both;
     box-shadow: inset 0 0 0 .75em var(--edge), inset 0 0 0 .98em var(--ink), .5em .68em var(--ink), .85em 1.1em #75451635;

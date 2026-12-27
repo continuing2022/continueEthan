@@ -13,7 +13,7 @@ const SECTION_PLACE_BADGES: Record<CardId, { badge: string; cta: string }> = {
   projects: { badge: '🎬 春日部电影院 · 放映速览', cta: '去电影院看全部作品' },
   experience: { badge: '🚌 幼稚园巴士 · 站点明信片', cta: '坐上经历巴士看全路线' },
   notes: { badge: '📔 小新的绘日记 · 手账便签', cta: '翻开完整绘日记本' },
-  resume: { badge: '🎒 双叶幼稚园 · 学生档案卡', cta: '打开完整学生档案' },
+  resume: { badge: '🎒 书桌 · 研发简历', cta: '查看完整简历' },
 }
 
 const FOCUSABLE_SELECTOR =
@@ -362,7 +362,7 @@ export function ExhibitModal({
                       <strong>{resumeProfile.name}</strong>
                       <span>{resumeProfile.role}</span>
                     </div>
-                    <small className="resume-card-sheet__badge">{resumeProfile.location}</small>
+                    <small className="resume-card-sheet__badge">{resumeProfile.education.school}</small>
                   </div>
                   <div className="resume-card-sheet__contacts">
                     {resumeProfile.email ? (

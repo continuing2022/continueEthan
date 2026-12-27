@@ -92,10 +92,10 @@ export function DeskResumeSheet({ onNavigateSection }: Pick<ExhibitCallbacks, 'o
     <button type="button" className="desk-surface desk-sheet" onClick={() => onNavigateSection('resume')} aria-label="查看完整简历">
       <span className="desk-sheet__heading">一页简历</span>
       <strong className="desk-sheet__name">{resumeProfile.name}</strong>
-      <span className="desk-sheet__intro">[一句话介绍]</span>
-      <span className="desk-sheet__row"><b>经历</b>[公司/学校·年份]</span>
+      <span className="desk-sheet__intro">{resumeProfile.role}</span>
+      <span className="desk-sheet__row"><b>经历</b>{resumeProfile.education.school} · {content.experience.length} 段实习</span>
       <span className="desk-sheet__row"><b>项目</b>{content.projects[0].title}等 {content.projects.length} 项</span>
-      <span className="desk-sheet__row"><b>技能</b>React · TypeScript</span>
+      <span className="desk-sheet__row"><b>技能</b>{resumeProfile.skillGroups[0].items.slice(0, 2).join(' · ')}</span>
       <span className="desk-sheet__link">查看完整简历 →</span>
     </button>
   )

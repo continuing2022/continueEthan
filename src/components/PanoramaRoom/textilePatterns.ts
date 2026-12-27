@@ -9,7 +9,9 @@ export function textileTexture(
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
-  paint(canvas.getContext('2d')!)
+  // These canvases are texture sources, never displayed. Prefer a CPU backing
+  // store so painting fabric doesn't queue behind WebGL shader compilation.
+  paint(canvas.getContext('2d', { willReadFrequently: true })!)
   const texture = new CanvasTexture(canvas)
   texture.colorSpace = SRGBColorSpace
   texture.anisotropy = anisotropy
@@ -19,7 +21,7 @@ export function textileTexture(
 export function fibres(kind: 'cotton' | 'fleece' | 'minky') {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 128
-  const ctx = canvas.getContext('2d')!
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
   const pixels = ctx.createImageData(128, 128)
   let seed = 962
   const random = () => {

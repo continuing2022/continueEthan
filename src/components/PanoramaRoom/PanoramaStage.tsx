@@ -1,15 +1,12 @@
 import {
-  ACESFilmicToneMapping,
-  PCFShadowMap,
   PerspectiveCamera,
   Plane,
   Quaternion,
   Raycaster,
   Scene,
-  SRGBColorSpace,
   Vector2,
   Vector3,
-  WebGLRenderer,
+  type WebGLRenderer,
 } from 'three'
 import { CSS3DObject, CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRenderer.js'
 import {
@@ -25,8 +22,8 @@ import { createPortal } from 'react-dom'
 import type { CardId } from '../../config/cards'
 import type { TimePeriod } from '../../config/roomZones'
 import type { CompanionMood } from '../../services/companionApi'
+import { createRoomRenderer, prepareRoom } from './prepareRoom'
 import {
-  buildRoomScene,
   ROOM_SIZE,
   type BuiltRoomScene,
   type InteractivePropId,
@@ -49,7 +46,7 @@ import {
 import { NotesWall } from './NotesWall'
 import { ProjectProjection } from './ProjectProjection'
 import { experienceWallLayout, projectProjection, readingSeat, roomPalette } from './roomPalette'
-import { deskDrawers } from './createDeskSetup'
+import { deskDrawers, deskScreen, resumeSheet } from './createDeskSetup'
 import type { WindowWind } from './sound'
 import type { CurtainSide } from './createWindowCurtains'
 import './wallExhibits.css'
@@ -141,6 +138,7 @@ export function PanoramaStage({
   const [hoveredProp, setHoveredProp] = useState<(PropHit & { x: number; y: number }) | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [compactExhibits, setCompactExhibits] = useState(false)
+  const [ready, setReady] = useState(false)
   const [projectionActive, setProjectionActive] = useState(false)
   const [curtainDragging, setCurtainDragging] = useState(false)
 
@@ -154,6 +152,10 @@ export function PanoramaStage({
       if (key === 'projection') {
         el.style.width = `${projectProjection.width}px`
         el.style.height = `${projectProjection.height}px`
+      } else if (key === 'desk-projects' || key === 'desk-resume') {
+        const surface = key === 'desk-projects' ? deskScreen : resumeSheet
+        el.style.width = `${surface.width * 1000}px`
+        el.style.height = `${surface.height * 1000}px`
       }
       const obj = new CSS3DObject(el)
       el.style.pointerEvents = 'none'
@@ -274,8 +276,8 @@ export function PanoramaStage({
   }))
 
   // Keep latest callbacks in refs for event listeners
-  const callbacksRef = useRef({ onViewChange, onPropTrigger, onWebGLStatus, onGameFocusChange, modalOpen })
-  callbacksRef.current = { onViewChange, onPropTrigger, onWebGLStatus, onGameFocusChange, modalOpen }
+  const callbacksRef = useRef({ onViewChange, onPropTrigger, onWebGLStatus, onGameFocusChange, modalOpen, period, companionMood })
+  callbacksRef.current = { onViewChange, onPropTrigger, onWebGLStatus, onGameFocusChange, modalOpen, period, companionMood }
 
   useEffect(() => {
     const st = motionState.current
@@ -349,23 +351,65 @@ export function PanoramaStage({
     if (!webglHost || !cssHost || !root) return
 
     const canvas = document.createElement('canvas')
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' })
-    if (!gl) {
-      callbacksRef.current.onWebGLStatus(false)
-      return
-    }
-
     const compactDisplay = window.matchMedia('(any-pointer: coarse)').matches ||
       (window.devicePixelRatio > 1 && Math.min(window.screen.width, window.screen.height) <= 820)
-    const renderer = new WebGLRenderer({ canvas, context: gl, antialias: true })
-    const displayPixelRatio = () => Math.min(window.devicePixelRatio || 1, compactDisplay ? 1.5 : 2)
-    renderer.setPixelRatio(displayPixelRatio())
-    renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = PCFShadowMap
-    renderer.outputColorSpace = SRGBColorSpace
-    renderer.toneMapping = ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.02
+    const controller = new AbortController()
+    const { signal } = controller
+    let renderer: WebGLRenderer | undefined
+    let detach: (() => void) | undefined
+    setReady(false)
+    setProjectionActive(false)
 
+    // Lay out the heavier panels in separate frames behind the loading screen.
+    // CSS3DRenderer takes ownership on the first live frame.
+    const panels = ['experience', 'desk-projects', 'notes', 'desk-resume']
+    let layoutFrame = 0
+    function preparePanel() {
+      const key = panels.shift()
+      const slot = slots.find(s => s.key === key)
+      if (!slot || !cssHost) return
+      const { el } = slot
+      el.inert = true
+      el.setAttribute('aria-hidden', 'true')
+      el.style.visibility = el.style.transform = ''
+      cssHost.appendChild(el)
+      if (panels.length) layoutFrame = requestAnimationFrame(preparePanel)
+    }
+    preparePanel()
+    for (const { el } of slots) {
+      for (const image of el.querySelectorAll('img')) void image.decode().catch(() => {})
+    }
+    const initialPeriod = callbacksRef.current.period
+    const start = async () => {
+      const current = createRoomRenderer(canvas)
+      renderer = current
+      const built = await prepareRoom(current, compactDisplay, reducedMotion, initialPeriod,
+        () => wakeLoopRef.current(), wind, signal)
+      if (signal.aborted) return
+      cancelAnimationFrame(layoutFrame)
+      if (initialPeriod !== callbacksRef.current.period) built.setTimePeriod(callbacksRef.current.period)
+      detach = attachRoom(root, webglHost, cssHost, current, built, compactDisplay)
+    }
+    void start().catch(error => {
+      if (signal.aborted) return
+      console.warn('Could not prepare the panorama', error)
+      callbacksRef.current.onWebGLStatus(false)
+    })
+    return () => {
+      cancelAnimationFrame(layoutFrame)
+      detach?.()
+      for (const { el } of slots) el.remove()
+      controller.abort()
+      renderer?.dispose()
+    }
+  }, [reducedMotion, slots, wind])
+
+  function attachRoom(
+    root: HTMLDivElement, webglHost: HTMLDivElement, cssHost: HTMLDivElement,
+    renderer: WebGLRenderer, built: BuiltRoomScene, compactDisplay: boolean,
+  ) {
+    const canvas = renderer.domElement
+    const displayPixelRatio = () => Math.min(window.devicePixelRatio || 1, compactDisplay ? 1.5 : 2)
     const cssRenderer = new CSS3DRenderer()
     cssRenderer.domElement.className = 'css3d-renderer-root'
     // Focusing a transformed button must never scroll the exhibits away from the WebGL walls.
@@ -374,16 +418,15 @@ export function PanoramaStage({
     const innerView = cssRenderer.domElement.firstElementChild as HTMLElement | null
     if (innerView) innerView.style.pointerEvents = 'none'
 
-    const built = buildRoomScene(Math.min(8, renderer.capabilities.getMaxAnisotropy()),
-      compactDisplay ? 1024 : 2048, reducedMotion, period, wakeLoop, wind)
     const syncOpening = () => wind.setOpening((built.curtains.getOpening('left') + built.curtains.getOpening('right')) / 2)
     syncOpening()
-    built.setCompanionMood(companionMood)
+    built.setCompanionMood(callbacksRef.current.companionMood)
     builtRef.current = built
 
     const cssScene = new Scene()
     const deskCorners = new Map<string, Vector3[]>()
     for (const slot of slots) {
+      slot.visible = slot.active = undefined
       const surface = built.deskSurfaces.get(slot.key)
       if (surface) {
         // Both renderers use the same physical plane. Lay out the portal in millimetres.
@@ -447,9 +490,7 @@ export function PanoramaStage({
       if (!active) projectionSlot?.el.querySelector('video')?.pause()
       setProjectionActive(active)
     }
-    let warmingUp = modalOpen && !reducedMotion && renderer.extensions.has('KHR_parallel_shader_compile')
     function renderCurrentFrame(forceProjection = false, forceNotify = false) {
-      if (warmingUp) return
       const st = motionState.current
       const zoomBlend = st.monitorZoom * st.monitorZoom * (3 - 2 * st.monitorZoom)
       const parallaxScale = reducedMotion ? 0 : 1 - zoomBlend
@@ -517,7 +558,8 @@ export function PanoramaStage({
           dot > 0.34 &&
           (visibleCorner || (Math.abs(slotNdc.x) <= 1.06 && Math.abs(slotNdc.y) <= 1.06))
         if (s.visible !== inViewFrustum) {
-          s.visible = s.obj.visible = inViewFrustum
+          // Keep every portal attached and laid out even behind the camera.
+          s.visible = inViewFrustum
           s.el.style.visibility = inViewFrustum ? 'visible' : 'hidden'
         }
         if (s.active !== isOnScreen) {
@@ -548,10 +590,7 @@ export function PanoramaStage({
         saveTimer = window.setTimeout(() => saveRoomView(wrappedYaw, st.pitch), 180)
       }
     }
-    renderNowRef.current = (forceProjection, forceNotify) => {
-      if (warmingUp && !callbacksRef.current.modalOpen) startRendering()
-      else renderCurrentFrame(forceProjection, forceNotify)
-    }
+    renderNowRef.current = renderCurrentFrame
 
     const notesSlot = slots.find(slot => slot.key === 'notes')
     const experienceSlot = slots.find(slot => slot.key === 'experience')
@@ -562,17 +601,18 @@ export function PanoramaStage({
     let scaled = false
     function setQuality(reduce: boolean) {
       const ratio = reduce ? Math.max(0.8, fullRatio * 0.78) : fullRatio
-      renderer.setPixelRatio(ratio)
+      if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
       built.setPixelRatio(ratio)
       scaled = reduce
     }
+    const lastSize = new Vector2()
     let firstFrame = true
     function resize() {
-      if (warmingUp) return
-      if (!root) return
       const width = root.clientWidth
       const height = root.clientHeight
       if (!width || !height) return
+      if (lastSize.x === width && lastSize.y === height && fullRatio === displayPixelRatio()) return
+      lastSize.set(width, height)
       const aspect = width / height
       const compact = width <= 600 && aspect < 1
       // The offset beside the reading lamp needs more room than a portrait tablet has.
@@ -597,6 +637,7 @@ export function PanoramaStage({
       renderCurrentFrame(true)
       if (firstFrame) {
         firstFrame = false
+        setReady(true)
         callbacksRef.current.onWebGLStatus(true)
       }
     }
@@ -609,7 +650,7 @@ export function PanoramaStage({
 
     function stepFrame(now: number) {
       rafId = 0
-      if (document.hidden || warmingUp) return
+      if (document.hidden || callbacksRef.current.modalOpen) return
       // Render slow ambient changes at 24 Hz. Pointer and keyboard input wake full-rate frames.
       if (ambientOnly && now - lastTime < 1000 / 24 - 0.5) {
         rafId = window.requestAnimationFrame(stepFrame)
@@ -937,20 +978,8 @@ export function PanoramaStage({
     root.addEventListener('click', onClickCapture, true)
     root.addEventListener('wheel', onWheel, { passive: false })
 
-    // Compile the room in parallel with the title sequence. Skipping the
-    // entrance can still force the first frame immediately.
-    function startRendering() {
-      if (builtRef.current !== built) return
-      warmingUp = false
-      resize()
-      wakeLoop()
-    }
-    if (warmingUp) {
-      const finishWarmup = () => { if (warmingUp) startRendering() }
-      void renderer.compileAsync(built.scene, camera).then(finishWarmup, finishWarmup).catch(() => {
-        if (builtRef.current === built) callbacksRef.current.onWebGLStatus(false)
-      })
-    } else startRendering()
+    resize()
+    wakeLoop()
 
     return () => {
       window.cancelAnimationFrame(rafId)
@@ -970,10 +999,8 @@ export function PanoramaStage({
       root.removeEventListener('wheel', onWheel)
       canvas.remove()
       cssRenderer.domElement.remove()
-      built.dispose()
-      renderer.dispose()
     }
-  }, [reducedMotion, slots, wind])
+  }
 
   const openDeskExhibit = (selection: ExhibitSelection) => onSelectExhibit(selection, false)
   const slotMap = useMemo(() => new Map(slots.map((s) => [s.key, s.el])), [slots])
@@ -990,6 +1017,7 @@ export function PanoramaStage({
     >
       <div ref={webglHostRef} className="pano-stage__webgl" />
       <div ref={cssHostRef} className="pano-stage__css3d" />
+      {!ready && <div className="pano-stage-loading" role="status">正在点亮 3D 小房间…</div>}
       <button
         type="button"
         className="pano-curtain-key"

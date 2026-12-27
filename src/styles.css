@@ -334,6 +334,13 @@ button { -webkit-tap-highlight-color: var(--clear); }
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
+/* Only before CSS3DRenderer moves the slots into its camera container.
+   A perspective transform prepares the same compositing path as a turn. */
+.pano-stage__css3d > .css3d-slot {
+  transform: translate(50vw, 50dvh) translate(-50%, -50%) perspective(900px) rotateY(12deg) scale(.6);
+  will-change: transform;
+}
+.pano-stage > .pano-stage-loading { z-index: 1; }
 
 .prop-tooltip {
   position: fixed;

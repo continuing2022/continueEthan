@@ -1,11 +1,11 @@
-import { Float32BufferAttribute, FrontSide, InstancedMesh, Mesh, MeshToonMaterial, Object3D } from 'three'
+import { BufferGeometry, Float32BufferAttribute, FrontSide, InstancedMesh, Mesh, MeshToonMaterial, Object3D } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Track } from './roomModel'
 import type { RoomFinish } from './roomToon'
 
 // Bake only solid painted parts within a single piece of furniture. Keep each
 // item's culling bounds, shadow flags, and original outline thickness.
-export function batchFurniture(root: Object3D, track: Track, finish: RoomFinish) {
+export function* batchFurniture(root: Object3D, track: Track, finish: RoomFinish) {
   const paint = finish('#FFFFFF', { vertexColors: true })
   const groups: Object3D[] = []
   root.traverse(node => { if (node.userData.staticFurniture) groups.push(node) })
@@ -28,9 +28,15 @@ export function batchFurniture(root: Object3D, track: Track, finish: RoomFinish)
     })
     for (const parts of buckets.values()) {
       if (parts.length < 3) continue
+      yield
       const pieces = parts.map(part => {
-        const geo = part.geometry.clone().applyMatrix4(inverse.clone().multiply(part.matrixWorld))
-        for (const attr in geo.attributes) if (attr !== 'position' && attr !== 'normal') geo.deleteAttribute(attr)
+        // Clone just the attributes being merged. Cloning a RoundedBoxGeometry
+        // reconstructs the entire parametric box before copying its attributes.
+        const geo = new BufferGeometry()
+        geo.setAttribute('position', part.geometry.attributes.position.clone())
+        geo.setAttribute('normal', part.geometry.attributes.normal.clone())
+        geo.setIndex(part.geometry.index)
+        geo.applyMatrix4(inverse.clone().multiply(part.matrixWorld))
         const count = geo.attributes.position.count
         if (!geo.index) geo.setIndex(Array.from({ length: count }, (_, i) => i))
         const rgb = new Float32BufferAttribute(new Float32Array(count * 3), 3)

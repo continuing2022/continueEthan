@@ -275,6 +275,10 @@ async function resume(page, width, shot) {
   const badge = page.locator('.name-badge')
   await badge.locator('.tulip').waitFor()
   await badge.locator('.yellow-hat').waitFor()
+  assert.match(await badge.innerText(), /张凯能/)
+  assert.match(await page.locator('#resume-edu').textContent(), /江西理工大学.*计算机科学与技术/)
+  assert.match(await page.locator('.file-index a[href$="#weigou"]').textContent(), /沙盒.*83\.32%/)
+  assert.match(await page.locator('.file-index a[href$="#foliora"]').textContent(), /全栈工程师.*LangGraph/)
   assert.equal(await page.locator('.skill-list .gold-star').count(), 60)
   assert.equal(await page.locator('.well-done').count(), 3)
   await page.waitForTimeout(850)
@@ -289,8 +293,6 @@ async function resume(page, width, shot) {
     await page.mouse.up()
     await page.waitForTimeout(1300)
     assert.ok(Math.abs((await badge.boundingBox()).x - box.x) < 1)
-    const pdf = await page.pdf({ format: 'A4', preferCSSPageSize: true, path: process.env.REDESIGN_PDF })
-    assert.equal(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length, 1, 'expected one A4 page')
   } else {
     await page.locator('.report-card').evaluate(el => el.scrollIntoView({ block: 'center' }))
     await page.waitForTimeout(2300)
@@ -308,17 +310,36 @@ async function resume(page, width, shot) {
   await page.waitForTimeout(600)
   await shot('resume-bottom', true)
   await page.evaluate(() => {
-    window.print = () => { window.printed = true }
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async value => { window.copied = value } } })
   })
-  await page.locator('.print-file').click()
-  assert.ok(await page.evaluate(() => window.printed))
+  const openResume = page.getByRole('button', { name: '查看完整简历' })
+  await openResume.click()
+  const reader = page.getByRole('dialog', { name: /完整简历/ })
+  await reader.waitFor()
+  assert.equal(await reader.locator('li').count(), 21)
+  assert.equal(await reader.locator('a[href^="mailto:"]').count(), 1)
+  assert.doesNotMatch(await reader.innerText(), /1[3-9]\d{9}|打印/)
+  assert.ok(await reader.locator('article').evaluate(el => el.scrollWidth <= el.clientWidth))
+  await shot('resume-reader', true)
+  for (const title of ['实习经历', '项目经历', '个人优势', '教育经历']) {
+    await reader.getByRole('button', { name: title }).click()
+    assert.ok(await reader.getByRole('heading', { name: title }).evaluate(el => {
+      const rect = el.getBoundingClientRect()
+      return rect.top >= el.closest('article').getBoundingClientRect().top && rect.bottom <= innerHeight
+    }))
+  }
+  await page.keyboard.press('Escape')
+  await reader.waitFor({ state: 'hidden' })
+  await openResume.click()
+  assert.equal(await reader.locator('article').evaluate(el => el.scrollTop), 0)
+  await reader.getByRole('button', { name: '关闭完整简历' }).click()
+  await reader.waitFor({ state: 'hidden' })
   await page.locator('.launch-plane').click()
   await page.locator('.contact-desk [role=status]:not(:empty)').waitFor()
   const feedback = await page.locator('.contact-desk [role=status]').textContent()
   if (!feedback.includes('写信给')) {
     assert.match(feedback, /GitHub 地址已复制/)
-    assert.equal(await page.evaluate(() => window.copied), await page.locator('.contact-desk a').getAttribute('href'))
+    assert.equal(await page.evaluate(() => window.copied), await page.locator('.contact-desk > a').getAttribute('href'))
   }
   await page.mouse.move(1, 1)
   await page.waitForTimeout(830)
@@ -333,7 +354,7 @@ async function resume(page, width, shot) {
       }
     })
     await page.locator('.launch-plane').click()
-    assert.deepEqual(await page.evaluate(() => window.fallback), ['copy', await page.locator('.contact-desk a').getAttribute('href')])
+    assert.deepEqual(await page.evaluate(() => window.fallback), ['copy', await page.locator('.contact-desk > a').getAttribute('href')])
     await page.emulateMedia({ reducedMotion: 'no-preference' })
   }
   await page.locator('.file-index a').first().click()

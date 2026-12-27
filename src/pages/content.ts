@@ -13,6 +13,7 @@ export interface Entry {
   role?: string
   tags?: string[]
   highlights?: string[]
+  resumePoints?: string[]
   cover?: string
   recording?: { src: string }
   accent?: string
@@ -24,7 +25,6 @@ export interface ResumeProfile {
   name: string
   englishName: string
   role: string
-  location: string
   status: string
   email?: string
   github: string
@@ -37,6 +37,7 @@ export interface ResumeProfile {
     degree: string
     period: string
     note: string
+    honors: string[]
   }
 }
 
@@ -61,27 +62,27 @@ type ProjectSource = Entry & Pick<ProjectShowcaseData, 'stack' | 'features'> & {
 const configuredEmail = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined)?.trim() || undefined
 
 export const resumeProfile: ResumeProfile = {
-  name: 'Ethan',
-  englishName: 'continue',
-  role: '前端开发工程师 / 创意交互开发',
-  location: 'Shanghai · Remote Friendly',
-  status: '2026 在看新的前端 / 创意开发机会',
+  name: '张凯能',
+  englishName: 'Ethan',
+  role: '前端 / Java 后端 / 全栈开发',
+  status: '2026 届 · 求职中',
   email: configuredEmail,
   github: 'github.com/continuing2022',
   githubUrl: 'https://github.com/continuing2022',
   contactNote: '欢迎通过 GitHub 主页联系交流',
   summary:
-    '关注创意网页、空间化交互、可访问性与前端工程质量，喜欢把细腻的视觉构想落地成流畅、可维护的产品界面。',
+    '在微购，我开发了按需加载插件，让沙盒环境中「新增仓库」页的 JS 体积减少了 83.32%。在 Foliora，我实现了流式对话和多轮会话恢复。',
   skillGroups: [
-    { label: '核心技术', items: ['React 19', 'TypeScript', 'Next.js', 'HTML / CSS'] },
-    { label: '图形与动效', items: ['Three.js', 'WebGL Shader', 'Framer Motion', 'Canvas 2D'] },
-    { label: '工程与体验', items: ['Vite', 'Playwright', '性能优化', '无障碍键盘走查'] },
+    { label: '前端开发', items: ['Vue 2 / 3', 'React', 'Webpack', 'Taro · Kuikly'] },
+    { label: '后端开发', items: ['Java · Spring Boot', 'Node.js · Express', 'MySQL · Redis', 'Fastify'] },
+    { label: '智能应用', items: ['LangChain', 'LangGraph', 'LlamaIndex', 'RAG 检索增强'] },
   ],
   education: {
-    school: '数字媒体技术 · 本科',
-    degree: '工学学士',
-    period: '2020 — 2024',
-    note: '主修交互设计、计算机图形学与 Web 前端工程，参与多次校园数字艺术展网站制作。',
+    school: '江西理工大学',
+    degree: '计算机科学与技术 · 本科',
+    period: '2022 — 2026',
+    note: '软件设计师 · 大学英语四级',
+    honors: ['蓝桥杯全国优秀奖、省级一等奖和三等奖', '校级一、二、三等奖学金，数学竞赛三等奖'],
   },
 }
 
@@ -115,17 +116,25 @@ export const content: Record<Exclude<CardId, 'notes' | 'projects'>, Entry[]> & {
     {
       id: 'foliora',
       title: 'Foliora',
-      meta: '知识问答 · Web 应用',
-      detail: '在浏览器里发起知识问答，并从侧栏回看历史会话。',
+      meta: '个人知识库 · AI 助手',
+      role: '全栈工程师',
+      period: '2026.05 — 2026.12',
+      detail: '支持多模型切换、个人知识库问答、图片识别和文档追问。',
+      resumePoints: [
+        '用 Fetch 发起 POST 请求，解析 SSE 流中的跨分片字符和多行消息。服务端限制写入队列长度，断连时取消模型调用并保留已生成的内容。',
+        '按 Token 用量压缩会话历史，将摘要和对应的消息边界存入 MySQL。LangGraph 状态丢失时，从摘要和后续消息恢复上下文。',
+        '用私有 OSS 存储附件，在 MySQL 事务中关联消息与附件。删除会话时记录清理任务，失败可重试。',
+        '用 Web Locks 协调多个标签页刷新登录凭据，后端在事务中轮换 Refresh Token，检测到重放时撤销旧凭据。',
+      ],
       accent: '#b57632',
       linkLabel: 'GitHub 仓库',
       linkUrl: 'https://github.com/continuing2022/Foliora',
       ...projectRecording('foliora'),
       stack: [
         { layer: '前端', color: 'blue', items: ['Vue 3', 'Element Plus'] },
-        { layer: '后端', color: 'pink', items: ['Express', 'JWT'] },
+        { layer: '后端', color: 'pink', items: ['Express', 'Spring Boot'] },
         { layer: '数据', color: 'green', items: ['MySQL'] },
-        { layer: 'AI', color: 'yellow', items: ['LangChain', 'LangGraph'] },
+        { layer: 'AI', color: 'yellow', items: ['LangChain', 'LangGraph', 'LlamaIndex'] },
       ],
       features: [
         { title: '知识问答', desc: '围绕自己的资料提问，边生成边阅读回答。' },
@@ -235,6 +244,12 @@ export const content: Record<Exclude<CardId, 'notes' | 'projects'>, Entry[]> & {
       current: true,
       meta: '2026.03 — 至今 · 前端开发工程师',
       detail: '重构 H5 宿主，新增仓库页面 JS 体积在沙盒下降 83.32%。',
+      resumePoints: [
+        '开发 Webpack 插件，按页面依赖生成资源清单。沙盒环境中，「新增仓库」页的 JS 从 9.89 MB 降至 1.65 MB，减少 83.32%。',
+        '将 Kotlin/JS 宿主迁移到原生 JavaScript，为 Kuikly 实现单页导航，支持缓存和恢复最多 3 个页面实例。',
+        '参与小程序分包与依赖隔离，在 CI 中校验包体积。共享版和专享版主包分别缩小 11.15% 和 7.06%。',
+        '用 Node.js 和 Fastify 接入工蜂 Webhook，自动审查合并请求，按需读取关联源码并将审查报告推送到飞书。',
+      ],
       tags: ['Kuikly', 'JavaScript', 'Webpack', 'Taro 2', 'Node.js'],
       highlights: [
         'H5 宿主重构：将 Kotlin/JS 容器迁移至原生 JavaScript 与 Webpack，建立共享渲染核心、页面 Bundle、JS 宿主三层架构，迁移网络、路由、媒体和 IM 桥接模块，统一模块、组件与属性的注册机制。',
@@ -253,6 +268,10 @@ export const content: Record<Exclude<CardId, 'notes' | 'projects'>, Entry[]> & {
       period: '2025.11 — 2026.03',
       meta: '2025.11 — 2026.03 · 前端工程师',
       detail: '开发 ID 卡可视化编辑器和支持刷新后续传的大文件上传引擎。',
+      resumePoints: [
+        '用 interact.js 实现 ID 卡字段拖拽和缩放，双重校验防止字段越界。',
+        '在 Web Worker 中计算文件分片哈希，用 IndexedDB 保存进度，刷新后可断点续传。通过动态并发池和指数退避重试应对弱网。',
+      ],
       tags: ['Vue 3', 'interact.js', 'Web Worker', 'IndexedDB'],
       highlights: [
         'ID 卡编辑器：基于 interact.js 实现字段排序、定位和尺寸调整。通过双重边界校验限制元素越界，并用 Schema 驱动渲染，解耦字段配置与展示。',
@@ -269,6 +288,10 @@ export const content: Record<Exclude<CardId, 'notes' | 'projects'>, Entry[]> & {
       period: '2025.05 — 2025.09',
       meta: '2025.05 — 2025.09 · 前端实习生',
       detail: '主导 5 种节点类型的表单重构，并用 SSE 实现实时数据同步。',
+      resumePoints: [
+        '针对 5 种节点表单代码重复率超过 60% 的问题，主导重构，用 Schema 复用列定义，用插槽处理差异。',
+        '用 SSE 替代 localStorage 轮询，通过 AbortController 取消过期请求。',
+      ],
       tags: ['Vue 2', 'Schema', 'SSE', 'AbortController'],
       highlights: [
         '表单组件重构：5 种节点类型原有代码重复率超过 60%。将列定义抽为 Schema，通过条件配置和插槽处理差异，并用计算属性缓存列配置。',
@@ -284,19 +307,15 @@ export const content: Record<Exclude<CardId, 'notes' | 'projects'>, Entry[]> & {
       title: `${resumeProfile.name} · 个人简介`,
       meta: resumeProfile.role,
       detail: resumeProfile.summary,
-      tags: ['上海 / 远程', '前端工程', '创意交互'],
-      highlights: [
-        ...(resumeProfile.email ? [`联系邮箱：${resumeProfile.email}`] : [`联系渠道：${resumeProfile.contactNote}`]),
-        `代码主页：${resumeProfile.github}`,
-        `当前状态：${resumeProfile.status}`,
-      ],
+      tags: ['前端开发', 'Java 后端', '全栈开发'],
+      highlights: ['在海康威视开发大文件上传引擎，支持刷新后断点续传。', '在嘉为主导 5 种节点的表单重构，用 SSE 实现实时同步。'],
     },
     {
       id: 'resume-skills',
       title: '技术栈与工程方向',
       meta: '核心能力',
-      detail: 'React、TypeScript、Three.js / WebGL、CSS 架构与动效工程；注重组件可维护性、首屏性能指标以及完整的键盘与触屏适配。',
-      tags: ['React 19', 'TypeScript', 'Three.js', 'Framer Motion', 'Playwright'],
+      detail: '用 Vue 和 React 开发 Web 界面，参与 H5、小程序的分包与性能优化。用 Java 和 Node.js 开发后端服务，实现流式输出和多轮对话。',
+      tags: ['Vue', 'React', 'Webpack', 'Spring Boot', 'Node.js'],
       highlights: resumeProfile.skillGroups.map((g) => `${g.label}：${g.items.join(' · ')}`),
     },
     {
@@ -304,8 +323,8 @@ export const content: Record<Exclude<CardId, 'notes' | 'projects'>, Entry[]> & {
       title: resumeProfile.education.school,
       meta: `${resumeProfile.education.period} · ${resumeProfile.education.degree}`,
       detail: resumeProfile.education.note,
-      tags: ['数字媒体', '计算机图形学', '交互设计'],
-      highlights: ['曾获校级优秀毕业设计展入选奖', '担任校园设计社技术负责人，组织多次工作坊'],
+      tags: ['计算机科学与技术', '本科'],
+      highlights: resumeProfile.education.honors,
     },
   ],
 }

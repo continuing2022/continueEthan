@@ -226,6 +226,9 @@ export function createIntroParticles(canvas: HTMLCanvasElement, word: string) {
     u.size.value = dpr * Math.max(.46, Math.min(1.45, span / 680))
   }
   resize()
+  // The miniature and window are hidden for the first 2.89 seconds. Compile
+  // their materials with the dust instead of stalling when the model appears.
+  void renderer.compileAsync(scene, camera).catch(() => {})
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
   let pointerX = 0, pointerY = 0, tiltX = 0, tiltY = 0

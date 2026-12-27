@@ -7,6 +7,7 @@ import { Tape } from '../../components/crayon/Tape'
 import { useBounceTitle } from '../../hooks/useBounceTitle'
 import { useEntryHash } from '../../hooks/useEntryHash'
 import { content, resumeProfile as profile } from '../content'
+import { FullResume } from './FullResume'
 import { Cloud, DiplomaRoll, Flower, Hat, Plane, Puppy, Tulip } from './ResumeArt'
 import './resume.css'
 
@@ -42,9 +43,12 @@ function NameBadge() {
     <div className="badge-paper">
       <div className="badge-name"><strong>{profile.name}</strong><span>{profile.englishName}</span><Puppy /></div>
       <h2>{profile.role}</h2>
-      <Sticker>{profile.location}</Sticker>
+      <Sticker>{profile.education.school} · {profile.education.degree}</Sticker>
       <p>{profile.summary}</p>
-      <div className="print-contact">{profile.email} {profile.github}</div>
+      <div className="badge-links">
+        {profile.email && <a href={`mailto:${profile.email}`}>{profile.email}</a>}
+        <a href={profile.githubUrl} target="_blank" rel="noreferrer">{profile.github}</a>
+      </div>
     </div>
   </section>
 }
@@ -64,7 +68,7 @@ function ReportCard() {
 
   return <section className="report-card" ref={report} id="resume-skills" data-card="">
     <Tape /><Tape />
-    <h2>能力通知表 <small>つうちひょう</small></h2>
+    <h2>技术栈</h2>
     {profile.skillGroups.map(group => <section key={group.label} className="subject">
       <h3>{group.label}</h3>
       <div className="skill-list">
@@ -80,8 +84,7 @@ function ReportCard() {
 
 function Education() {
   const diploma = useRef<HTMLElement>(null)
-  const { school, degree, period, note } = profile.education
-  const details = content.resume.find(entry => entry.id === 'resume-edu')
+  const { school, degree, period, note, honors } = profile.education
   useGSAP(() => {
     const media = gsap.matchMedia()
     media.add(motionQuery, () => {
@@ -95,11 +98,11 @@ function Education() {
   return <section id="resume-edu" className="diploma" ref={diploma} data-card="">
     <DiplomaRoll />
     <div className="diploma-copy">
-      <h2>毕业证书</h2>
-      <strong>{school}　{degree}　{period}</strong>
+      <h2>教育经历</h2>
+      <strong>{school}<span>{degree}</span><span>{period}</span></strong>
       <p>{note}</p>
-      <ul>{details?.highlights?.map(item => <li key={item}>{item}</li>)}</ul>
-      <span className="principal" aria-label="双叶园长印">双叶<br />园长</span>
+      <ul>{honors.map(item => <li key={item}>{item}</li>)}</ul>
+      <span className="principal" aria-hidden="true">校园<br />荣誉</span>
     </div>
   </section>
 }
@@ -109,11 +112,12 @@ function IndexCard({ route }: { route: 'experience' | 'projects' }) {
   const work = route === 'experience'
   return <section className="file-index" data-card="">
     <Tape />
-    <h2>{work ? `🚌 ${entries.length} 段实习与工作足迹` : `🎬 ${entries.length} 部代表剧场版作品`}</h2>
+    <h2>{work ? '实习经历' : '项目经历'}</h2>
     {entries.map(entry => <CrayonLink key={entry.id} to={`/${route}#${entry.id}`}>
       <strong>{entry.title}</strong>
-      <span>{work ? `${entry.period} · ${entry.role}` : entry.meta}</span>
-      <p>{entry.detail}</p>
+      <span>{entry.role ? `${entry.role} · ${entry.period}` : entry.meta}</span>
+      {!work && <p>{entry.detail}</p>}
+      {entry.resumePoints && <ul>{entry.resumePoints.map(point => <li key={point}>{point}</li>)}</ul>}
     </CrayonLink>)}
   </section>
 }
@@ -178,7 +182,7 @@ function Contact() {
     </div>
     <button className="jelly launch-plane" onClick={send}><Plane />折架纸飞机联系我 ✈</button>
     <a className="jelly" href={profile.githubUrl} target="_blank" rel="noreferrer">GitHub ↗</a>
-    <button className="jelly print-file" onClick={() => window.print()}>交作业 📄（打印 / 导出 PDF）</button>
+    <FullResume />
     <span role="status">{message}</span>
   </div>
 }
@@ -197,7 +201,7 @@ export function ResumeKinderFile() {
   return <section className="kinder">
     <div className="section-title file-heading">
       <Cloud /><GoldStar />
-      <h1 ref={heading} tabIndex={-1}>双叶幼稚园 · 学生档案</h1>
+      <h1 ref={heading} tabIndex={-1}>{profile.name}的研发简历</h1>
       <GoldStar /><Cloud />
     </div>
     <div className="file-top"><NameBadge /><ReportCard /></div>

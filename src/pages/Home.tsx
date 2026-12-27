@@ -55,19 +55,6 @@ const LIGHTING_STORAGE_KEY = 'continue-lighting-mode-v1'
 const HUD_HINT_KEY = 'continue-hud-hint-folded-v1'
 const TOUCH_HINT_DISMISSED_KEY = 'continue-touch-hint-v1'
 
-function detectWebGL2(): boolean {
-  if (typeof document === 'undefined') return true
-  try {
-    const canvas = document.createElement('canvas')
-    const gl = canvas.getContext('webgl2', { alpha: false })
-    if (!gl) return false
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
-    return true
-  } catch {
-    return false
-  }
-}
-
 function loadSavedLightingMode(): LightingMode {
   try {
     const saved = localStorage.getItem(LIGHTING_STORAGE_KEY)
@@ -113,7 +100,7 @@ export function Home({ returnFrom = null }: { returnFrom?: CardId | null }) {
   const [gameFallbackFullscreen, setGameFallbackFullscreen] = useState(false)
   const [gameNativeFullscreen, setGameNativeFullscreen] = useState(false)
   const [stageStatus, setStageStatus] = useState<'loading' | 'ready' | 'unavailable'>(() =>
-    detectWebGL2() ? 'loading' : 'unavailable',
+    typeof WebGL2RenderingContext !== 'undefined' ? 'loading' : 'unavailable',
   )
   const webglAvailable = stageStatus !== 'unavailable'
   const [showEntrance, setShowEntrance] = useState(isFirstRoomVisit)

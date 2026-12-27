@@ -10,16 +10,17 @@ export function ShiroGuide() {
     const page = dog.closest('main')!
     const media = gsap.matchMedia()
     media.add(motionQuery, () => {
-      const peek = gsap.quickTo(dog, 'y', { duration: .45, ease: 'back.out(2)' })
-      const turn = gsap.quickTo(dog.querySelector('g')!, 'rotation', { duration: .25 })
-      gsap.set(dog.querySelector('g'), { svgOrigin: '62 80' })
+      const head = dog.querySelector('.shiro-head')!
+      const peek = gsap.quickTo(dog.querySelector('svg')!, 'y', { duration: .45, ease: 'back.out(2)' })
+      const turn = gsap.quickTo(head, 'rotation', { duration: .25 })
+      gsap.set(head, { svgOrigin: '114 98' })
       function look(event: PointerEvent) {
         const card = (event.target as Element).closest('[data-card]')
         if (!card) return turn(0)
         const rect = card.getBoundingClientRect()
-        turn(rect.top + rect.height / 2 < innerHeight * .6 ? 13 : -10)
+        turn(rect.top + rect.height / 2 < innerHeight * .6 ? 12 : -6)
       }
-      function scroll() { peek(18 * Math.cos(scrollY / 105) - 8) }
+      function scroll() { peek(4 * (Math.cos(scrollY / 105) - 1)) }
       scroll()
       page.addEventListener('pointerover', look)
       window.addEventListener('scroll', scroll)
@@ -43,19 +44,18 @@ export function ShiroGuide() {
 
   return (
     <div className="shiro" ref={guide}>
-      <svg aria-hidden="true" viewBox="0 0 126 120" fill="white" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M33 185L33 120Q24 58 71 59Q111 58 98 120L98 185" />
-        <path fill="#ef5547" d="M30 76Q64 98 97 75L90 92L64 111L37 94Z" />
-        <g>
-          <path d="M32 30Q41 12 56 16Q62 6 75 15Q94 12 99 34Q117 69 88 79Q62 91 32 77Q9 65 32 30Z" />
-          <path d="M42 22Q22 15 8 46Q0 70 26 58L33 43M87 26Q105 13 118 52Q120 68 101 61L94 47" />
-          <path stroke="#fcbaae" strokeWidth="6" d="M24 34L15 49M102 34L110 50" />
-          <path d="M38 40Q42 36 46 38M70 37Q75 34 79 40" fill="none" />
-          <path strokeWidth="5" d="M42 49V51M73 49V51" />
-          <path stroke="#ffae94" strokeWidth="6" d="M34 60H40M75 60H81" />
-          <path fill="#fe8275" d="M49 65Q55 84 65 65" />
-          <path fill="none" d="M45 64Q51 69 56 62Q62 70 68 63" />
-          <path d="M53 57Q56 55 59 57L56 60Z" fill="currentColor" />
+      <svg aria-hidden="true" viewBox="0 0 216 174" fill="#fffaf0" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+        <ellipse cx="111" cy="160" rx="71" ry="7" fill="currentColor" opacity=".13" stroke="none" />
+        <path d="M78 145C64 151 39 149 41 138C42 126 56 120 64 123C68 125 56 129 59 136Q61 142 77 138Z" />
+        <path d="M99 94Q99 115 86 121C69 130 63 149 76 151Q84 153 100 152Q100 157 108 156Q114 156 114 151L128 152Q128 158 135 157Q141 157 142 151Q166 157 161 145Q159 135 148 124Q154 99 143 85Z" />
+        <path d="M99 134L100 152M114 151L115 141M127 141L128 152M142 151Q145 143 143 136" />
+        <path fill="#bce4e9" d="M97 103Q82 105 72 116Q94 121 97 103Q111 114 131 122Q147 109 148 87L99 89Z" />
+        <g className="shiro-head">
+          <path d="M148 22Q164 2 180 20C196 28 210 45 205 53C198 64 181 52 174 38Z" />
+          <path d="M42 70Q44 55 51 47M42 70C40 85 32 99 19 95C7 92 9 78 19 65C28 56 40 31 53 40Q64 26 81 22Q94 11 110 15Q119 11 131 11C155 8 175 30 180 53Q188 80 161 87Q148 93 136 95Q125 102 108 99C77 110 51 102 44 82Q42 76 42 70Z" />
+          <path fill="none" strokeWidth="3.2" d="M55 68C51 45 73 34 88 54M131 39C126 14 145 9 160 31" />
+          <path strokeWidth="6.5" d="M74 70L74.5 71.5M151 47L151.5 48.5" />
+          <path fill="currentColor" strokeWidth="2" d="M108 80C111 77 114 80 119 77Q123 74 127 74C132 74 133 70 135 72Q137 75 129 77Q125 77 123 81L119 80Q108 86 108 80Z" />
         </g>
       </svg>
       {atEnd && <button type="button" className="jelly" onClick={() => {

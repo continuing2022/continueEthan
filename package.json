@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "process-assets": "scripts/process-assets",
     "test:home": "node scripts/test-home.mjs",
-    "test:room": "node scripts/test-room.mjs"
+    "test:room": "node scripts/test-room.mjs",
+    "test:room:perf": "node scripts/test-room-perf.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

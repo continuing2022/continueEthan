@@ -14,13 +14,17 @@ export interface DeskSurfaceAnchor {
   height: number
 }
 
+// Shared with the first layout of the CSS panels, before the model is ready.
+export const deskScreen = { width: 1.28, height: 0.72 }
+export const resumeSheet = { width: 0.85, height: 1.05 }
+
 export const deskDrawers = [
   { section: 'projects', label: '项目' },
   { section: 'resume', label: '简历' },
   { section: 'notes', label: '灵感' },
 ] as const
 
-export function createDeskSetup(track: Track, finish: RoomFinish, maxAnisotropy = 8) {
+export function* createDeskSetup(track: Track, finish: RoomFinish, maxAnisotropy = 8) {
   const root = new Group()
   root.userData.staticFurniture = true
   // The desk's local +Z faces inward from the east window.
@@ -117,6 +121,7 @@ export function createDeskSetup(track: Track, finish: RoomFinish, maxAnisotropy 
     addSurface(`drawer-${section}`, root, 0.45, 0.185, [0.82, y, 0.364], oak)
   })
 
+  yield
   // Hanging studio headphones under the front-left desk lip
   rod(root, [-0.88, 0.735, 0.39], [-0.88, 0.735, 0.475], 0.011, brass)
   const phones = group(root, [-0.88, 0.64, 0.47], -0.14)
@@ -193,6 +198,7 @@ export function createDeskSetup(track: Track, finish: RoomFinish, maxAnisotropy 
     parent.add(keys)
   }
 
+  yield
   // Rounded ABS case, recessed glass, weighted foot and a separate rear shell.
   const monitor = group(top, [0, 0.001, -0.242], 0.025)
   box(monitor, [0.438, 0.022, 0.213], [0, 0.012, 0.033], butter, 0.01)
@@ -202,7 +208,7 @@ export function createDeskSetup(track: Track, finish: RoomFinish, maxAnisotropy 
   cable(monitor, [[-0.04, 0.21, -0.09], [-0.09, 0.025, -0.14], [-0.18, 0.008, -0.18], [-0.2, 0.008, -0.23], [-0.2, -0.21, -0.23]], 0.008)
   const bezel = group(monitor, [0, 0.568, 0.009])
   bezel.rotation.x = -0.044
-  const screenW = 1.28, screenH = 0.72
+  const { width: screenW, height: screenH } = deskScreen
   box(bezel, [1.31, 0.796, 0.125], [0, -0.014, -0.056], butter, 0.061)
   box(bezel, [1.394, 0.872, 0.133], [0, -0.019, 0], cream, 0.065).userData.paperBacking = true
   box(bezel, [1.308, 0.75, 0.052], [0, 0, 0.047], finish('#4A3629'), 0.025).userData.noOutline = true
@@ -221,6 +227,7 @@ export function createDeskSetup(track: Track, finish: RoomFinish, maxAnisotropy 
   box(bezel, [0.056, 0.026, 0.014], [0.568, -0.4, 0.069], tomato, 0.006)
   box(bezel, [0.033, 0.013, 0.006], [0.49, -0.4, 0.069], finish('#60D488', { style: 'flat' }), 0.003)
 
+  yield
   // Matched two-way speakers with a recessed woofer, woven baffle and brass trim.
   const grille = track(textileTexture(128, 224, maxAnisotropy, ctx => {
     ctx.fillStyle = '#F3CD89'
@@ -262,6 +269,7 @@ export function createDeskSetup(track: Track, finish: RoomFinish, maxAnisotropy 
     ctx.fill()
   }))
   mesh(deskMat, track(new PlaneGeometry(1.042, 0.442)), finish('#FFFFFF', { map: stitches }), [0, 0.0134, 0]).rotation.x = -Math.PI / 2
+  yield
   const kbGroup = group(deskMat, [-0.125, 0.025, -0.011], -0.04)
   kbGroup.rotation.x = 0.143
   box(kbGroup, [0.534, 0.032, 0.209], [0, 0.016, 0], cream, 0.014)
@@ -279,8 +287,7 @@ export function createDeskSetup(track: Track, finish: RoomFinish, maxAnisotropy 
   wallSheet.position.set(3.785, 1.73, 2.07)
   wallSheet.rotation.order = 'YXZ'
   wallSheet.rotation.set(0, -Math.PI / 2, -2 * Math.PI / 180)
-  const sheetW = 0.85
-  const sheetH = 1.05
+  const { width: sheetW, height: sheetH } = resumeSheet
   const backing = box(wallSheet, [sheetW, sheetH, 0.006], [0, 0, 0], paper, 0.002)
   backing.userData.paperBacking = true
   addSurface('desk-resume', wallSheet, sheetW, sheetH, [0, 0, 0.004], paper)
@@ -295,6 +302,7 @@ export function createDeskSetup(track: Track, finish: RoomFinish, maxAnisotropy 
   rod(pen, [0, 0, -0.075], [0, 0, 0.06], 0.0055, graphite)
   cylinder(pen, 0.001, 0.0055, 0.018, [0, 0, 0.069], brass).rotation.x = Math.PI / 2
 
+  yield
   // Articulated brass & deep-teal desk lamp on the right rear
   cylinder(deskLamp, 0.088, 0.096, 0.022, [0, 0.011, 0], teal)
   const lampFoot: XYZ = [0, 0.032, 0]
